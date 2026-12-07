@@ -23,9 +23,15 @@ const types = {
   time: ['시간에 따라 살피기', '영상의 서로 다른 두 시점에서 같은 부분을 비교해 보세요.']
 }
 const base = process.env.ANYTHINGLLM_URL?.replace(/\/$/, '')
-const key = process.env.ANYTHINGLLM_API_KEY
-const slug = process.env.ANYTHINGLLM_WORKSPACE
-const rag = Boolean(base && key && slug)
+let provisioned
+try {
+  provisioned = JSON.parse(readFileSync(join(directory, 'rag-config.json'), 'utf8'))
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error
+}
+const key = process.env.ANYTHINGLLM_API_KEY || provisioned?.key
+const slug = process.env.ANYTHINGLLM_WORKSPACE || provisioned?.slug
+const rag = Boolean(base && key && slug && process.env.ANYTHINGLLM_ENABLED !== 'false')
 const teacherKey = process.env.TEACHER_KEY
 const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],

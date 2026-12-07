@@ -1,6 +1,7 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY package.json server.js ./
+COPY package.json server.js bootstrap-rag.js ./
+COPY research ./research
 COPY public ./public
 ENV PORT=3000 DATA_DIR=/data
 EXPOSE 3000
