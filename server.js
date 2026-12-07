@@ -1,3 +1,4 @@
+import { coachingStages } from './public/coaching-stages.js'
 import { organisms } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
@@ -38,13 +39,17 @@ const files = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/coaching-stages.js': ['coaching-stages.js', 'text/javascript; charset=utf-8'],
   '/organisms.js': ['organisms.js', 'text/javascript; charset=utf-8'],
   ...Object.fromEntries(Object.keys(organisms).flatMap(id => [
     [`/${id}.jpg`, [`${id}.jpg`, 'image/jpeg']],
     [`/${id}.mp4`, [`${id}.mp4`, 'video/mp4']]
   ]))
 }
-const getHistory = db.prepare('SELECT input FROM records WHERE student = ? AND mode = ? ORDER BY date DESC LIMIT 20')
+const getHistory = db.prepare(`SELECT input FROM records WHERE student = ? AND (
+  mode = 'feedback' OR (mode = 'coach' AND json_extract(input, '$.previous') IS NULL)
+) ORDER BY date DESC LIMIT 20`)
+const findTurn = db.prepare("SELECT input, output FROM records WHERE id = ? AND student = ? AND mode = 'coach'")
 const insert = db.prepare('INSERT INTO records (id, student, date, mode, input, output) VALUES (?, ?, ?, ?, ?, ?)')
 const coachingGuide = readFileSync(new URL('./research/lesson-coaching.md', import.meta.url), 'utf8')
 const lessonFields = ['detail','comparison','change','pattern','reflection']
@@ -72,7 +77,7 @@ async function body(req) {
   let length = 0
   for await (const chunk of req) {
     length += chunk.length
-    if (length > 12000) throw new Error('입력이 너무 깁니다.')
+    if (length > 25000) throw new Error('입력이 너무 깁니다.')
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString())
@@ -80,7 +85,7 @@ async function body(req) {
 function recommendation(student, selected, media) {
   const available = Object.keys(types).filter(type => type !== 'time' || media === 'video')
   const counts = Object.fromEntries(available.map(type => [type, selected.includes(type) ? 1 : 0]))
-  for (const row of getHistory.all(student, 'feedback')) {
+  for (const row of getHistory.all(student)) {
     for (const type of JSON.parse(row.input).types) {
       if (Object.hasOwn(counts, type)) counts[type]++
     }
@@ -89,12 +94,15 @@ function recommendation(student, selected, media) {
   return { type, title: types[type][0], question: types[type][1] }
 }
 async function evaluate(input, mode, next, student) {
-  const guidance = mode === 'report'
+  const stage = coachingStages[input.stage]
+  const guidance = mode === 'coach'
+    ? `현재 수업 단계는 ${stage.name}이다. 단계 지도 방법: ${stage.method} 학생의 최신 관찰 기록에 반응하여 아래 두 줄 형식을 지켜라. 첫째 줄은 '확인:' 뒤에 학생이 쓴 표현에 근거한 짧은 확인 한 문장. 둘째 줄은 '다시 볼 질문:' 뒤에 학생이 화면에서 직접 해 볼 재관찰 질문 한 문장. 앞 발문과 학생의 새 관찰이 주어지면, 무엇이 새로 구체화됐는지 확인하고 이미 답한 내용을 그대로 되묻지 않는다. 다른 단계의 질문이나 완성된 모범 답을 쓰지 않는다.`
+    : mode === 'report'
     ? '한국어 보고서를 작성하라. 첫 기록과 수정 기록의 차이, 사용한 관찰 유형, 구체성·객관성, 다음 관찰 목표를 구분한다.'
     : '초등학생이 이해할 한국어로 강점 1개, 보완점 1개, 다음 관찰 질문 1개만 제시한다. 다음 질문은 방금 말한 보완점을 해결하기 위한 재관찰 질문이어야 한다. 영상 시점이나 비교 기준을 이미 적었다면 다시 묻기보다, 그 기준으로 각 시점에서 확인한 모습을 각각 말하도록 묻는다.'
   if (!rag) return {
     origin: 'practice', sources: [],
-    text: mode === 'report'
+    text: mode === 'coach' ? stage.question : mode === 'report'
       ? `관찰 대상: ${organisms[input.organism].name}\n\n첫 기록\n${input.first}\n\n최종 기록\n${input.notes}\n\n내가 선택한 유형\n${input.types.map(type => types[type][0]).join(', ') || '선택한 유형 없음'}\n\n다음 관찰 목표\n${next.question}`
       : `기록에서 직접 본 특징과 그 특징을 확인한 화면 위치를 함께 찾아보세요. 느낌이나 이유가 섞였다면 별도로 적어 보세요.\n\n${next.question}`
   }
@@ -168,13 +176,15 @@ createServer(async (req,res) => {
       } catch { return send(res,400,{error:'평가 내용을 확인해 주세요.'}) }
     }
   }
-  if (req.method === 'POST' && ['/api/feedback','/api/report'].includes(path)) {
+  if (req.method === 'POST' && ['/api/feedback','/api/report','/api/coach'].includes(path)) {
+    const mode = path.split('/').pop()
+    const student = studentId(req,res)
     let input
     try {
       const raw = await body(req)
-      const first = raw.first?.trim()
-      const notes = raw.notes?.trim()
-      if (!first || !notes || first.length > 1500 || notes.length > 2500 || !Array.isArray(raw.types)) throw new Error()
+      const first = raw.first?.trim() || ''
+      const notes = raw.notes?.trim() || ''
+      if (!first || (mode !== 'coach' && !notes) || first.length > 1500 || notes.length > 2500 || !Array.isArray(raw.types)) throw new Error()
       const media = raw.media === 'video' ? 'video' : 'photo'
       const organism = raw.organism ?? 'snail'
       if (!Object.hasOwn(organisms,organism)) throw new Error('알 수 없는 관찰 대상')
@@ -191,9 +201,23 @@ createServer(async (req,res) => {
         const b = stamp(raw.marks.b)
         if (a !== null || b !== null) input.marks = {a,b}
       }
-    } catch { return send(res,400,{error:'첫 기록과 관찰 기록을 확인해 주세요.'}) }
-    const student = studentId(req,res)
-    const mode = path.split('/').pop()
+      if (mode === 'coach') {
+        const {stage, previousId} = raw
+        const response = raw.response?.trim()
+        if (!Number.isInteger(stage) || !Object.hasOwn(coachingStages,stage) || !response || response.length > 2500) throw new Error()
+        input.stage = stage
+        input.response = response
+        if (previousId !== undefined) {
+          if (typeof previousId !== 'string' || previousId.length !== 36) throw new Error()
+          const row = findTurn.get(previousId,student)
+          if (!row) throw new Error()
+          const previous = JSON.parse(row.input)
+          const answer = JSON.parse(row.output)
+          if (previous.organism !== organism || previous.stage !== stage || answer.origin === 'error') throw new Error()
+          input.previous = { id:previousId, observation:previous.response, question:answer.text }
+        }
+      }
+    } catch { return send(res,400,{error:'관찰 기록을 확인해 주세요.'}) }
     const id = randomUUID()
     const date = new Date().toISOString()
     const next = recommendation(student,input.types,input.media)

@@ -1,3 +1,4 @@
+import { coachingStages } from './coaching-stages.js'
 import { organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -5,6 +6,7 @@ const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const checks = [...document.querySelectorAll('fieldset input')]
 const drafts = new Map()
+const conversations = new Map()
 let organism = 'snail'
 let selectionRevision = 0
 let step = 0
@@ -30,6 +32,7 @@ function changeStep(index) {
     el('first-review').textContent = el('first').value
     if (!el('notes').value.trim()) el('notes').value = el('first').value
   }
+  renderCoach()
 }
 function hasRecord(id) {
   const field = el(id)
@@ -45,7 +48,6 @@ el('next').onclick = () => {
   changeStep(step + 1)
 }
 el('back').onclick = () => changeStep(step - 1)
-changeStep(0)
 const time = checks.find(check => check.value === 'time')
 time.disabled = true
 el('video').addEventListener('play',() => { hasPlayedVideo = true; time.disabled = false })
@@ -137,13 +139,107 @@ async function api(path, options) {
   if (!response.ok) throw new Error(data.error)
   return data
 }
+function observationPayload() {
+  return {
+    organism, first:el('first').value, notes:el('notes').value,
+    media:hasPlayedVideo || marks.a !== null || marks.b !== null || media === 'video' ? 'video' : 'photo',
+    types:checks.filter(check => check.checked).map(check => check.value),
+    lesson:Object.fromEntries(lessonFields.map(id => [id,el(id).value])), marks
+  }
+}
+
+function conversation() {
+  const key = organism + ':' + step
+  if (!conversations.has(key)) conversations.set(key,{turns:[], reply:'', pending:false, status:'', applied:''})
+  return conversations.get(key)
+}
+
+function renderCoach() {
+  const area = el('coaching')
+  area.hidden = !coachingStages[step]
+  if (area.hidden) return
+  panels[step].append(area)
+  const chat = conversation()
+  const log = el('coaching-log')
+  log.replaceChildren()
+  for (const turn of chat.turns) {
+    const exchange = append(log,'article','')
+    append(exchange,'strong','내 관찰')
+    append(exchange,'pre',turn.observation)
+    append(exchange,'strong',turn.origin === 'rag' ? 'AI 관찰 코치' : '관찰 안내 · ' + origin[turn.origin])
+    append(exchange,'pre',turn.text)
+    sources(exchange,turn.sources)
+  }
+  const reply = el('coach-reply')
+  reply.hidden = el('coach-reply-label').hidden = !chat.turns.length
+  reply.value = chat.reply
+  reply.disabled = chat.pending
+  const send = el('coach-send')
+  send.disabled = chat.pending
+  send.textContent = chat.turns.length ? '다시 본 내용 보내기' : '내 기록으로 질문 받기'
+  el('coach-apply').hidden = chat.turns.length < 2
+  el('coach-apply').disabled = chat.pending || chat.applied === chat.turns.at(-1)?.id
+  el('coach-status').textContent = chat.status
+}
+
+el('coach-reply').oninput = event => { conversation().reply = event.target.value }
+el('coach-send').onclick = async () => {
+  const stage = step
+  const chat = conversation()
+  if (chat.pending) return
+  const previous = chat.turns.at(-1)
+  const observation = (previous ? chat.reply : el(coachingStages[stage].field).value).trim()
+  if (!observation || !el('first').value.trim()) {
+    chat.status = '화면에서 직접 본 내용을 먼저 적어 주세요.'
+    renderCoach()
+    const field = previous ? el('coach-reply') : el(coachingStages[stage].field)
+    field.focus()
+    return
+  }
+  chat.pending = true
+  chat.status = '관찰 기록을 읽고 있어요…'
+  renderCoach()
+  try {
+    const result = await api('/api/coach',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...observationPayload(),stage,response:observation,previousId:previous?.id})
+    })
+    chat.turns.push({...result,observation})
+    chat.reply = ''
+    chat.status = ''
+  } catch (error) {
+    chat.status = error.message
+  } finally {
+    chat.pending = false
+    if (coachingStages[step] && conversation() === chat) renderCoach()
+  }
+}
+
+el('coach-apply').onclick = () => {
+  const chat = conversation()
+  const latest = chat.turns.at(-1)
+  const field = el(step === 1 ? 'notes' : coachingStages[step].field)
+  const current = field.value.trim() || (step === 1 ? el('first').value.trim() : '')
+  const combined = [current,latest.observation].filter(Boolean).join('\n')
+  if (combined.length > field.maxLength) {
+    chat.status = '기록란에 글자 수가 충분하지 않아요. 기록을 줄인 뒤 다시 눌러 주세요.'
+  } else {
+    field.value = combined
+    field.setCustomValidity('')
+    chat.applied = latest.id
+    chat.status = step === 1 ? '기록 검토 단계에 다시 본 내용을 추가했어요.' : '이 단계의 관찰 기록에 추가했어요.'
+  }
+  renderCoach()
+}
+
+changeStep(0)
 async function run(mode) {
   const result = el('result')
   const startStep = step
   const revision = selectionRevision
   result.hidden = false
   result.textContent = '작성 중…'
-  el('feedback').disabled = el('report').disabled = true
+  el('report').disabled = true
   if (mode === 'report') {
     reportText = ''
     el('download').hidden = true
@@ -151,7 +247,7 @@ async function run(mode) {
   try {
     const data = await api('/api/' + mode,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({organism,first:el('first').value,notes:el('notes').value,media:hasPlayedVideo || marks.a !== null || marks.b !== null ? 'video' : 'photo',types:checks.filter(check => check.checked).map(check => check.value),lesson:Object.fromEntries(lessonFields.map(id => [id,el(id).value])),marks})
+      body:JSON.stringify(observationPayload())
     })
     if (step !== startStep || revision !== selectionRevision) return
     result.replaceChildren()
@@ -165,10 +261,9 @@ async function run(mode) {
   } catch (error) {
     if (step === startStep && revision === selectionRevision) result.textContent = error.message
   } finally {
-    el('feedback').disabled = el('report').disabled = false
+    el('report').disabled = false
   }
 }
-el('feedback').onclick = () => run('feedback')
 el('report').onclick = () => run('report')
 el('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([reportText],{type:'text/plain;charset=utf-8'}))
@@ -199,8 +294,12 @@ el('teacher-form').onsubmit = async event => {
     for (const row of rows) {
       const card = append(records,'article','')
       append(card,'p','관찰 대상 · ' + organisms[row.input.organism ?? 'snail'].name)
-      append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'report' ? '보고서' : '피드백'} · ${origin[row.output.origin]}`)
+      append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'coach' ? '단계별 발문 · ' + coachingStages[row.input.stage].name : row.mode === 'report' ? '보고서' : '피드백'} · ${origin[row.output.origin]}`)
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
+      if (row.mode === 'coach') {
+        if (row.input.previous) append(card,'pre','앞 발문\n' + row.input.previous.question)
+        append(card,'pre','발문에 보낸 관찰\n' + row.input.response)
+      }
       if (row.input.lesson) {
         const labels = ['전체와 부분','비교와 수량','시간에 따른 변화','규칙성','다음 관찰 목표']
         lessonFields.forEach((field,index) => {

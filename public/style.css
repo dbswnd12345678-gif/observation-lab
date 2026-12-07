@@ -48,3 +48,10 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
   nav{grid-template-columns:repeat(2,minmax(0,1fr))}
   nav button{padding:8px}
 }
+.coaching{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
+.coaching h3{margin:0 0 10px;font-size:1.05rem}
+.coaching article{background:#f3f7f0;margin:0 0 10px}
+.coaching article strong{color:var(--green)}
+.coaching-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#coach-status:empty{display:none}
+#coach-status{margin:8px 0 0;color:#45564e}
