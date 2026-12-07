@@ -87,7 +87,7 @@ function recommendation(student, selected, media) {
 async function evaluate(input, mode, next, student) {
   const guidance = mode === 'report'
     ? '한국어 보고서를 작성하라. 첫 기록과 수정 기록의 차이, 사용한 관찰 유형, 구체성·객관성, 다음 관찰 목표를 구분한다.'
-    : '초등학생이 이해할 한국어로 강점 1개, 보완점 1개, 다음 관찰 질문 1개만 제시한다.'
+    : '초등학생이 이해할 한국어로 강점 1개, 보완점 1개, 다음 관찰 질문 1개만 제시한다. 다음 질문은 방금 말한 보완점을 해결하기 위한 재관찰 질문이어야 한다. 기록에 남은 핵심 근거 공백이 없을 때만 추천 유형(next)을 질문에 활용한다. 영상 시점이나 비교 기준을 이미 적었다면 다시 묻기보다, 그 기준으로 각 시점에서 확인한 모습을 각각 말하도록 묻는다.'
   if (!rag) return {
     origin: 'practice', sources: [],
     text: mode === 'report'
