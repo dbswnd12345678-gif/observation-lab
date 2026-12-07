@@ -1,11 +1,16 @@
+import { organisms } from './organisms.js'
+
 const el = id => document.getElementById(id)
 const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const checks = [...document.querySelectorAll('fieldset input')]
+const drafts = new Map()
+let organism = 'snail'
+let selectionRevision = 0
 let step = 0
 let media = 'photo'
 let hasPlayedVideo = false
-const marks = { a:null, b:null }
+let marks = { a:null, b:null }
 const lessonFields = ['detail','comparison','change','pattern','reflection']
 let unlocked = 1
 let reportText = ''
@@ -44,15 +49,60 @@ changeStep(0)
 const time = checks.find(check => check.value === 'time')
 time.disabled = true
 el('video').addEventListener('play',() => { hasPlayedVideo = true; time.disabled = false })
-document.querySelectorAll('[data-media]').forEach(button => {
-  button.onclick = () => {
-    media = button.dataset.media
-    document.querySelectorAll('[data-media]').forEach(item => item.setAttribute('aria-pressed',String(item === button)))
-    el('video').hidden = media !== 'video'
-    el('photo').hidden = media !== 'photo'
-    if (media === 'photo') el('video').pause()
-  }
-})
+const mediaButtons = [...document.querySelectorAll('[data-media]')]
+function showMedia(kind) {
+  media = kind
+  mediaButtons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.media === media)))
+  el('video').hidden = media !== 'video'
+  el('photo').hidden = media !== 'photo'
+  if (media === 'photo') el('video').pause()
+}
+mediaButtons.forEach(button => { button.onclick = () => showMedia(button.dataset.media) })
+
+function showMarks() {
+  const stamp = value => value === null ? '미표시' : value + '초'
+  el('time-marks').textContent = marks.a === null && marks.b === null
+    ? '영상에서 원하는 위치로 이동한 뒤 시점을 표시하세요.'
+    : `첫 시점 ${stamp(marks.a)} · 둘째 시점 ${stamp(marks.b)}`
+}
+
+const recordFields = ['first','notes',...lessonFields]
+el('organism').onchange = event => {
+  drafts.set(organism, {
+    step, unlocked, media, marks, hasPlayedVideo, reportText,
+    values:recordFields.map(id => el(id).value),
+    checked:checks.map(check => check.checked)
+  })
+  organism = event.target.value
+  selectionRevision++
+  const entry = organisms[organism]
+  const draft = drafts.get(organism)
+  const video = el('video')
+  video.pause()
+  video.src = `/${organism}.mp4`
+  el('photo').src = `/${organism}.jpg`
+  el('photo').alt = entry.alt
+  el('subject').textContent = '생명 과학 · ' + entry.name
+  el('lesson-title').textContent = entry.title
+  el('lesson-description').textContent = entry.description
+  el('lesson-opening').textContent = entry.opening
+  el('media-credit').textContent = entry.credit
+  el('media-credit').href = entry.source
+  recordFields.forEach((id,i) => {
+    el(id).value = draft?.values[i] ?? ''
+    el(id).setCustomValidity('')
+  })
+  checks.forEach((check,i) => { check.checked = draft?.checked[i] ?? false })
+  hasPlayedVideo = draft?.hasPlayedVideo ?? false
+  marks = draft?.marks ?? {a:null,b:null}
+  time.disabled = !hasPlayedVideo && marks.a === null && marks.b === null
+  reportText = draft?.reportText ?? ''
+  el('download').hidden = !reportText
+  unlocked = draft?.unlocked ?? 1
+  showMarks()
+  showMedia(draft?.media ?? 'photo')
+  changeStep(draft?.step ?? 0)
+}
 for (const key of ['a','b']) {
   el('mark-' + key).onclick = () => {
     const output = el('time-marks')
@@ -61,7 +111,8 @@ for (const key of ['a','b']) {
       return
     }
     marks[key] = Math.floor(el('video').currentTime)
-    output.textContent = `첫 시점 ${marks.a === null ? '미표시' : marks.a + '초'} · 둘째 시점 ${marks.b === null ? '미표시' : marks.b + '초'}`
+    time.disabled = false
+    showMarks()
   }
 }
 function append(parent, tag, text) {
@@ -89,16 +140,20 @@ async function api(path, options) {
 async function run(mode) {
   const result = el('result')
   const startStep = step
+  const revision = selectionRevision
   result.hidden = false
   result.textContent = '작성 중…'
   el('feedback').disabled = el('report').disabled = true
-  if (mode === 'report') el('download').hidden = true
+  if (mode === 'report') {
+    reportText = ''
+    el('download').hidden = true
+  }
   try {
     const data = await api('/api/' + mode,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({first:el('first').value,notes:el('notes').value,media:hasPlayedVideo || marks.a !== null || marks.b !== null ? 'video' : 'photo',types:checks.filter(check => check.checked).map(check => check.value),lesson:Object.fromEntries(lessonFields.map(id => [id,el(id).value])),marks})
+      body:JSON.stringify({organism,first:el('first').value,notes:el('notes').value,media:hasPlayedVideo || marks.a !== null || marks.b !== null ? 'video' : 'photo',types:checks.filter(check => check.checked).map(check => check.value),lesson:Object.fromEntries(lessonFields.map(id => [id,el(id).value])),marks})
     })
-    if (step !== startStep) return
+    if (step !== startStep || revision !== selectionRevision) return
     result.replaceChildren()
     append(result,'strong',origin[data.origin])
     append(result,'pre',data.text)
@@ -108,7 +163,7 @@ async function run(mode) {
       el('download').hidden = false
     }
   } catch (error) {
-    if (step === startStep) result.textContent = error.message
+    if (step === startStep && revision === selectionRevision) result.textContent = error.message
   } finally {
     el('feedback').disabled = el('report').disabled = false
   }
@@ -119,7 +174,7 @@ el('download').onclick = () => {
   const url = URL.createObjectURL(new Blob([reportText],{type:'text/plain;charset=utf-8'}))
   const a = document.createElement('a')
   a.href = url
-  a.download = '관찰-보고서.txt'
+  a.download = organisms[organism].name + '-관찰-보고서.txt'
   a.click()
   setTimeout(() => URL.revokeObjectURL(url),1000)
 }
@@ -143,6 +198,7 @@ el('teacher-form').onsubmit = async event => {
     status.textContent = `${rows.length}건`
     for (const row of rows) {
       const card = append(records,'article','')
+      append(card,'p','관찰 대상 · ' + organisms[row.input.organism ?? 'snail'].name)
       append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'report' ? '보고서' : '피드백'} · ${origin[row.output.origin]}`)
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
       if (row.input.lesson) {

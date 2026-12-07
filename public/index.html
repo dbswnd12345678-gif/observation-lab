@@ -2,13 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰실 | 달팽이의 한 끼</title><link rel="stylesheet" href="/style.css">
+<title>관찰 학습 | 달팽이의 한 끼</title><link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span aria-hidden="true">◎</span> 관찰실</div><button id="teacher-toggle" class="quiet">교사 기록</button></header>
+<header><div class="brand"><span aria-hidden="true">◎</span> 관찰 학습</div><button id="teacher-toggle" class="quiet">교사 기록</button></header>
 <main>
-<section class="intro"><p class="subject">생명 과학 · 달팽이</p><h1>달팽이의 한 끼</h1><p>달팽이가 잎을 먹는 모습을 살펴보고, 화면에서 확인할 수 있는 특징을 기록해 보세요.</p></section>
+<div class="lesson-shell">
+<aside class="lesson-sidebar" aria-label="관찰 수업 메뉴">
+<label for="organism">관찰할 생물</label>
+<select id="organism"><option value="snail">달팽이</option><option value="butterfly">나비</option><option value="jellyfish">해파리</option></select>
+<h2>수업 단계</h2>
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 수업 열기</button>
 <button data-step="1">2. 자유 관찰</button>
@@ -19,17 +23,20 @@
 <button data-step="6">7. 규칙성 찾기</button>
 <button data-step="7">8. 정리와 보고서</button>
 </nav>
+</aside>
+<div class="lesson-content">
+<section class="intro"><p class="subject" id="subject">생명 과학 · 달팽이</p><h1 id="lesson-title">달팽이의 한 끼</h1><p id="lesson-description">잎 위에 있는 달팽이의 모습과 움직임을 살펴보세요.</p></section>
 <div class="layout">
 <section class="media-card" aria-label="관찰 자료">
 <div class="media-tools"><strong>관찰 자료</strong><div><button data-media="photo" aria-pressed="true">사진</button><button data-media="video" aria-pressed="false">영상</button></div></div>
 <img id="photo" src="/snail.jpg" alt="잎을 먹는 달팽이의 모습">
 <video id="video" src="/snail.mp4" preload="metadata" controls playsinline hidden></video>
-<p class="credit">자료 <a href="https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg" target="_blank" rel="noreferrer">Miguel Tremblay · Wikimedia Commons · CC0</a></p>
+<p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg" target="_blank" rel="noreferrer">Miguel Tremblay · Wikimedia Commons · CC0</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
-<div data-panel="0"><h2>달팽이는 잎에서 무엇을 하고 있을까요?</h2><p>먼저 사진이나 영상 속 관찰 대상을 찾아보세요.</p><h3>오늘의 목표</h3><p>전체와 부분을 살펴보고 같은 기준으로 비교해요. 친구가 다시 확인할 수 있도록 본 위치나 시간을 기록해요.</p></div>
+<div data-panel="0"><h2 id="lesson-opening">달팽이는 잎에서 무엇을 하고 있을까요?</h2><p>먼저 사진이나 영상 속 관찰 대상을 찾아보세요.</p><h3>오늘의 목표</h3><p>전체와 부분을 살펴보고 같은 기준으로 비교해요. 친구가 다시 확인할 수 있도록 본 위치나 시간을 기록해요.</p></div>
 <div data-panel="1" hidden><h2>처음 눈에 들어온 것</h2><blockquote>어디에 무엇이 보이나요? 아직 설명하려 하지 말고, 직접 확인한 모습을 적어 보세요.</blockquote><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" required></textarea></div>
-<div data-panel="2" hidden><h2>전체를 보고, 한 부분을 골라요</h2><blockquote>달팽이 전체를 한 문장으로 표현하면 어떤가요? 한 부분을 고르면 어디에 있고 어떤 모양인가요?</blockquote>
+<div data-panel="2" hidden><h2>전체를 보고, 한 부분을 골라요</h2><blockquote>생물의 전체 모습을 한 문장으로 표현하면 어떤가요? 한 부분을 고르면 어디에 있고 어떤 모양인가요?</blockquote>
 <label for="detail">전체와 부분에서 발견한 점</label><textarea id="detail" maxlength="450" rows="3"></textarea>
 <fieldset><legend>직접 사용한 방법</legend><label><input type="checkbox" value="whole"> 전체를 살폈어요</label><label><input type="checkbox" value="part"> 한 부분을 자세히 살폈어요</label></fieldset></div>
 <div data-panel="3" hidden><h2>같은 기준으로 비교해요</h2><blockquote>어떤 두 부분을 비교할까요? 모양이나 위치처럼 같은 기준을 하나 골라 보세요. 직접 셀 수 있는 것이 있나요?</blockquote>
@@ -51,6 +58,8 @@
 <p id="mode" class="muted"></p><div id="result" aria-live="polite" hidden></div>
 <div class="actions"><button class="quiet" id="back" hidden>이전</button><button id="next">다음 단계</button></div>
 </section>
+</div>
+</div>
 </div>
 <section id="teacher" class="worksheet" hidden><h2>교사 기록</h2><p>최근 200건의 학생 기록과 답변, 검색 근거를 검토할 수 있습니다.</p>
 <form id="teacher-form"><label for="teacher-key">교사 키</label><input id="teacher-key" type="password" required><button>기록 조회</button></form>

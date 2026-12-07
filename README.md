@@ -1,6 +1,6 @@
-# 관찰실
+# 관찰 학습
 
-초등학생용 생명현상 관찰 학습 웹앱. 달팽이 영상과 영상에서 추출한 사진으로 수업 열기, 자유 관찰, 전체와 부분, 비교와 수량, 시간에 따른 변화, 기록 검토, 규칙성 찾기, 정리와 보고서의 여덟 단계를 진행한다.
+초등학생용 생명현상 관찰 학습 웹앱. 달팽이·나비·해파리의 영상과 영상에서 추출한 사진으로 수업 열기, 자유 관찰, 전체와 부분, 비교와 수량, 시간에 따른 변화, 기록 검토, 규칙성 찾기, 정리와 보고서의 여덟 단계를 진행한다.
 
 ## 실행
 
@@ -23,3 +23,5 @@ AI는 학생이 입력한 기록을 읽는다. 매체에서 실제로 일어난 
 관찰 영상은 Miguel Tremblay의 [Snail eating a leaf](https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg)를 MP4로 변환한 것이며, 사진은 영상에서 추출한 프레임이다. 원본은 CC0로 공개되어 있다.
 
 [관찰실 지도 지침](research/lesson-coaching.md)은 서버가 피드백과 보고서 요청마다 공통으로 전달한다. 기존 LanceDB 연구 자료는 질문과 관련된 연구 근거의 검색에 사용한다.
+
+추가 관찰 자료는 [AerobicFox의 나비 영상(CC0)](https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv)과 [Gh5046의 해파리 영상(퍼블릭 도메인)](https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv)이다. 영상은 무음 MP4로 변환했고 사진은 각각 영상 프레임이다.

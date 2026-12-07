@@ -4,11 +4,11 @@
 body{margin:0}
 header{display:flex;align-items:center;justify-content:space-between;padding:16px max(5vw,20px);border-bottom:1px solid var(--border);background:#fafbf6}
 .brand{font-size:1.2rem;font-weight:800;color:var(--green)}.brand span{margin-right:6px}
-main{max-width:1300px;margin:auto;padding:35px max(4vw,16px) 45px}
+main{max-width:1500px;margin:auto;padding:35px max(4vw,16px) 45px}
 .intro{margin-bottom:30px}.subject{font-size:.86rem;color:#467252;font-weight:750}
 h1{font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.06em;line-height:1.1;margin:8px 0 14px}
 h2{line-height:1.3;margin-top:0;font-size:1.35rem}p{margin:0 0 15px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+nav{display:grid;gap:6px}
 button{cursor:pointer;font:inherit;font-weight:700;border:1px solid transparent;border-radius:9px;padding:9px 13px;background:var(--green);color:white}
 button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #997124;outline-offset:2px}
@@ -34,3 +34,17 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #first-review{padding:8px 10px;background:#f3f7f0}
 #time-marks{margin-top:10px}
 @media(min-width:761px){.media-card{position:sticky;top:16px}}
+
+.lesson-shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.lesson-sidebar{padding:16px;border:1px solid var(--border);border-radius:16px;background:#fafbf6}
+.lesson-sidebar label{display:block;margin-bottom:6px}
+.lesson-sidebar select{width:100%}
+.lesson-sidebar h2{font-size:1rem;margin:20px 0 8px}
+.lesson-content,.layout>*{min-width:0}
+@media(min-width:901px){.lesson-sidebar{position:sticky;top:16px}}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.media-card{position:static}}
+@media(max-width:640px){
+  .lesson-shell{grid-template-columns:minmax(0,1fr)}
+  nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  nav button{padding:8px}
+}
