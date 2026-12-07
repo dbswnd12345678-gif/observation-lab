@@ -5,27 +5,42 @@ const checks = [...document.querySelectorAll('fieldset input')]
 let step = 0
 let media = 'photo'
 let hasPlayedVideo = false
+const marks = { a:null, b:null }
+const lessonFields = ['detail','comparison','change','pattern','reflection']
+let unlocked = 1
 let reportText = ''
 
 function changeStep(index) {
   step = index
   steps.forEach((button,i) => {
+    button.disabled = i > unlocked
     if (i === step) button.setAttribute('aria-current','step')
     else button.removeAttribute('aria-current')
   })
   panels.forEach((panel,i) => { panel.hidden = i !== step })
   el('back').hidden = step === 0
-  el('next').hidden = step === 3
+  el('next').hidden = step === panels.length - 1
   el('result').hidden = true
+  if (step === 5) {
+    el('first-review').textContent = el('first').value
+    if (!el('notes').value.trim()) el('notes').value = el('first').value
+  }
 }
+function hasRecord(id) {
+  const field = el(id)
+  field.setCustomValidity(field.value.trim() ? '' : '관찰 기록을 입력해 주세요.')
+  return field.reportValidity()
+}
+for (const id of ['first','notes']) el(id).oninput = () => el(id).setCustomValidity('')
 steps.forEach((button,i) => { button.onclick = () => changeStep(i) })
 el('next').onclick = () => {
-  if (step === 0 && !el('first').value.trim()) return el('first').reportValidity()
-  if (step === 1 && !el('notes').value.trim()) el('notes').value = el('first').value
+  if (step === 1 && !hasRecord('first')) return
+  if (step === 5 && !hasRecord('notes')) return
+  unlocked = Math.max(unlocked,step + 1)
   changeStep(step + 1)
 }
-el('first').required = true
 el('back').onclick = () => changeStep(step - 1)
+changeStep(0)
 const time = checks.find(check => check.value === 'time')
 time.disabled = true
 el('video').addEventListener('play',() => { hasPlayedVideo = true; time.disabled = false })
@@ -38,6 +53,17 @@ document.querySelectorAll('[data-media]').forEach(button => {
     if (media === 'photo') el('video').pause()
   }
 })
+for (const key of ['a','b']) {
+  el('mark-' + key).onclick = () => {
+    const output = el('time-marks')
+    if (media !== 'video' || el('video').readyState < 1) {
+      output.textContent = '영상을 열고 원하는 위치로 이동해 주세요.'
+      return
+    }
+    marks[key] = Math.floor(el('video').currentTime)
+    output.textContent = `첫 시점 ${marks.a === null ? '미표시' : marks.a + '초'} · 둘째 시점 ${marks.b === null ? '미표시' : marks.b + '초'}`
+  }
+}
 function append(parent, tag, text) {
   const child = document.createElement(tag)
   child.textContent = text
@@ -70,7 +96,7 @@ async function run(mode) {
   try {
     const data = await api('/api/' + mode,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({first:el('first').value,notes:el('notes').value,media:hasPlayedVideo ? 'video' : 'photo',types:checks.filter(check => check.checked).map(check => check.value)})
+      body:JSON.stringify({first:el('first').value,notes:el('notes').value,media:hasPlayedVideo || marks.a !== null || marks.b !== null ? 'video' : 'photo',types:checks.filter(check => check.checked).map(check => check.value),lesson:Object.fromEntries(lessonFields.map(id => [id,el(id).value])),marks})
     })
     if (step !== startStep) return
     result.replaceChildren()
@@ -119,6 +145,16 @@ el('teacher-form').onsubmit = async event => {
       const card = append(records,'article','')
       append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'report' ? '보고서' : '피드백'} · ${origin[row.output.origin]}`)
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
+      if (row.input.lesson) {
+        const labels = ['전체와 부분','비교와 수량','시간에 따른 변화','규칙성','다음 관찰 목표']
+        lessonFields.forEach((field,index) => {
+          if (row.input.lesson[field]) append(card,'pre',labels[index] + '\n' + row.input.lesson[field])
+        })
+      }
+      if (row.input.marks) {
+        const {a,b} = row.input.marks
+        append(card,'p',`영상 시점 · ${a ?? '미표시'} / ${b ?? '미표시'} (초)`)
+      }
       sources(card,row.output.sources)
       const rating = append(card,'select','')
       rating.setAttribute('aria-label','답변 적절성')

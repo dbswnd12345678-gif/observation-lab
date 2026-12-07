@@ -28,3 +28,9 @@ pre{white-space:pre-wrap;font:inherit;margin:8px 0}
 #teacher{margin-top:22px}#teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 footer{text-align:center;padding:18px;color:#52615a;border-top:1px solid var(--border);font-size:.85rem}
 @media(max-width:760px){.layout{grid-template-columns:1fr}nav button{font-size:.8rem;padding:7px 4px}main{padding-top:24px}}
+nav button{min-height:44px;text-align:left}
+nav button:disabled{cursor:default}
+blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px solid #467252;border-radius:0 8px 8px 0}
+#first-review{padding:8px 10px;background:#f3f7f0}
+#time-marks{margin-top:10px}
+@media(min-width:761px){.media-card{position:sticky;top:16px}}

@@ -10,7 +10,14 @@
 <main>
 <section class="intro"><p class="subject">생명 과학 · 달팽이</p><h1>달팽이의 한 끼</h1><p>달팽이가 잎을 먹는 모습을 살펴보고, 화면에서 확인할 수 있는 특징을 기록해 보세요.</p></section>
 <nav aria-label="학습 단계">
-<button data-step="0" aria-current="step">1. 자유 관찰</button><button data-step="1">2. 관찰 넓히기</button><button data-step="2">3. 근거 보강</button><button data-step="3">4. 보고서</button>
+<button data-step="0" aria-current="step">1. 수업 열기</button>
+<button data-step="1">2. 자유 관찰</button>
+<button data-step="2">3. 전체와 부분</button>
+<button data-step="3">4. 비교와 수량</button>
+<button data-step="4">5. 시간에 따른 변화</button>
+<button data-step="5">6. 기록 검토</button>
+<button data-step="6">7. 규칙성 찾기</button>
+<button data-step="7">8. 정리와 보고서</button>
 </nav>
 <div class="layout">
 <section class="media-card" aria-label="관찰 자료">
@@ -20,11 +27,27 @@
 <p class="credit">자료 <a href="https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg" target="_blank" rel="noreferrer">Miguel Tremblay · Wikimedia Commons · CC0</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
-<div data-panel="0"><h2>처음 본 모습을 적어 보세요</h2><p>잠시 화면을 살펴본 뒤, 직접 본 특징을 자신의 말로 적어 보세요.</p><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" placeholder="어느 부분에서 어떤 특징을 발견했나요?"></textarea></div>
-<div data-panel="1" hidden><h2>다른 방법으로 다시 보기</h2><p>직접 사용한 관찰 방법을 골라 보세요. 영상으로 바꾸면 시간에 따른 관찰을 할 수 있어요.</p>
-<fieldset><legend>사용한 관찰 방법</legend><label><input type="checkbox" value="whole"> 전체의 모양 살피기</label><label><input type="checkbox" value="part"> 부분의 위치와 특징 살피기</label><label><input type="checkbox" value="compare"> 같은 기준으로 비교하기</label><label><input type="checkbox" value="measure"> 셀 수 있는 특징 기록하기</label><label><input type="checkbox" value="time"> 영상의 두 시점 비교하기</label></fieldset></div>
-<div data-panel="2" hidden><h2>다른 사람도 확인할 수 있게</h2><p>어느 부분에서 봤는지, 어떤 기준으로 비교하거나 셌는지 적으세요. 영상이라면 시점을 함께 적어 보세요.</p><label for="notes">보강한 관찰 기록</label><textarea id="notes" maxlength="2500" rows="6" placeholder="내가 본 특징과 그것을 확인한 위치나 시점을 적어 보세요."></textarea><button id="feedback">피드백 받기</button></div>
-<div data-panel="3" hidden><h2>내 관찰 보고서</h2><p>첫 기록과 보강한 기록을 나란히 살피고 다음 관찰 목표를 세워 보세요.</p><button id="report">보고서 만들기</button><button id="download" class="quiet" hidden>보고서 저장</button></div>
+<div data-panel="0"><h2>달팽이는 잎에서 무엇을 하고 있을까요?</h2><p>먼저 사진이나 영상 속 관찰 대상을 찾아보세요.</p><h3>오늘의 목표</h3><p>전체와 부분을 살펴보고 같은 기준으로 비교해요. 친구가 다시 확인할 수 있도록 본 위치나 시간을 기록해요.</p></div>
+<div data-panel="1" hidden><h2>처음 눈에 들어온 것</h2><blockquote>어디에 무엇이 보이나요? 아직 설명하려 하지 말고, 직접 확인한 모습을 적어 보세요.</blockquote><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" required></textarea></div>
+<div data-panel="2" hidden><h2>전체를 보고, 한 부분을 골라요</h2><blockquote>달팽이 전체를 한 문장으로 표현하면 어떤가요? 한 부분을 고르면 어디에 있고 어떤 모양인가요?</blockquote>
+<label for="detail">전체와 부분에서 발견한 점</label><textarea id="detail" maxlength="450" rows="3"></textarea>
+<fieldset><legend>직접 사용한 방법</legend><label><input type="checkbox" value="whole"> 전체를 살폈어요</label><label><input type="checkbox" value="part"> 한 부분을 자세히 살폈어요</label></fieldset></div>
+<div data-panel="3" hidden><h2>같은 기준으로 비교해요</h2><blockquote>어떤 두 부분을 비교할까요? 모양이나 위치처럼 같은 기준을 하나 골라 보세요. 직접 셀 수 있는 것이 있나요?</blockquote>
+<label for="comparison">비교한 기준 또는 센 결과</label><textarea id="comparison" maxlength="450" rows="3"></textarea>
+<fieldset><legend>직접 사용한 방법</legend><label><input type="checkbox" value="compare"> 같은 기준으로 비교했어요</label><label><input type="checkbox" value="measure"> 기준을 정해 직접 셌어요</label></fieldset>
+<p class="muted">길이 눈금이 없는 자료에서는 실제 길이를 추정할 필요가 없어요.</p></div>
+<div data-panel="4" hidden><h2>같은 부분을 다른 시점에 봐요</h2><blockquote>영상 속 같은 부분을 두 번 살펴보세요. 무엇이 달라졌고 무엇이 그대로였나요?</blockquote>
+<button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button><p id="time-marks" role="status">영상에서 원하는 위치로 이동한 뒤 시점을 표시하세요.</p>
+<label for="change">두 시점에서 확인한 모습</label><textarea id="change" maxlength="450" rows="3"></textarea>
+<fieldset><legend>직접 사용한 방법</legend><label><input type="checkbox" value="time"> 영상의 두 시점을 비교했어요</label></fieldset></div>
+<div data-panel="5" hidden><h2>친구도 확인할 수 있게 고쳐요</h2><blockquote>어느 부분에서, 어떤 위치나 시점에 보았나요? 이유나 느낌으로 쓴 문장이 있다면 직접 본 사실과 구분해 보세요.</blockquote>
+<details><summary>첫 관찰 기록 다시 보기</summary><pre id="first-review"></pre></details>
+<label for="notes">보강한 관찰 기록</label><textarea id="notes" maxlength="2500" rows="5" required></textarea><button id="feedback">AI 발문 받기</button></div>
+<div data-panel="6" hidden><h2>공통점과 반복을 찾아요</h2><blockquote>다른 시점에도 같은 일이 반복되었나요? 두 장면에서 본 한 번의 변화라면 어디까지 말할 수 있을까요?</blockquote>
+<label for="pattern">확인한 반복이나 아직 판단하기 어려운 점</label><textarea id="pattern" maxlength="450" rows="3"></textarea></div>
+<div data-panel="7" hidden><h2>내 관찰을 정리해요</h2><blockquote>처음보다 무엇을 더 구체적으로 썼나요? 다음에 다시 보고 싶은 점은 무엇인가요?</blockquote>
+<label for="reflection">나의 다음 관찰 목표</label><textarea id="reflection" maxlength="450" rows="3"></textarea>
+<button id="report">보고서 만들기</button> <button id="download" class="quiet" hidden>보고서 저장</button></div>
 <p id="mode" class="muted"></p><div id="result" aria-live="polite" hidden></div>
 <div class="actions"><button class="quiet" id="back" hidden>이전</button><button id="next">다음 단계</button></div>
 </section>
