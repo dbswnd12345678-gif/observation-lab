@@ -1,0 +1,23 @@
+# 관찰실
+
+초등학생용 생명현상 관찰 학습 웹앱. 달팽이 영상과 영상에서 추출한 사진으로 자유 관찰, 관찰 넓히기, 근거 보강, 보고서의 네 단계를 진행한다.
+
+## 실행
+
+Node.js 24 이상에서 `npm start` 후 http://localhost:3000 을 연다. 외부 모델 연결 없이 연습 모드로 실행할 수 있다. 로컬 교사 기록을 열려면 실행 환경에 `TEACHER_KEY`를 설정한다. 기록은 기본적으로 `data/records.sqlite`에 저장한다.
+
+## Railway와 AnythingLLM
+
+- 웹 서비스는 GitHub의 기본 브랜치를 배포하며 `/data`에 볼륨을 마운트한다. `TEACHER_KEY`는 Railway Variables에서 확인하거나 교체한다.
+- AnythingLLM Docker 서비스에 `STORAGE_DIR=/app/server/storage`, `VECTOR_DB=lancedb`를 설정하고 같은 경로에 별도의 볼륨을 마운트한다.
+- AnythingLLM 관리 화면에서 LLM 제공자 및 모델을 설정하고, 워크스페이스를 만든다. [연구 요약](research/observation-guide.md)과 사용 권한이 있는 원문을 업로드한 뒤 워크스페이스에 추가하고 임베딩한다. 벡터 DB는 LanceDB를 사용한다.
+- AnythingLLM에서 API 키를 발급해 웹 서비스의 Railway Variables에 `ANYTHINGLLM_API_KEY`로 저장한다. `ANYTHINGLLM_WORKSPACE`에는 워크스페이스 slug, `ANYTHINGLLM_URL`에는 같은 Railway 환경의 내부 주소 `http://anythingllm.railway.internal:3001`을 설정한다.
+- 웹앱은 AnythingLLM API의 query 모드로 요청하고 응답의 검색 근거를 표시한다. 검색 결과가 없으면 화면에 표시한다. 모델이나 데이터 연결을 확인하려면 피드백을 제출하고 검색 문서 제목과 발췌를 확인한다.
+
+## 기록과 해석
+
+학생 기록과 답변, 검색 발췌, 교사의 적절성 평가를 SQLite에 보관한다. 최근 20개의 피드백 요청에서 학생이 선택한 유형으로 다음 질문을 고른다. ID는 브라우저 쿠키에 연결되므로 브라우저를 바꾸거나 쿠키를 삭제하면 새 기록으로 시작한다. 공용 기기에서 학생을 구분하거나 학급 단위로 운영하려면 학생 로그인, 교사별 권한과 보존 기간을 추가해야 한다. 현재 교사 화면은 공유 교사 키로 최근 200건을 열고 평가하며, 학생은 개인 식별정보 없이 체험한다. AnythingLLM은 학생별 세션으로 검색·대화를 분리하며, 선택한 외부 모델에는 학생의 관찰 기록이 전달된다.
+
+AI는 학생이 입력한 기록을 읽는다. 매체에서 실제로 일어난 사실은 학생과 교사가 다시 확인할 수 있다. 보고서의 관찰 유형과 객관성 설명은 수업 피드백이며 검증된 관찰력 점수가 아니다. Neo4j AuraDB는 현재 구조에 포함되지 않는다.
+
+관찰 영상은 Miguel Tremblay의 [Snail eating a leaf](https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg)를 MP4로 변환한 것이며, 사진은 영상에서 추출한 프레임이다. 원본은 CC0로 공개되어 있다.

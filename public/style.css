@@ -1,0 +1,30 @@
+:root{font-family:"Noto Sans KR",system-ui,sans-serif;color:#172a24;background:#f5f5ee;line-height:1.55;--green:#184c39;--border:#d8e0d5}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px max(5vw,20px);border-bottom:1px solid var(--border);background:#fafbf6}
+.brand{font-size:1.2rem;font-weight:800;color:var(--green)}.brand span{margin-right:6px}
+main{max-width:1300px;margin:auto;padding:35px max(4vw,16px) 45px}
+.intro{margin-bottom:30px}.subject{font-size:.86rem;color:#467252;font-weight:750}
+h1{font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.06em;line-height:1.1;margin:8px 0 14px}
+h2{line-height:1.3;margin-top:0;font-size:1.35rem}p{margin:0 0 15px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+button{cursor:pointer;font:inherit;font-weight:700;border:1px solid transparent;border-radius:9px;padding:9px 13px;background:var(--green);color:white}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #997124;outline-offset:2px}
+.quiet,nav button,.media-tools button{background:#fff;color:var(--green);border-color:var(--border)}
+nav [aria-current],.media-tools [aria-pressed=true]{background:var(--green);color:white}
+.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+.media-card,.worksheet{border:1px solid var(--border);border-radius:16px;background:#fff;overflow:hidden}
+.media-tools{padding:12px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+img,video{display:block;width:100%;background:#15211c;max-height:530px;object-fit:contain}
+.credit,.muted{font-size:.82rem;color:#52615a}.credit{padding:10px 15px;margin:0}.credit a{color:var(--green)}
+.worksheet{padding:23px}.worksheet>div>p{color:#45564e}
+textarea{width:100%;resize:vertical;margin:6px 0 12px}textarea,input[type=password],select{border:1px solid #a9b8ad;border-radius:8px;padding:9px;font:inherit;background:#fbfcf8;color:inherit}
+label,legend{font-weight:650}fieldset{border:1px solid var(--border);border-radius:10px;margin:0 0 14px}fieldset label{display:block;margin:9px 0}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
+#mode{margin:12px 0 0}#result,article{border:1px solid var(--border);border-radius:10px;background:#f3f7f0;padding:14px;margin-top:13px;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;font:inherit;margin:8px 0}
+#teacher{margin-top:22px}#teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+footer{text-align:center;padding:18px;color:#52615a;border-top:1px solid var(--border);font-size:.85rem}
+@media(max-width:760px){.layout{grid-template-columns:1fr}nav button{font-size:.8rem;padding:7px 4px}main{padding-top:24px}}
