@@ -25,3 +25,7 @@ AI는 학생이 입력한 기록을 읽는다. 매체에서 실제로 일어난 
 [관찰실 지도 지침](research/lesson-coaching.md)은 서버가 피드백과 보고서 요청마다 공통으로 전달한다. 기존 LanceDB 연구 자료는 질문과 관련된 연구 근거의 검색에 사용한다.
 
 추가 관찰 자료는 [AerobicFox의 나비 영상(CC0)](https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv)과 [Gh5046의 해파리 영상(퍼블릭 도메인)](https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv)이다. 영상은 무음 MP4로 변환했고 사진은 각각 영상 프레임이다.
+
+### 학생 이력 MCP
+
+Railway에서 웹앱이 내부 주소의 `/mcp/observation`을 AnythingLLM에 등록한다. AnythingLLM API에서 이름은 `observation-history`로 표시된다. 연결이 준비된 경우 학생의 코칭 요청만 에이전트 모드로 보낸다. 교사 화면에서 이력 조회 여부를 확인할 수 있다. 이력 조회는 요청 중 유효한 일회용 접근 값과 서비스 간 인증을 요구하며, 해당 학생과 관찰 대상의 이전 기록만 읽는다. 활성화를 중단하려면 웹 서비스에서 `OBSERVATION_MCP_ENABLED=false`를 설정한다.

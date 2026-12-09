@@ -297,6 +297,7 @@ el('teacher-form').onsubmit = async event => {
       append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'coach' ? '단계별 발문 · ' + coachingStages[row.input.stage].name : row.mode === 'report' ? '보고서' : '피드백'} · ${origin[row.output.origin]}`)
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
       if (row.mode === 'coach') {
+        if (typeof row.output.historyUsed === 'boolean') append(card,'p',row.output.historyUsed ? 'MCP로 학생 이력 조회' : 'MCP 이력 조회 없음')
         if (row.input.previous) append(card,'pre','앞 발문\n' + row.input.previous.question)
         append(card,'pre','발문에 보낸 관찰\n' + row.input.response)
       }

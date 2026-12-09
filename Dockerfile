@@ -1,6 +1,8 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY package.json server.js bootstrap-rag.js ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY server.js bootstrap-rag.js observation-mcp.js ./
 COPY research ./research
 COPY public ./public
 ENV PORT=3000 DATA_DIR=/data
