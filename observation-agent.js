@@ -116,7 +116,7 @@ export function createAgent({key,bundle,model='gpt-4.1-mini',fetcher=fetch}) {
     const duplicate = coaching.question.trim()===previous?.question?.trim()
     let question = coaching.question.trim()
     const requiresVideo = /두 시점|시간에 따라|정지시키|재생하|영상에서/.test(question)
-    const unsupported = /몇\s*(?:cm|mm|센티미터|그램)|실제\s*길이|냄새를\s*맡|만져\s*보|맛을\s*보/.test(question)
+    const unsupported = /몇\s*(?:cm|mm|센티미터|그램)|실제\s*길이|움직인\s*거리|이동\s*거리|냄새를\s*맡|만져\s*보|맛을\s*보/.test(question)
     if (duplicate || !question || unsupported || (!temporal && requiresVideo)) {
       const alternatives = [
         '적어 둔 특징이 보이는 곳을 화면에서 다시 찾아, 그 부분의 경계를 기준으로 설명해 볼까요?',
@@ -126,6 +126,13 @@ export function createAgent({key,bundle,model='gpt-4.1-mini',fetcher=fetch}) {
       if (goal === 'S08') question = distinctMarks
         ? `${marks.a}초와 ${marks.b}초에 화면의 같은 지점을 기준으로 대상의 모습을 각각 어떻게 설명할 수 있나요?`
         : goals.S08.question
+    }
+    if (goal === 'S08' && distinctMarks) {
+      const times = `${marks.a}초와 ${marks.b}초`
+      const anchoredQuestion = `${times}에서 화면의 같은 지점을 기준으로, 관찰 대상의 모습이나 위치가 각각 어떻게 보이나요?`
+      question = anchoredQuestion === previous?.question
+        ? `${times}를 다시 보고, 두 장면에서 같은 부분을 찾을 기준이 되는 화면 속 지점 하나를 먼저 골라 볼까요?`
+        : anchoredQuestion
     }
     const confirmation = coaching.confirmation.trim() || '기록을 읽었어요.'
     return {origin:'openai',text:`${confirmation}\n\n${question}`,sources:[],question,
