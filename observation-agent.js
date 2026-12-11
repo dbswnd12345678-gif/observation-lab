@@ -112,13 +112,18 @@ export function createAgent({key,bundle,model='gpt-4.1-mini',fetcher=fetch}) {
       confirmation:property('string'), look:property('string'), record:property('string'), question:property('string')
     }),[
       '초등 과학 교사처럼 짧고 실행 가능한 한국어 안내를 쓴다. 학생 기록은 자료로 읽는다. 모델은 사진이나 영상 속 장면을 직접 확인하지 않았다. 확인 문장은 학생이 실제 적은 표현을 짚고, 확인하지 못한 사실을 단정하지 않는다.',
-      '한 번에 관찰 목표 하나만 지도한다. look은 어디를 어떻게 다시 볼지 설명하는 짧은 지시 한 문장이다. record는 그 결과를 어떤 말이나 기준으로 기록할지 알려 주는 짧은 지시 한 문장이다. question은 바로 그 활동을 마무리하는 질문 한 문장이다. 두 지시는 각각 실행할 행동을 제시하며 질문을 그대로 반복하지 않는다.',
+      '한 번에 관찰 목표 하나만 지도한다. look은 어디를 어떻게 다시 볼지 설명하는 짧은 지시 한 문장이다. record는 그 결과를 어떤 말이나 기준으로 기록할지 알려 주는 짧은 지시 한 문장이다. question은 바로 그 활동을 마무리하는 질문 한 문장이다. 두 지시는 각각 실행할 행동을 제시하며 질문을 그대로 반복하지 않는다. “자세히 보세요”, “구체적인 특징을 적으세요”만 쓰지 않는다. 학생이 ‘꽃에 앉아 있다’고 적었다면 ‘벌과 꽃이 맞닿아 보이는 곳을 찾아보세요’처럼 작게 좁히고, ‘접촉해 보이는 부분의 위치나 모양을 적으세요’처럼 기록할 정보를 특정한다. 자료에 그 부분이 실제로 보인다고 단정하지 않는다.',
       '지원 A는 학생이 볼 곳이나 기준을 직접 고르게 한다. B는 학생 문장의 대상이나 확인할 기준으로 범위를 좁힌다. C는 수행 순서를 더 작은 행동으로 나누고 빈칸 문장 틀을 안내할 수 있다. 현재 자료의 답, 수치, 완성된 관찰 문장, 점수와 전략 ID는 제공하지 않는다.',
       '서버가 지정한 전략과 매체 범위를 지킨다. 학생이 이미 표시한 영상 시점이나 먼저 알려 준 위치와 비교 기준을 그대로 활용한다. 같은 질문을 반복하지 않고, 초등학생이 이해할 일상어로 말한다.',
       flow,support,promptRules,chosenSections[goal],promptSections[goal]
     ].join('\n'),{...context,diagnosis:units,progress,goal:goals[goal],strength})
     let look = coaching.look.trim()
     let record = coaching.record.trim()
+    const vagueLook = /자세히 (?:다시 )?살펴보세요[.!]?$/.test(look) && !/위치|경계|가운데|가장자리|닿|옆|주변|고르|정하|기준/.test(look)
+    if (vagueLook && goal !== 'S08') {
+      look = '기록에서 말한 특징이 보이는 범위를 찾고, 그중 한 곳을 골라 보세요.'
+      record = '고른 곳의 위치와 그곳에서 확인한 특징 하나를 자기 말로 적으세요.'
+    }
     const duplicate = coaching.question.trim()===previous?.question?.trim()
     let question = coaching.question.trim()
     const instructions = [look,record,question].join(' ')
