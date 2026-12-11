@@ -214,8 +214,11 @@ createServer(async (req,res) => {
       active.add(session.id)
       try {
         const visuals = await observationMedia(session.organism,media,marks)
+        const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
+          .filter(item=>typeof item.notes === 'string' && item.notes.trim())
+          .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500)}))
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes,media,marks,visuals,previous:last ? {text:last.output.text,notes:last.input.notes} : null})
+          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
