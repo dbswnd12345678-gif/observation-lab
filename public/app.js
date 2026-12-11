@@ -40,7 +40,7 @@ function storage(action,key,value) {
 }
 function render() {
   steps.forEach((button,i)=>{
-    button.disabled = busy || (i>1 && !state.id)
+    button.disabled = busy || i>state.unlocked
     if (i===state.step) button.setAttribute('aria-current','step')
     else button.removeAttribute('aria-current')
   })
@@ -48,23 +48,27 @@ function render() {
   el('organism').disabled = busy
   el('first').readOnly=Boolean(state.id)
   el('notes').readOnly=state.finished
-  el('reflection').readOnly=state.finished
+  for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
+  el('evidence-record').textContent=state.latest
+  el('media-scope').textContent=state.media==='video'
+    ? 'AI는 영상에서 표시한 시점과 일부 대표 장면을 확인합니다.'
+    : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=el('report-first').textContent=state.first
   el('report-final').textContent=state.latest
   el('coach').disabled=busy || !connected || state.finished
   el('coach').textContent=state.turn ? '다시 본 기록 보내기' : '내 기록으로 질문 받기'
-  el('report').disabled=busy
+  el('report').disabled=busy || !connected
   el('report').hidden=state.finished
   el('restart').hidden=!state.finished
   el('restart').disabled=busy
   el('download').hidden=!state.report
   el('back').hidden=state.step===0
-  el('next').hidden=state.step===3
+  el('next').hidden=state.step===5
   el('back').disabled=el('next').disabled=busy
-  el('next').textContent=['관찰 시작','첫 기록 제출','돌아보기'][state.step] || ''
+  el('next').textContent=['관찰 시작','첫 기록 제출','근거 확인','공통점과 변화','관찰 보고서'][state.step] || ''
   el('coach-result').hidden=!state.turn
   el('coach-result').textContent=state.turn?.text || ''
-  el('result').hidden=!state.report || state.step!==3
+  el('result').hidden=!state.report || state.step!==5
   el('result').textContent=state.report || ''
   el('activity-status').textContent=state.status || ''
   el('video-marks').hidden=state.media!=='video'
@@ -95,12 +99,13 @@ async function perform(action) {
 async function selectOrganism(id) {
   organism=id
   const entry=organisms[id]
-  state=drafts.get(id) || {step:0,first:'',latest:'',reflection:'',media:'photo',marks:{a:null,b:null},finished:false}
+  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},media:'photo',marks:{a:null,b:null},finished:false}
   const saved=storage('getItem',id)
   if (!drafts.has(id) && saved) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
-      state.step=state.finished ? 3 : 2
+      state.unlocked=state.finished || Object.hasOwn(state.checks,'pattern') ? 5 : Object.hasOwn(state.checks,'evidence') ? 4 : 2
+      state.step=state.unlocked
     } catch {storage('removeItem',id)}
   }
   drafts.set(id,state)
@@ -117,7 +122,7 @@ async function selectOrganism(id) {
   el('media-credit').href=entry.source
   el('first').value=state.first
   el('notes').value=state.latest
-  el('reflection').value=state.reflection
+  for (const field of ['evidence','pattern']) el(field).value=state.checks[field] || ''
   showMedia(state.media)
 }
 
@@ -126,17 +131,28 @@ mediaButtons.forEach(button=>{button.onclick=()=>showMedia(button.dataset.media)
 steps.forEach((button,i)=>{button.onclick=()=>changeStep(i)})
 el('first').oninput=event=>{state.first=event.target.value}
 el('notes').oninput=event=>{state.latest=event.target.value}
-el('reflection').oninput=event=>{state.reflection=event.target.value}
+for (const kind of ['evidence','pattern']) el(kind).oninput=event=>{state.checks[kind]=event.target.value}
 el('back').onclick=()=>changeStep(state.step-1)
 el('next').onclick=()=> {
-  if (state.step===0 || state.step===2 || state.id) return changeStep(state.step+1)
-  if (!state.first.trim()) {el('first').reportValidity();return}
-  return perform(async()=>{
-    Object.assign(state,await api('/api/start',{first:state.first,organism}))
-    storage('setItem',organism,state.id)
-    el('notes').value=state.latest
-    changeStep(2)
+  if (state.step===1 && !state.id) {
+    if (!state.first.trim()) {el('first').reportValidity();return}
+    return perform(async()=>{
+      Object.assign(state,await api('/api/start',{first:state.first,organism}))
+      storage('setItem',organism,state.id)
+      el('notes').value=state.latest
+      state.unlocked = 2
+      changeStep(2)
+    })
+  }
+  const target = state.step + 1
+  const kind = {2:'draft',3:'evidence',4:'pattern'}[state.step]
+  if (kind && !state.finished) return perform(async()=>{
+    await api('/api/work',{activity:state.id,kind,value:kind==='draft' ? state.latest : state.checks[kind] || ''})
+    state.unlocked=Math.max(state.unlocked,target)
+    changeStep(target)
   })
+  state.unlocked=Math.max(state.unlocked,target)
+  changeStep(target)
 }
 for (const key of ['a','b']) {
   el('mark-'+key).onclick=()=>{
@@ -155,7 +171,7 @@ el('coach').onclick=()=>{
   })
 }
 el('report').onclick=()=>perform(async()=>{
-  const report=await api('/api/report',{...currentInput(),reflection:state.reflection})
+  const report=await api('/api/report',currentInput())
   state.report=report.text
   state.finished=true
 })
@@ -226,6 +242,10 @@ el('teacher-form').onsubmit = async event => {
         const {a,b} = row.input.marks
         append(card,'p',`영상 시점 · ${a ?? '미표시'} / ${b ?? '미표시'} (초)`)
       }
+      if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
+      if (row.input.checks?.evidence) append(card,'pre','근거 확인\n'+row.input.checks.evidence)
+      if (row.input.checks?.pattern) append(card,'pre','공통점과 변화\n'+row.input.checks.pattern)
+      if (row.output.model) append(card,'p','모델 · '+row.output.model)
       sources(card,row.output.sources)
       const rating = append(card,'select','')
       rating.setAttribute('aria-label','답변 적절성')

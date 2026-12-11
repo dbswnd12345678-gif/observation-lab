@@ -1,3 +1,4 @@
+import { observationMedia } from './observation-media.js'
 import { createAgent } from './observation-agent.js'
 import { organisms } from './public/organisms.js'
 import { createServer } from 'node:http'
@@ -20,6 +21,10 @@ db.exec(`
     id TEXT PRIMARY KEY, student TEXT NOT NULL, organism TEXT NOT NULL,
     first TEXT NOT NULL, latest TEXT NOT NULL, latest_turn TEXT, finished INTEGER NOT NULL DEFAULT 0
   );
+  CREATE TABLE IF NOT EXISTS observation_checks (
+    activity TEXT NOT NULL, kind TEXT NOT NULL, notes TEXT NOT NULL,
+    PRIMARY KEY(activity,kind)
+  );
 `)
 const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
@@ -35,6 +40,12 @@ const newSession = db.prepare('INSERT INTO observation_sessions (id,student,orga
 const readSession = db.prepare('SELECT * FROM observation_sessions WHERE id = ? AND student = ?')
 const advanceSession = db.prepare('UPDATE observation_sessions SET latest = ?, latest_turn = ? WHERE id = ? AND student = ? AND finished = 0')
 const finishSession = db.prepare('UPDATE observation_sessions SET latest = ?, finished = 1 WHERE id = ? AND student = ? AND finished = 0')
+const writeCheck = db.prepare(`INSERT INTO observation_checks (activity,kind,notes) VALUES (?,?,?)
+  ON CONFLICT(activity,kind) DO UPDATE SET notes=excluded.notes`)
+const clearDraft = db.prepare("DELETE FROM observation_checks WHERE activity = ? AND kind = 'draft'")
+const readChecks = db.prepare('SELECT kind,notes FROM observation_checks WHERE activity = ?')
+const readActivityTurns = db.prepare(`SELECT input,output FROM records WHERE student = ? AND mode = 'coach'
+  AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 16`)
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
@@ -128,12 +139,15 @@ createServer(async (req,res) => {
     if (!row) return send(res,404,{error:'관찰 활동을 찾을 수 없습니다.'})
     const saved = row.latest_turn ? readTurn.get(row.latest_turn,student) : null
     const turn = saved ? JSON.parse(saved.output) : null
+    const used = saved ? JSON.parse(saved.input) : null
     const report = row.finished ? readReport.get(student,row.id) : null
-    return send(res,200,{id:row.id,first:row.first,latest:row.latest,finished:Boolean(row.finished),
-      ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}} : {}),
+    const {draft,...checks} = Object.fromEntries(readChecks.all(row.id).map(c=>[c.kind,c.notes]))
+    return send(res,200,{id:row.id,first:row.first,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
+      checks,
+      ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(report ? {report:JSON.parse(report.output).text} : {})})
   }
-  if (req.method === 'POST' && ['/api/start','/api/coach','/api/report'].includes(path)) {
+  if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report'].includes(path)) {
     const student = studentId(req,res)
     let raw
     try {raw = await body(req)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
@@ -154,6 +168,14 @@ createServer(async (req,res) => {
     if (!session) return send(res,404,{error:'처음 관찰 기록을 먼저 제출해 주세요.'})
     if (session.finished) return send(res,409,{error:'이미 마친 관찰 활동입니다.'})
     if (active.has(session.id)) return send(res,409,{error:'앞 요청을 처리하고 있어요.'})
+    if (path === '/api/work') {
+      if (!['draft','evidence','pattern'].includes(raw.kind) || typeof raw.value !== 'string' ||
+          raw.value.length > (raw.kind === 'draft' ? 2500 : 650)) {
+        return send(res,400,{error:'검토 기록을 확인해 주세요.'})
+      }
+      writeCheck.run(session.id,raw.kind,raw.value.trim())
+      return send(res,200,{ok:true})
+    }
     const media = raw.media === 'video' ? 'video' : 'photo'
     const stamp = value => Number.isInteger(value) && value >= 0 && value <= organisms[session.organism].maxSecond ? value : null
     const marks = media === 'video' ? {a:stamp(raw.marks?.a),b:stamp(raw.marks?.b)} : null
@@ -164,37 +186,50 @@ createServer(async (req,res) => {
     const prior = saved ? JSON.parse(saved.output) : null
     const id = randomUUID()
     const date = new Date().toISOString()
-    if (path === '/api/report') {
-      const reflection = typeof raw.reflection === 'string' ? raw.reflection.trim().slice(0,450) : ''
-      const text = [`관찰 대상 · ${organisms[session.organism].name}`,`첫 기록\n${session.first}`,
-        `최종 기록\n${notes}`,reflection && `나의 다음 관찰 목표\n${reflection}`].filter(Boolean).join('\n\n')
-      const output = {origin:'independent',text,sources:[]}
-      db.exec('BEGIN')
-      try {
-        finishSession.run(notes,session.id,student)
-        addRecord.run(id,student,date,'report',JSON.stringify({...input,reflection}),JSON.stringify(output))
-        db.exec('COMMIT')
-      } catch {
-        db.exec('ROLLBACK')
-        return send(res,500,{error:'보고서를 저장하지 못했어요. 다시 시도해 주세요.'})
-      }
-      return send(res,200,{id,...output})
-    }
+    const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && c.kind !== 'draft').map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
+    if (path === '/api/report') {
+      const history = readActivityTurns.all(student,session.id).reverse().map(row=>{
+        const previous = JSON.parse(row.input)
+        const result = JSON.parse(row.output)
+        return {notes:previous.notes,media:previous.media,marks:previous.marks,diagnosis:result.diagnosis}
+      })
+      active.add(session.id)
+      try {
+        const output = await agent.report({subject:organisms[session.organism].name,first:session.first,latest:notes,history,checks})
+        db.exec('BEGIN')
+        try {
+          finishSession.run(notes,session.id,student)
+          addRecord.run(id,student,date,'report',JSON.stringify({...input,checks}),JSON.stringify(output))
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        return send(res,200,{id,text:output.text})
+      } catch (error) {
+        console.error('Observation report failed:',error.message)
+        return send(res,502,{error:'AI 보고서를 만들지 못했어요. 관찰 기록을 유지했으니 다시 시도해 주세요.'})
+      } finally {
+        active.delete(session.id)
+      }
+    }
     if ((raw.previousId ?? null) !== session.latest_turn) return send(res,409,{error:'새로 고침하여 가장 최근 관찰을 다시 열어 주세요.'})
     const history = recentWork.all(student,session.id).map(row=>JSON.parse(row.output))
       .filter(row=>row.progress === 'met' && row.evidence)
       .slice(0,3).map(row=>({goal:row.previousGoal,evidence:row.evidence.slice(0,150)}))
     active.add(session.id)
     try {
+      const visuals = await observationMedia(session.organism,media,marks)
       const output = await agent.coach({
-        first:session.first,observation:notes,subject:organisms[session.organism].title,media,marks,history,
+        first:session.first,observation:notes,subject:organisms[session.organism].title,media,marks,history,visuals,checks,
         previous:prior ? {goal:prior.goal,attempts:prior.attempts,question:prior.question,observation:session.latest} : null
       })
       db.exec('BEGIN')
       try {
-        addRecord.run(id,student,date,'coach',JSON.stringify(input),JSON.stringify(output))
+        addRecord.run(id,student,date,'coach',JSON.stringify({...input,visualEvidence:visuals.map(item=>item.label)}),JSON.stringify(output))
         advanceSession.run(notes,id,session.id,student)
+        clearDraft.run(session.id)
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')
