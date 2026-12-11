@@ -6,6 +6,7 @@ const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const firstType = Object.keys(observationTypes)[0]
+const goalLabels = {objectivity:'객관도 높이기',depth:'관찰 수준 높이기',type:'관찰 유형 시도하기'}
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
   const button = append(el('type-menu'),'button',type.name)
   button.type='button'
@@ -137,7 +138,10 @@ function render() {
     else button.removeAttribute('aria-current')
   }
   el('type-title').textContent=target.label
-  el('type-goal').textContent=target.goal
+  const goal = turn?.goal
+  el('type-goal').textContent=goal ? `이번 목표 · ${goalLabels[goal.dimension]}\n${goal.title}` : target.goal
+  el('type-criterion').hidden=!goal
+  el('type-criterion').textContent=goal ? `도달 조건 · ${goal.criterion}` : ''
   lockEntries('notes',busy || state.finished || !turn)
   for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
   el('evidence-record').textContent=state.latest
@@ -163,7 +167,7 @@ function render() {
   el('coach-message').textContent=state.coachPending
     ? (turn ? '이 유형의 관찰 목표와 기록을 확인하고 있어요…' : '이 유형의 첫 질문을 준비하고 있어요…')
     : turn?.text || ''
-  const statusLabel = {partial:'목표에 더 가까워지고 있어요',met:'목표 달성',deferred:'근거를 더 확인해요'}[turn?.status]
+  const statusLabel = {partial:'목표에 더 가까워지고 있어요',met:goal?.dimension==='type' ? '관찰 유형 시도 확인' : '목표 달성',deferred:'근거를 더 확인해요'}[turn?.status]
   el('type-status').hidden=!statusLabel || state.coachPending
   el('type-status').textContent=statusLabel ? (turn.evidence ? `${statusLabel} · 근거 “${turn.evidence}”` : statusLabel) : ''
   el('result').hidden=!state.report || state.step!==5
@@ -380,7 +384,14 @@ el('teacher-form').onsubmit = async event => {
         const type=observationTypes[row.input.practiceType]
         const stageStatus={ready:'첫 발문',partial:'일부 충족',met:'목표 달성',deferred:'판정 보류'}[row.output.status]
         append(card,'p',`${type.label} · ${stageStatus}`)
-        if (row.output.evidence) append(card,'p','달성 근거 · '+row.output.evidence)
+        const goal=row.output.learningGoal
+        if (goal) {
+          append(card,'p',`목표 · ${goalLabels[goal.dimension]} · ${goal.title}`)
+          append(card,'p','도달 조건 · '+goal.criterion)
+          if (goal.baseline) append(card,'p','출발 기록 · '+goal.baseline)
+          if (goal.baselineScore !== null) append(card,'p',`진단 · ${goal.baselineScore} → ${row.output.goalScore ?? '보류'}`)
+        }
+        if (row.output.evidence) append(card,'p','판정 근거 · '+row.output.evidence)
       }
       if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
       if (row.input.checks?.evidence) append(card,'pre','근거 확인\n'+row.input.checks.evidence)

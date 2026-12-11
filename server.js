@@ -58,7 +58,7 @@ function parsedPractice(row,{includeOldGuide=false}={}) {
   if (!includeOldGuide && !input.notes && output.guideVersion !== practiceGuideVersion) return null
   return {id:row.id,input,output}
 }
-const publicPractice = (id,output,notes) => ({id,text:output.text,status:output.status,evidence:output.evidence,notes})
+const publicPractice = (id,output,notes) => ({id,text:output.text,status:output.status,evidence:output.evidence,goal:output.learningGoal,notes})
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
@@ -218,7 +218,7 @@ createServer(async (req,res) => {
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500)}))
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes} : null})
+          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
