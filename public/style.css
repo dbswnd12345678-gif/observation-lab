@@ -55,3 +55,9 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .coaching-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 #coach-status:empty{display:none}
 #coach-status{margin:8px 0 0;color:#45564e}
+#activity-status:empty{display:none}
+#video-marks{margin:12px 0}
+#video-marks p{margin:8px 0}
+#coach-result,#result{white-space:pre-wrap;overflow-wrap:anywhere}
+.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:12px 0}
+.comparison>div{padding:12px;background:#edf4ee;border-radius:8px;overflow-wrap:anywhere}
