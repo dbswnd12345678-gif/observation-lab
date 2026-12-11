@@ -16,7 +16,8 @@
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 수업 열기</button>
 <button data-step="1">2. 처음 보기</button>
-<button data-step="2">3. 다시 보기</button>
+<button data-step="2">3. 유형별로 다시 보기</button>
+<div id="type-menu" class="type-menu" aria-label="관찰 유형" hidden></div>
 <button data-step="3">4. 근거 확인</button>
 <button data-step="4">5. 공통점과 변화</button>
 <button data-step="5">6. 관찰 보고서</button>
@@ -29,6 +30,7 @@
 <div class="media-tools"><strong>관찰 자료</strong><div><button data-media="photo" aria-pressed="true">사진</button><button data-media="video" aria-pressed="false">영상</button></div></div>
 <img id="photo" src="/bee.jpg" alt="보라색 꽃 위의 벌을 가까이에서 본 사진">
 <video id="video" src="/bee.mp4" preload="metadata" controls playsinline hidden></video>
+<p id="video-audio" class="muted audio-note" hidden></p>
 <p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm" target="_blank" rel="noreferrer">J. M. Pearson · Wikimedia Commons · CC0</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
@@ -38,12 +40,14 @@
 <li>직접 확인한 모습을 자기 말로 적으세요. 어디를 보고 썼는지 친구도 찾을 수 있게 써 보세요.</li>
 <li>확실하지 않은 부분은 ‘잘 보이지 않았다’고 남겨도 좋아요.</li>
 </ol><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" required></textarea></div>
-<div data-panel="2" hidden><h2>관점을 바꿔 다시 보기</h2><p id="media-scope"></p>
+<div data-panel="2" hidden><h2 id="type-title">유형별로 다시 보기</h2><p id="type-goal"></p><p id="media-scope"></p>
 <details><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <div id="video-marks" hidden><button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button><p id="time-marks" role="status"></p></div>
-<label for="notes">현재 관찰 기록</label><textarea id="notes" maxlength="2500" rows="5" required></textarea>
-<button id="coach">내 기록으로 질문 받기</button>
 <div id="coach-result" class="coaching" aria-label="AI 관찰 코치의 안내" aria-live="polite" hidden></div>
+<p id="type-status" role="status" hidden></p>
+<button id="retry-guide" class="quiet" hidden>AI 발문 다시 받기</button>
+<label for="notes">이 유형의 관찰 기록</label><textarea id="notes" maxlength="2500" rows="5" required></textarea>
+<button id="coach">목표 달성 확인하기</button>
 </div>
 <div data-panel="3" hidden><h2>기록의 근거를 확인해요</h2>
 <p>지금 쓴 문장에서 직접 본 부분을 찾고, 친구도 같은 자료에서 확인할 수 있을지 살펴보세요. 생각이나 이유가 섞였다면 따로 적어 보세요.</p>

@@ -1,3 +1,4 @@
+import { observationTypes } from './observation-types.js'
 import { defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -5,6 +6,13 @@ const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const mediaButtons = [...document.querySelectorAll('[data-media]')]
 const drafts = new Map()
+const firstType = Object.keys(observationTypes)[0]
+const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
+  const button = append(el('type-menu'),'button',type.name)
+  button.type='button'
+  button.onclick=()=>perform(()=>enterPractice(id))
+  return [id,button]
+})
 const lessonFields = ['detail','comparison','change','pattern','reflection']
 const origin = {openai:'OpenAI 관찰 코치',independent:'학생 기록',practice:'연습 모드',rag:'AnythingLLM · 검색 근거 있음','no-source':'AnythingLLM · 검색 근거 없음',error:'생성 실패'}
 let organism = defaultOrganism
@@ -47,7 +55,18 @@ function render() {
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
   el('organism').disabled = busy
   el('first').readOnly=busy || Boolean(state.id)
-  el('notes').readOnly=busy || state.finished
+  const target = observationTypes[state.type]
+  const turn = state.practices[state.type]
+  el('type-menu').hidden=!state.id
+  for (const [id,button] of typeButtons) {
+    button.disabled=busy || (state.finished && !state.practices[id])
+    button.textContent=observationTypes[id].name + (state.practices[id]?.status==='met' ? ' ✓' : '')
+    if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
+    else button.removeAttribute('aria-current')
+  }
+  el('type-title').textContent=target.label
+  el('type-goal').textContent=target.goal
+  el('notes').readOnly=busy || state.finished || !turn
   for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
   el('evidence-record').textContent=state.latest
   el('media-scope').textContent=state.media==='video'
@@ -55,9 +74,8 @@ function render() {
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=el('report-first').textContent=state.first
   el('report-final').textContent=state.latest
-  el('coach').disabled=busy || !connected || state.finished
-  el('coach').textContent=state.turn ? '다시 본 기록 보내기' : '첫 기록 안내 다시 받기'
-  el('coach').hidden=Boolean(state.coachPending)
+  el('coach').disabled=busy || !connected || state.finished || !turn || (target.media==='video' && state.media!=='video')
+  el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
   el('restart').hidden=!state.finished
@@ -67,11 +85,14 @@ function render() {
   el('next').hidden=state.step===5
   el('back').disabled=el('next').disabled=busy
   el('next').textContent=['관찰 시작','첫 기록 제출','근거 확인','공통점과 변화','관찰 보고서'][state.step] || ''
-  el('coach-result').hidden=!state.turn && !state.coachPending
+  el('coach-result').hidden=!turn && !state.coachPending
   el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))
   el('coach-result').textContent=state.coachPending
-    ? (state.turn ? '다시 본 기록을 읽고 있어요…' : '첫 기록과 자료를 확인하고 있어요…')
-    : state.turn?.text || ''
+    ? (turn ? '이 유형의 관찰 목표와 기록을 확인하고 있어요…' : '이 유형의 첫 질문을 준비하고 있어요…')
+    : turn?.text || ''
+  const statusLabel = {partial:'목표에 더 가까워지고 있어요',met:'목표 달성',deferred:'근거를 더 확인해요'}[turn?.status]
+  el('type-status').hidden=!statusLabel || state.coachPending
+  el('type-status').textContent=statusLabel ? (turn.evidence ? `${statusLabel} · 근거 “${turn.evidence}”` : statusLabel) : ''
   el('result').hidden=!state.report || state.step!==5
   el('result').textContent=state.report || ''
   el('activity-status').textContent=state.status || ''
@@ -87,6 +108,10 @@ function changeStep(step) {
 function showMedia(media) {
   state.media=media
   mediaButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.media===media)))
+  el('video-audio').hidden=media!=='video'
+  el('video-audio').textContent=organisms[organism].audio
+    ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
+    : '이 영상의 원본에는 소리가 없어요.'
   el('video').hidden=media!=='video'
   el('photo').hidden=media!=='photo'
   if (media==='photo') el('video').pause()
@@ -103,7 +128,7 @@ async function perform(action) {
 async function selectOrganism(id) {
   organism=id
   const entry=organisms[id]
-  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},media:'photo',marks:{a:null,b:null},finished:false}
+  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},type:firstType,practices:{},typeDrafts:{},media:'photo',marks:{a:null,b:null},finished:false}
   const saved=storage('getItem',id)
   if (!drafts.has(id) && saved) {
     try {
@@ -125,31 +150,29 @@ async function selectOrganism(id) {
   el('media-credit').textContent=entry.credit
   el('media-credit').href=entry.source
   el('first').value=state.first
-  el('notes').value=state.latest
+  el('notes').value=state.typeDrafts[state.type] ?? state.practices[state.type]?.notes ?? ''
   for (const field of ['evidence','pattern']) el(field).value=state.checks[field] || ''
   showMedia(state.media)
 }
 
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
-mediaButtons.forEach(button=>{button.onclick=()=>showMedia(button.dataset.media)})
-steps.forEach((button,i)=>{button.onclick=()=>changeStep(i)})
+mediaButtons.forEach(button=>{button.onclick=()=>{if (!busy) showMedia(button.dataset.media)}})
+steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 el('first').oninput=event=>{state.first=event.target.value}
-el('notes').oninput=event=>{state.latest=event.target.value}
+el('notes').oninput=event=>{state.typeDrafts[state.type]=event.target.value}
 for (const kind of ['evidence','pattern']) el(kind).oninput=event=>{state.checks[kind]=event.target.value}
-el('back').onclick=()=>changeStep(state.step-1)
+el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
     if (!state.first.trim()) {el('first').reportValidity();return}
     return perform(async()=>{
       Object.assign(state,await api('/api/start',{first:state.first,organism}))
       storage('setItem',organism,state.id)
-      el('notes').value=state.latest
       state.unlocked = 2
-      changeStep(2)
-      await coachAvailability
-      if (connected) await requestCoach()
+      await enterPractice(firstType)
     })
   }
+  if (state.step===1 && state.id) return perform(()=>enterPractice(state.type))
   const target = state.step + 1
   const kind = {2:'draft',3:'evidence',4:'pattern'}[state.step]
   if (kind && !state.finished) return perform(async()=>{
@@ -170,22 +193,31 @@ for (const key of ['a','b']) {
 function currentInput() {
   return {activity:state.id,notes:state.latest,media:state.media,marks:state.marks}
 }
-async function requestCoach() {
+async function requestPractice(notes='') {
   state.coachPending=true
   render()
   try {
-    state.turn=await api('/api/coach',{
-      ...currentInput(),
-      notes:state.turn ? state.latest : state.first,
-      previousId:state.turn?.id
-    })
+    const previousId=state.practices[state.type]?.id
+    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,previousId})
+    state.practices[state.type]=result
+    if (notes) state.latest=result.notes
   } finally {
     state.coachPending=false
   }
 }
+async function enterPractice(type) {
+  state.type=type
+  if (observationTypes[type].media==='video' && state.media!=='video') showMedia('video')
+  el('notes').value=state.typeDrafts[type] ?? state.practices[type]?.notes ?? ''
+  changeStep(2)
+  await coachAvailability
+  if (connected && !state.finished && !state.practices[type]) await requestPractice()
+}
+el('retry-guide').onclick=()=>perform(()=>requestPractice())
 el('coach').onclick=()=>{
-  if (state.turn && !state.latest.trim()) {el('notes').reportValidity();return}
-  return perform(requestCoach)
+  const notes=el('notes').value.trim()
+  if (!notes) {el('notes').reportValidity();return}
+  return perform(()=>requestPractice(notes))
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
@@ -215,6 +247,10 @@ const coachAvailability = api('/api/status').then(status=>{
   el('teacher-toggle').disabled=!status.teacher
   render()
 }).catch(error=>{el('mode').textContent=error.message})
+await coachAvailability
+if (state.id && state.step===2 && !state.finished && !state.practices[state.type]) {
+  await perform(()=>enterPractice(state.type))
+}
 el('teacher-toggle').onclick = () => {
   el('teacher').hidden = !el('teacher').hidden
   if (!el('teacher').hidden) el('teacher-key').focus()
@@ -232,7 +268,7 @@ el('teacher-form').onsubmit = async event => {
     for (const row of rows) {
       const card = append(records,'article','')
       append(card,'p','관찰 대상 · ' + organisms[row.input.organism ?? 'snail'].name)
-      append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'coach' ? '재관찰 발문' : row.mode === 'report' ? '보고서' : row.mode === 'initial' ? '첫 관찰' : '피드백'} · ${origin[row.output.origin] ?? row.output.origin}`)
+      append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'guide' ? '유형별 첫 발문' : row.mode === 'coach' ? '재관찰 발문' : row.mode === 'report' ? '보고서' : row.mode === 'initial' ? '첫 관찰' : '피드백'} · ${origin[row.output.origin] ?? row.output.origin}`)
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
       if (row.mode === 'coach') {
         if (typeof row.output.historyUsed === 'boolean') append(card,'p',row.output.historyUsed ? 'MCP로 학생 이력 조회' : 'MCP 이력 조회 없음')
@@ -258,6 +294,12 @@ el('teacher-form').onsubmit = async event => {
       if (row.input.marks) {
         const {a,b} = row.input.marks
         append(card,'p',`영상 시점 · ${a ?? '미표시'} / ${b ?? '미표시'} (초)`)
+      }
+      if (row.input.practiceType) {
+        const type=observationTypes[row.input.practiceType]
+        const stageStatus={ready:'첫 발문',partial:'일부 충족',met:'목표 달성',deferred:'판정 보류'}[row.output.status]
+        append(card,'p',`${type.label} · ${stageStatus}`)
+        if (row.output.evidence) append(card,'p','달성 근거 · '+row.output.evidence)
       }
       if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
       if (row.input.checks?.evidence) append(card,'pre','근거 확인\n'+row.input.checks.evidence)

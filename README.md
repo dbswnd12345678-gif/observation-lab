@@ -21,3 +21,7 @@ AI는 사진과, 영상에서 선택한 시점 및 대표 시점의 프레임을
 ## 관찰 자료
 
 [달팽이 영상 · Miguel Tremblay · CC0](https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg), [나비 영상 · AerobicFox · CC0](https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv), [해파리 영상 · Gh5046 · 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv). 기본 과제는 [벌 영상 · J. M. Pearson · CC0](https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm)에서 관찰 대상 주변을 잘라 만든 사진과 짧은 영상이다. 달팽이 자료는 이전 기록에 대한 참조로 사용된다.
+
+유형별 다시 보기에서는 단순·정성, 전체·부분, 비교, 정량, 시간의존적 관찰을 제공한다. Agent가 각 유형에 들어갈 때 첫 발문을 만들고, 목표 달성 판정은 학생 문장의 인용 근거와 함께 저장한다. 시간에 따른 변화는 영상에서만 제공한다.
+
+벌과 나비 영상은 원본 오디오를 재생한다. 해파리 원본에는 오디오 트랙이 없다. AI 관찰 확인은 사진 및 영상 프레임에 기반한다.

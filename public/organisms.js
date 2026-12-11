@@ -9,6 +9,7 @@ export const organisms = {
     alt: '보라색 꽃 위의 벌을 가까이에서 본 사진',
     credit: 'J. M. Pearson · Wikimedia Commons · CC0',
     source: 'https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm',
+    audio: true,
     maxSecond: 17
   },
   snail: {
@@ -29,6 +30,7 @@ export const organisms = {
     alt: '꽃에 내려앉은 나비의 모습',
     credit: 'AerobicFox · Wikimedia Commons · CC0',
     source: 'https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv',
+    audio: true,
     maxSecond: 25
   },
   jellyfish: {

@@ -1,3 +1,4 @@
+import { observationTypes } from './public/observation-types.js'
 import { observationMedia } from './observation-media.js'
 import { createAgent } from './observation-agent.js'
 import { organisms } from './public/organisms.js'
@@ -28,6 +29,7 @@ db.exec(`
 `)
 const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
+  '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
   ...Object.fromEntries(Object.keys(organisms).flatMap(id=>[
     [`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']], [`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]
@@ -46,6 +48,9 @@ const clearDraft = db.prepare("DELETE FROM observation_checks WHERE activity = ?
 const readChecks = db.prepare('SELECT kind,notes FROM observation_checks WHERE activity = ?')
 const readActivityTurns = db.prepare(`SELECT input,output FROM records WHERE student = ? AND mode = 'coach'
   AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 16`)
+const readType = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
+  AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') = ? ORDER BY date DESC,rowid DESC LIMIT 1`)
+const publicPractice = (id,output,notes) => ({id,text:output.text,status:output.status,evidence:output.evidence,notes})
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
@@ -144,10 +149,14 @@ createServer(async (req,res) => {
     const {draft,...checks} = Object.fromEntries(readChecks.all(row.id).map(c=>[c.kind,c.notes]))
     return send(res,200,{id:row.id,first:row.first,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,
+      practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
+        const entry = readType.get(student,row.id,type)
+        return entry ? [[type,publicPractice(entry.id,JSON.parse(entry.output),JSON.parse(entry.input).notes)]] : []
+      })),
       ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(report ? {report:JSON.parse(report.output).text} : {})})
   }
-  if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report'].includes(path)) {
+  if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
     const student = studentId(req,res)
     let raw
     try {raw = await body(req)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
@@ -180,6 +189,41 @@ createServer(async (req,res) => {
     const stamp = value => Number.isInteger(value) && value >= 0 && value <= organisms[session.organism].maxSecond ? value : null
     const marks = media === 'video' ? {a:stamp(raw.marks?.a),b:stamp(raw.marks?.b)} : null
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
+    if (path === '/api/practice') {
+      const type = raw.type
+      if (!Object.hasOwn(observationTypes,type) || notes.length > 2500 ||
+          (observationTypes[type].media === 'video' && media !== 'video')) {
+        return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
+      }
+      const last = readType.get(student,session.id,type)
+      if (!notes && last) return send(res,200,publicPractice(last.id,JSON.parse(last.output),JSON.parse(last.input).notes))
+      if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
+      if ((raw.previousId ?? null) !== (last?.id ?? null) || (notes && !last)) {
+        return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
+      }
+      const id = randomUUID()
+      active.add(session.id)
+      try {
+        const visuals = await observationMedia(session.organism,media,marks)
+        const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
+          notes,media,marks,visuals,previous:last ? {text:JSON.parse(last.output).text,notes:JSON.parse(last.input).notes} : null})
+        const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
+          practiceType:type,visualEvidence:visuals.map(item=>item.label)}
+        db.exec('BEGIN')
+        try {
+          addRecord.run(id,student,new Date().toISOString(),notes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify(output))
+          if (notes) advanceSession.run(notes,id,session.id,student)
+          db.exec('COMMIT')
+        } catch (error) {
+          db.exec('ROLLBACK')
+          throw error
+        }
+        return send(res,200,publicPractice(id,output,notes))
+      } catch (error) {
+        console.error('Observation type practice failed:',error.message)
+        return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})
+      } finally {active.delete(session.id)}
+    }
     if (!notes || notes.length > 2500) return send(res,400,{error:'관찰 기록을 확인해 주세요.'})
     const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks}
     const saved = session.latest_turn ? readTurn.get(session.latest_turn,student) : null
@@ -192,7 +236,7 @@ createServer(async (req,res) => {
       const history = readActivityTurns.all(student,session.id).reverse().map(row=>{
         const previous = JSON.parse(row.input)
         const result = JSON.parse(row.output)
-        return {notes:previous.notes,media:previous.media,marks:previous.marks,diagnosis:result.diagnosis}
+        return {notes:previous.notes,media:previous.media,marks:previous.marks,diagnosis:result.diagnosis,practiceType:previous.practiceType,goalStatus:result.status}
       })
       active.add(session.id)
       try {
