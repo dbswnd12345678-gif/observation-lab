@@ -58,7 +58,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #activity-status:empty{display:none}
 #video-marks{margin:12px 0}
 #video-marks p{margin:8px 0}
-#coach-result,#result{white-space:pre-wrap;overflow-wrap:anywhere}
+#result{white-space:pre-wrap;overflow-wrap:anywhere}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:12px 0}
 .comparison>div{padding:12px;background:#edf4ee;border-radius:8px;overflow-wrap:anywhere}
 
@@ -71,3 +71,13 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #coach-result{margin-bottom:14px}
 @media(max-width:660px){.type-menu{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 .audio-note{margin:0;padding:8px 15px 0}
+.coach-card{background:#edf7f0;border:1px solid #b9d8c5;border-left:4px solid #347455;border-radius:12px;padding:14px 16px;white-space:normal}
+.coach-card h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#164b35}
+#coach-role{font-size:.75rem;background:#d8eddf;border-radius:999px;padding:3px 8px}
+#coach-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.record-entries{display:grid;gap:8px}
+.record-entry{padding:10px 12px;background:#fafbf7;border:1px solid var(--border);border-radius:10px}
+.record-entry-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.record-entry textarea{margin:0}
+.remove-record{padding:4px 8px;min-height:32px;font-size:.82rem}
+.add-record{margin:8px 8px 8px 0}

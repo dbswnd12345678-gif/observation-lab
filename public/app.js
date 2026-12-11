@@ -45,6 +45,78 @@ async function api(path,data) {
 function storage(action,key,value) {
   try {return sessionStorage[action]('observation-activity-'+key,value)} catch {return null}
 }
+const recordLimit = {first:1500,notes:2500}
+
+function recordText(kind) {
+  return [...el(kind+'-entries').querySelectorAll('textarea')]
+    .map(field=>field.value.trim().replace(/\s*\r?\n\s*/g,' '))
+    .filter(Boolean).join('\n')
+}
+function saveRecordDraft(kind) {
+  const content = recordText(kind)
+  if (kind==='first') state.first=content
+  else state.typeDrafts[state.type]=content
+}
+function updateEntryLabels(kind) {
+  const rows = [...el(kind+'-entries').children]
+  rows.forEach((row,index)=>{
+    const field=row.querySelector('textarea')
+    const label=row.querySelector('label')
+    const remove=row.querySelector('button')
+    const number=index+1
+    field.id=`${kind}-observation-${number}`
+    label.htmlFor=field.id
+    label.textContent=`관찰 ${number}`
+    remove.setAttribute('aria-label',`관찰 ${number} 삭제`)
+    remove.hidden=rows.length===1 || field.readOnly
+  })
+}
+function addEntry(kind,value='') {
+  const container=el(kind+'-entries')
+  const row=append(container,'div','')
+  row.className='record-entry'
+  const header=append(row,'div','')
+  header.className='record-entry-header'
+  append(header,'label','')
+  const remove=append(header,'button','삭제')
+  remove.type='button'
+  remove.className='quiet remove-record'
+  const field=append(row,'textarea','')
+  field.rows=2
+  field.maxLength=recordLimit[kind]
+  field.value=value
+  field.oninput=()=>{
+    container.querySelectorAll('textarea').forEach(input=>input.setCustomValidity(''))
+    saveRecordDraft(kind)
+  }
+  remove.onclick=()=>{
+    const focusTo=row.nextElementSibling?.querySelector('textarea') || row.previousElementSibling?.querySelector('textarea')
+    row.remove()
+    container.querySelectorAll('textarea').forEach(input=>input.setCustomValidity(''))
+    updateEntryLabels(kind)
+    saveRecordDraft(kind)
+    focusTo?.focus()
+  }
+  updateEntryLabels(kind)
+  return field
+}
+function loadEntries(kind,value) {
+  el(kind+'-entries').replaceChildren()
+  for (const line of value.split(/\r?\n/)) addEntry(kind,line)
+}
+function lockEntries(kind,locked) {
+  el(kind+'-add').hidden=locked
+  el(kind+'-entries').querySelectorAll('textarea').forEach(field=>{field.readOnly=locked})
+  updateEntryLabels(kind)
+}
+function validatedRecords(kind) {
+  const text = recordText(kind)
+  const field = el(kind+'-entries').querySelector('textarea')
+  field.setCustomValidity(!text ? '관찰한 내용을 하나 이상 적어 주세요.'
+    : text.length>recordLimit[kind] ? `관찰 기록 전체를 ${recordLimit[kind]}자 이내로 줄여 주세요.` : '')
+  return field.reportValidity() ? text : null
+}
+
 function render() {
   steps.forEach((button,i)=>{
     button.disabled = busy || i>state.unlocked
@@ -53,7 +125,7 @@ function render() {
   })
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
   el('organism').disabled = busy
-  el('first').readOnly=busy || Boolean(state.id)
+  lockEntries('first',busy || Boolean(state.id))
   const target = observationTypes[state.type]
   const turn = state.practices[state.type]
   el('type-menu').hidden=!state.id
@@ -66,7 +138,7 @@ function render() {
   }
   el('type-title').textContent=target.label
   el('type-goal').textContent=target.goal
-  el('notes').readOnly=busy || state.finished || !turn
+  lockEntries('notes',busy || state.finished || !turn)
   for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
   el('evidence-record').textContent=state.latest
   el('media-scope').textContent=state.media==='video'
@@ -87,7 +159,8 @@ function render() {
   el('next').textContent=['관찰 시작','첫 기록 제출','근거 확인','공통점과 변화','관찰 보고서'][state.step] || ''
   el('coach-result').hidden=!turn && !state.coachPending
   el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))
-  el('coach-result').textContent=state.coachPending
+  el('coach-role').textContent=turn?.status && turn.status!=='ready' ? '기록 확인' : '첫 질문'
+  el('coach-message').textContent=state.coachPending
     ? (turn ? '이 유형의 관찰 목표와 기록을 확인하고 있어요…' : '이 유형의 첫 질문을 준비하고 있어요…')
     : turn?.text || ''
   const statusLabel = {partial:'목표에 더 가까워지고 있어요',met:'목표 달성',deferred:'근거를 더 확인해요'}[turn?.status]
@@ -158,23 +231,23 @@ async function selectOrganism(id) {
   el('lesson-opening').textContent=entry.opening
   el('media-credit').textContent=entry.credit
   el('media-credit').href=entry.source
-  el('first').value=state.first
-  el('notes').value=state.typeDrafts[state.type] ?? state.practices[state.type]?.notes ?? ''
+  loadEntries('first',state.first)
+  loadEntries('notes',state.typeDrafts[state.type] ?? state.practices[state.type]?.notes ?? '')
   for (const field of ['evidence','pattern']) el(field).value=state.checks[field] || ''
   showMaterial(id,entry)
 }
 
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
-el('first').oninput=event=>{state.first=event.target.value}
-el('notes').oninput=event=>{state.typeDrafts[state.type]=event.target.value}
+for (const kind of ['first','notes']) el(kind+'-add').onclick=()=>addEntry(kind).focus()
 for (const kind of ['evidence','pattern']) el(kind).oninput=event=>{state.checks[kind]=event.target.value}
 el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
-    if (!state.first.trim()) {el('first').reportValidity();return}
+    const first=validatedRecords('first')
+    if (!first) return
     return perform(async()=>{
-      Object.assign(state,await api('/api/start',{first:state.first,organism}))
+      Object.assign(state,await api('/api/start',{first,organism}))
       storage('setItem',organism,state.id)
       state.unlocked = 2
       await enterPractice(firstType)
@@ -216,15 +289,15 @@ async function requestPractice(notes='') {
 async function enterPractice(type) {
   state.type=type
   if (observationTypes[type].media==='video' && state.media!=='video') return
-  el('notes').value=state.typeDrafts[type] ?? state.practices[type]?.notes ?? ''
+  loadEntries('notes',state.typeDrafts[type] ?? state.practices[type]?.notes ?? '')
   changeStep(2)
   await coachAvailability
   if (connected && !state.finished && !state.practices[type]) await requestPractice()
 }
 el('retry-guide').onclick=()=>perform(()=>requestPractice())
 el('coach').onclick=()=>{
-  const notes=el('notes').value.trim()
-  if (!notes) {el('notes').reportValidity();return}
+  const notes=validatedRecords('notes')
+  if (!notes) return
   return perform(()=>requestPractice(notes))
 }
 el('report').onclick=()=>perform(async()=>{

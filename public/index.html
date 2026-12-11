@@ -34,23 +34,29 @@
 <p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg" target="_blank" rel="noreferrer">Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
-<div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>오늘의 목표</h3><p>생물을 여러 관점에서 살펴보고, 친구도 같은 자료에서 확인할 수 있게 본 부분과 그 근거를 기록해요.</p><p>왼쪽에서 주제를 고르세요. 주제마다 정해진 사진이나 영상 한 가지를 사용합니다.</p></div>
+<div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>오늘의 목표</h3><p>생물을 여러 관점에서 자세히 살펴보고, 직접 확인한 특징과 그 근거를 기록해요.</p><p>왼쪽에서 주제를 고르세요. 주제마다 정해진 사진이나 영상 한 가지를 사용합니다.</p></div>
 <div data-panel="1" hidden><h2>자유 관찰</h2><ol class="observation-directions">
-<li>자료를 잠시 살펴보고, 눈에 들어온 곳을 다시 보세요.</li>
-<li>직접 확인한 모습을 자기 말로 적으세요. 어디를 보고 썼는지 친구도 찾을 수 있게 써 보세요.</li>
-<li>확실하지 않은 부분은 ‘잘 보이지 않았다’고 남겨도 좋아요.</li>
-</ol><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" required></textarea></div>
+<li>자료를 천천히 살펴보고, 처음에 눈에 띈 곳 말고도 다른 곳을 두루 보세요.</li>
+<li>한 부분을 골라 자세히 보고, 어디에서 어떤 모습이 보였는지 자기 말로 적으세요.</li>
+<li>새로 발견한 점은 <strong>관찰 기록 추가</strong>를 눌러 하나씩 적으세요. 확실하지 않은 점은 따로 표시해도 좋아요.</li>
+</ol>
+<div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
+<button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
 <div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p><p id="media-scope"></p>
 <details><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <div id="video-marks" hidden><button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button><p id="time-marks" role="status"></p></div>
-<div id="coach-result" class="coaching" aria-label="AI 관찰 코치의 안내" aria-live="polite" hidden></div>
+<section id="coach-result" class="coaching coach-card" aria-labelledby="coach-title" hidden>
+<h3 id="coach-title">AI 관찰 코치 <span id="coach-role">첫 질문</span></h3>
+<div id="coach-message" aria-live="polite"></div>
+</section>
 <p id="type-status" role="status" hidden></p>
 <button id="retry-guide" class="quiet" hidden>AI 발문 다시 받기</button>
-<label for="notes">이 유형의 관찰 기록</label><textarea id="notes" maxlength="2500" rows="5" required></textarea>
+<div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
+<button id="notes-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button>
 <button id="coach">목표 달성 확인하기</button>
 </div>
 <div data-panel="3" hidden><h2>기록의 근거를 확인해요</h2>
-<p>지금 쓴 문장에서 직접 본 부분을 찾고, 친구도 같은 자료에서 확인할 수 있을지 살펴보세요. 생각이나 이유가 섞였다면 따로 적어 보세요.</p>
+<p>직접 본 특징과 그 특징이 보인 위치나 시점을 자료에서 다시 확인하세요. 생각이나 이유가 섞였다면 따로 적어 보세요.</p>
 <details><summary>현재 관찰 기록</summary><pre id="evidence-record"></pre></details>
 <label for="evidence">확인한 근거 또는 아직 확인이 필요한 점</label><textarea id="evidence" maxlength="650" rows="4"></textarea></div>
 <div data-panel="4" hidden><h2>공통점과 달라진 점을 찾아요</h2>
