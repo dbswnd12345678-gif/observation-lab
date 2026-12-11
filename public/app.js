@@ -46,8 +46,8 @@ function render() {
   })
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
   el('organism').disabled = busy
-  el('first').readOnly=Boolean(state.id)
-  el('notes').readOnly=state.finished
+  el('first').readOnly=busy || Boolean(state.id)
+  el('notes').readOnly=busy || state.finished
   for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
   el('evidence-record').textContent=state.latest
   el('media-scope').textContent=state.media==='video'
@@ -56,7 +56,8 @@ function render() {
   el('first-review').textContent=el('report-first').textContent=state.first
   el('report-final').textContent=state.latest
   el('coach').disabled=busy || !connected || state.finished
-  el('coach').textContent=state.turn ? '다시 본 기록 보내기' : '내 기록으로 질문 받기'
+  el('coach').textContent=state.turn ? '다시 본 기록 보내기' : '첫 기록 안내 다시 받기'
+  el('coach').hidden=Boolean(state.coachPending)
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
   el('restart').hidden=!state.finished
@@ -66,8 +67,11 @@ function render() {
   el('next').hidden=state.step===5
   el('back').disabled=el('next').disabled=busy
   el('next').textContent=['관찰 시작','첫 기록 제출','근거 확인','공통점과 변화','관찰 보고서'][state.step] || ''
-  el('coach-result').hidden=!state.turn
-  el('coach-result').textContent=state.turn?.text || ''
+  el('coach-result').hidden=!state.turn && !state.coachPending
+  el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))
+  el('coach-result').textContent=state.coachPending
+    ? (state.turn ? '다시 본 기록을 읽고 있어요…' : '첫 기록과 자료를 확인하고 있어요…')
+    : state.turn?.text || ''
   el('result').hidden=!state.report || state.step!==5
   el('result').textContent=state.report || ''
   el('activity-status').textContent=state.status || ''
@@ -142,6 +146,8 @@ el('next').onclick=()=> {
       el('notes').value=state.latest
       state.unlocked = 2
       changeStep(2)
+      await coachAvailability
+      if (connected) await requestCoach()
     })
   }
   const target = state.step + 1
@@ -164,11 +170,22 @@ for (const key of ['a','b']) {
 function currentInput() {
   return {activity:state.id,notes:state.latest,media:state.media,marks:state.marks}
 }
+async function requestCoach() {
+  state.coachPending=true
+  render()
+  try {
+    state.turn=await api('/api/coach',{
+      ...currentInput(),
+      notes:state.turn ? state.latest : state.first,
+      previousId:state.turn?.id
+    })
+  } finally {
+    state.coachPending=false
+  }
+}
 el('coach').onclick=()=>{
-  if (!state.latest.trim()) {el('notes').reportValidity();return}
-  return perform(async()=>{
-    state.turn=await api('/api/coach',{...currentInput(),previousId:state.turn?.id})
-  })
+  if (state.turn && !state.latest.trim()) {el('notes').reportValidity();return}
+  return perform(requestCoach)
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
@@ -192,7 +209,7 @@ busy=true
 await selectOrganism(organism)
 busy=false
 render()
-api('/api/status').then(status=>{
+const coachAvailability = api('/api/status').then(status=>{
   connected=status.direct
   el('mode').textContent=connected ? '' : '기록은 저장할 수 있어요. AI 질문을 준비 중이에요.'
   el('teacher-toggle').disabled=!status.teacher
