@@ -2,21 +2,21 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 꽃 위의 벌</title><link rel="stylesheet" href="/style.css">
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header><div class="brand"><span aria-hidden="true">◎</span> 관찰 학습</div><button id="teacher-toggle" class="quiet">교사 기록</button></header>
 <main>
 <div class="lesson-shell">
-<aside class="lesson-sidebar" aria-label="관찰 수업 메뉴">
-<label for="organism">관찰할 생물</label>
-<select id="organism"><option value="bee">벌</option><option value="butterfly">나비</option><option value="jellyfish">해파리</option></select>
-<h2>수업 단계</h2>
+<aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
+<label for="organism">관찰 주제</label>
+<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="bee">꽃 위의 벌 · 영상</option><option value="jellyfish">물속의 해파리 · 영상</option></select>
+<h2>관찰 단계</h2>
 <nav aria-label="학습 단계">
-<button data-step="0" aria-current="step">1. 수업 열기</button>
-<button data-step="1">2. 처음 보기</button>
-<button data-step="2">3. 유형별로 다시 보기</button>
+<button data-step="0" aria-current="step">1. 관찰 대상 안내</button>
+<button data-step="1">2. 자유 관찰</button>
+<button data-step="2">3. 유형별 관찰</button>
 <div id="type-menu" class="type-menu" aria-label="관찰 유형" hidden></div>
 <button data-step="3">4. 근거 확인</button>
 <button data-step="4">5. 공통점과 변화</button>
@@ -24,23 +24,23 @@
 </nav>
 </aside>
 <div class="lesson-content">
-<section class="intro"><p class="subject" id="subject">생명 과학 · 벌</p><h1 id="lesson-title">꽃 위의 벌</h1><p id="lesson-description">꽃 위의 벌을 사진이나 영상으로 살펴보세요.</p></section>
+<section class="intro"><p class="subject" id="subject">생명 과학 · 공작나비</p><h1 id="lesson-title">날개를 펼친 공작나비</h1><p id="lesson-description">날개를 펼친 공작나비의 전체와 각 부분을 사진으로 살펴보세요.</p></section>
 <div class="layout">
 <section class="media-card" aria-label="관찰 자료">
-<div class="media-tools"><strong>관찰 자료</strong><div><button data-media="photo" aria-pressed="true">사진</button><button data-media="video" aria-pressed="false">영상</button></div></div>
-<img id="photo" src="/bee.jpg" alt="보라색 꽃 위의 벌을 가까이에서 본 사진">
-<video id="video" src="/bee.mp4" preload="metadata" controls playsinline hidden></video>
+<div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
+<img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
+<video id="video" preload="metadata" controls playsinline hidden></video>
 <p id="video-audio" class="muted audio-note" hidden></p>
-<p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm" target="_blank" rel="noreferrer">J. M. Pearson · Wikimedia Commons · CC0</a></p>
+<p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg" target="_blank" rel="noreferrer">Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
-<div data-panel="0"><h2 id="lesson-opening">꽃 위의 벌을 살펴볼까요?</h2><h3>오늘의 목표</h3><p>생물을 여러 관점에서 살펴보고, 친구도 같은 자료에서 확인할 수 있게 본 부분과 그 근거를 기록해요.</p><p>왼쪽에서 생물을 고르고 사진이나 영상에서 어디를 관찰할지 정해 보세요.</p></div>
-<div data-panel="1" hidden><h2>처음 눈에 들어온 것</h2><ol class="observation-directions">
+<div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>오늘의 목표</h3><p>생물을 여러 관점에서 살펴보고, 친구도 같은 자료에서 확인할 수 있게 본 부분과 그 근거를 기록해요.</p><p>왼쪽에서 주제를 고르세요. 주제마다 정해진 사진이나 영상 한 가지를 사용합니다.</p></div>
+<div data-panel="1" hidden><h2>자유 관찰</h2><ol class="observation-directions">
 <li>자료를 잠시 살펴보고, 눈에 들어온 곳을 다시 보세요.</li>
 <li>직접 확인한 모습을 자기 말로 적으세요. 어디를 보고 썼는지 친구도 찾을 수 있게 써 보세요.</li>
 <li>확실하지 않은 부분은 ‘잘 보이지 않았다’고 남겨도 좋아요.</li>
 </ol><label for="first">첫 관찰 기록</label><textarea id="first" maxlength="1500" rows="5" required></textarea></div>
-<div data-panel="2" hidden><h2 id="type-title">유형별로 다시 보기</h2><p id="type-goal"></p><p id="media-scope"></p>
+<div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p><p id="media-scope"></p>
 <details><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <div id="video-marks" hidden><button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button><p id="time-marks" role="status"></p></div>
 <div id="coach-result" class="coaching" aria-label="AI 관찰 코치의 안내" aria-live="polite" hidden></div>

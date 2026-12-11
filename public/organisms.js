@@ -1,10 +1,21 @@
-export const defaultOrganism = 'bee'
+export const defaultOrganism = 'peacock'
 
 export const organisms = {
+  peacock: {
+    name: '공작나비',
+    title: '날개를 펼친 공작나비',
+    media: 'photo',
+    description: '날개를 펼친 공작나비의 전체와 각 부분을 사진으로 살펴보세요.',
+    opening: '공작나비 사진을 살펴볼까요?',
+    alt: '날개를 펼친 공작나비를 위에서 본 사진',
+    credit: 'Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정',
+    source: 'https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg'
+  },
   bee: {
     name: '벌',
+    media: 'video',
     title: '꽃 위의 벌',
-    description: '꽃 위의 벌을 사진이나 영상으로 살펴보세요.',
+    description: '꽃 위의 벌이 어떤 모습을 보이는지 영상으로 살펴보세요.',
     opening: '꽃 위의 벌을 살펴볼까요?',
     alt: '보라색 꽃 위의 벌을 가까이에서 본 사진',
     credit: 'J. M. Pearson · Wikimedia Commons · CC0',
@@ -35,6 +46,7 @@ export const organisms = {
   },
   jellyfish: {
     name: '해파리',
+    media: 'video',
     title: '물속을 움직이는 해파리',
     description: '해파리가 이동할 때 몸의 모양이 어떻게 달라지는지 살펴보세요.',
     opening: '해파리가 움직일 때 어느 부분의 모양이 달라질까요?',

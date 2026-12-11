@@ -4,7 +4,6 @@ import { defaultOrganism, organisms } from './organisms.js'
 const el = id => document.getElementById(id)
 const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
-const mediaButtons = [...document.querySelectorAll('[data-media]')]
 const drafts = new Map()
 const firstType = Object.keys(observationTypes)[0]
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
@@ -59,6 +58,7 @@ function render() {
   const turn = state.practices[state.type]
   el('type-menu').hidden=!state.id
   for (const [id,button] of typeButtons) {
+    button.hidden=observationTypes[id].media==='video' && state.media!=='video'
     button.disabled=busy || (state.finished && !state.practices[id])
     button.textContent=observationTypes[id].name + (state.practices[id]?.status==='met' ? ' ✓' : '')
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
@@ -105,16 +105,30 @@ function changeStep(step) {
   state.status=''
   render()
 }
-function showMedia(media) {
-  state.media=media
-  mediaButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.media===media)))
-  el('video-audio').hidden=media!=='video'
-  el('video-audio').textContent=organisms[organism].audio
+function showMaterial(id,entry) {
+  const video = el('video')
+  const photo = el('photo')
+  const isVideo = entry.media === 'video'
+  state.media = isVideo ? 'video' : 'photo'
+  video.pause()
+  video.hidden = !isVideo
+  photo.hidden = isVideo
+  el('media-kind').textContent = isVideo ? '관찰 영상' : '관찰 사진'
+  el('expand-photo').hidden = isVideo
+  el('video-audio').hidden = !isVideo
+  el('video-audio').textContent = entry.audio
     ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
     : '이 영상의 원본에는 소리가 없어요.'
-  el('video').hidden=media!=='video'
-  el('photo').hidden=media!=='photo'
-  if (media==='photo') el('video').pause()
+  if (isVideo) {
+    photo.removeAttribute('src')
+    video.src = `/${id}.mp4`
+  } else {
+    video.removeAttribute('src')
+    video.load()
+    photo.src = `/${id}.jpg`
+    photo.alt = entry.alt
+    el('expand-photo').href = photo.src
+  }
   render()
 }
 async function perform(action) {
@@ -128,7 +142,7 @@ async function perform(action) {
 async function selectOrganism(id) {
   organism=id
   const entry=organisms[id]
-  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},type:firstType,practices:{},typeDrafts:{},media:'photo',marks:{a:null,b:null},finished:false}
+  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},type:firstType,practices:{},typeDrafts:{},media:entry.media,marks:{a:null,b:null},finished:false}
   const saved=storage('getItem',id)
   if (!drafts.has(id) && saved) {
     try {
@@ -138,11 +152,6 @@ async function selectOrganism(id) {
     } catch {storage('removeItem',id)}
   }
   drafts.set(id,state)
-  const video=el('video')
-  video.pause()
-  video.src=`/${id}.mp4`
-  el('photo').src=`/${id}.jpg`
-  el('photo').alt=entry.alt
   el('subject').textContent='생명 과학 · '+entry.name
   el('lesson-title').textContent=entry.title
   el('lesson-description').textContent=entry.description
@@ -152,11 +161,10 @@ async function selectOrganism(id) {
   el('first').value=state.first
   el('notes').value=state.typeDrafts[state.type] ?? state.practices[state.type]?.notes ?? ''
   for (const field of ['evidence','pattern']) el(field).value=state.checks[field] || ''
-  showMedia(state.media)
+  showMaterial(id,entry)
 }
 
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
-mediaButtons.forEach(button=>{button.onclick=()=>{if (!busy) showMedia(button.dataset.media)}})
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 el('first').oninput=event=>{state.first=event.target.value}
 el('notes').oninput=event=>{state.typeDrafts[state.type]=event.target.value}
@@ -207,7 +215,7 @@ async function requestPractice(notes='') {
 }
 async function enterPractice(type) {
   state.type=type
-  if (observationTypes[type].media==='video' && state.media!=='video') showMedia('video')
+  if (observationTypes[type].media==='video' && state.media!=='video') return
   el('notes').value=state.typeDrafts[type] ?? state.practices[type]?.notes ?? ''
   changeStep(2)
   await coachAvailability

@@ -31,8 +31,9 @@ const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
-  ...Object.fromEntries(Object.keys(organisms).flatMap(id=>[
-    [`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']], [`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]
+  ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
+    ...(entry.media !== 'video' ? [[`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']]] : []),
+    ...(entry.media !== 'photo' ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
   ]))
 }
 const agent = createAgent({key:process.env.OPENAI_API_KEY,bundle:process.env.OBSERVATION_DOCUMENTS,model:process.env.OPENAI_MODEL})
@@ -185,7 +186,7 @@ createServer(async (req,res) => {
       writeCheck.run(session.id,raw.kind,raw.value.trim())
       return send(res,200,{ok:true})
     }
-    const media = raw.media === 'video' ? 'video' : 'photo'
+    const media = organisms[session.organism].media ?? (raw.media === 'video' ? 'video' : 'photo')
     const stamp = value => Number.isInteger(value) && value >= 0 && value <= organisms[session.organism].maxSecond ? value : null
     const marks = media === 'video' ? {a:stamp(raw.marks?.a),b:stamp(raw.marks?.b)} : null
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
