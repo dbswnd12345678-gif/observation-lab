@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationMedia } from './observation-media.js'
-import { createAgent } from './observation-agent.js'
+import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
@@ -51,6 +51,13 @@ const readActivityTurns = db.prepare(`SELECT input,output FROM records WHERE stu
   AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 16`)
 const readType = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
   AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') = ? ORDER BY date DESC,rowid DESC LIMIT 1`)
+function parsedPractice(row,{includeOldGuide=false}={}) {
+  if (!row) return null
+  const input = JSON.parse(row.input)
+  const output = JSON.parse(row.output)
+  if (!includeOldGuide && !input.notes && output.guideVersion !== practiceGuideVersion) return null
+  return {id:row.id,input,output}
+}
 const publicPractice = (id,output,notes) => ({id,text:output.text,status:output.status,evidence:output.evidence,notes})
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
@@ -151,8 +158,8 @@ createServer(async (req,res) => {
     return send(res,200,{id:row.id,first:row.first,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,
       practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
-        const entry = readType.get(student,row.id,type)
-        return entry ? [[type,publicPractice(entry.id,JSON.parse(entry.output),JSON.parse(entry.input).notes)]] : []
+        const entry = parsedPractice(readType.get(student,row.id,type),{includeOldGuide:Boolean(row.finished)})
+        return entry ? [[type,publicPractice(entry.id,entry.output,entry.input.notes)]] : []
       })),
       ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(report ? {report:JSON.parse(report.output).text} : {})})
@@ -196,8 +203,9 @@ createServer(async (req,res) => {
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
       }
-      const last = readType.get(student,session.id,type)
-      if (!notes && last) return send(res,200,publicPractice(last.id,JSON.parse(last.output),JSON.parse(last.input).notes))
+      const latest = readType.get(student,session.id,type)
+      const last = parsedPractice(latest,{includeOldGuide:Boolean(notes)})
+      if (!notes && last) return send(res,200,publicPractice(last.id,last.output,last.input.notes))
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       if ((raw.previousId ?? null) !== (last?.id ?? null) || (notes && !last)) {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
@@ -207,7 +215,7 @@ createServer(async (req,res) => {
       try {
         const visuals = await observationMedia(session.organism,media,marks)
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes,media,marks,visuals,previous:last ? {text:JSON.parse(last.output).text,notes:JSON.parse(last.input).notes} : null})
+          notes,media,marks,visuals,previous:last ? {text:last.output.text,notes:last.input.notes} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
