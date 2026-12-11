@@ -61,3 +61,6 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #coach-result,#result{white-space:pre-wrap;overflow-wrap:anywhere}
 .comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:12px 0}
 .comparison>div{padding:12px;background:#edf4ee;border-radius:8px;overflow-wrap:anywhere}
+
+.observation-directions{padding-left:1.4rem;margin:0 0 18px;color:#45564e}
+.observation-directions li+li{margin-top:6px}

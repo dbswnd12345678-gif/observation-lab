@@ -1,4 +1,4 @@
-import { organisms } from './organisms.js'
+import { defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const steps = [...document.querySelectorAll('[data-step]')]
@@ -7,7 +7,7 @@ const mediaButtons = [...document.querySelectorAll('[data-media]')]
 const drafts = new Map()
 const lessonFields = ['detail','comparison','change','pattern','reflection']
 const origin = {openai:'OpenAI 관찰 코치',independent:'학생 기록',practice:'연습 모드',rag:'AnythingLLM · 검색 근거 있음','no-source':'AnythingLLM · 검색 근거 없음',error:'생성 실패'}
-let organism = 'snail'
+let organism = defaultOrganism
 let state
 let busy = false
 let connected = false

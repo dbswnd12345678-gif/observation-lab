@@ -1,4 +1,16 @@
+export const defaultOrganism = 'bee'
+
 export const organisms = {
+  bee: {
+    name: '벌',
+    title: '꽃 위의 벌',
+    description: '꽃 위의 벌을 사진이나 영상으로 살펴보세요.',
+    opening: '꽃 위의 벌을 살펴볼까요?',
+    alt: '보라색 꽃 위의 벌을 가까이에서 본 사진',
+    credit: 'J. M. Pearson · Wikimedia Commons · CC0',
+    source: 'https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm',
+    maxSecond: 17
+  },
   snail: {
     name: '달팽이',
     title: '달팽이의 한 끼',

@@ -1,6 +1,6 @@
 # 관찰 학습
 
-달팽이·나비·해파리의 사진과 영상으로 자유 관찰을 시작하고, 관찰 코치의 질문을 받아 다시 본 내용을 기록한다. 마지막에는 첫 기록과 최종 기록을 비교해 보고서를 만든다.
+벌·나비·해파리의 사진과 영상으로 자유 관찰을 시작하고, 관찰 코치의 질문을 받아 다시 본 내용을 기록한다. 마지막에는 첫 기록과 최종 기록을 비교해 보고서를 만든다.
 
 ## 실행
 
@@ -20,4 +20,4 @@ AI는 학생의 문장과 서버가 제공한 관찰 조건을 참고한다. 매
 
 ## 관찰 자료
 
-[달팽이 영상 · Miguel Tremblay · CC0](https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg), [나비 영상 · AerobicFox · CC0](https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv), [해파리 영상 · Gh5046 · 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv). 사진은 각 영상에서 추출했다.
+[달팽이 영상 · Miguel Tremblay · CC0](https://commons.wikimedia.org/wiki/File:Snail_eating_a_leaf.ogg), [나비 영상 · AerobicFox · CC0](https://commons.wikimedia.org/wiki/File:Pipevine_Swallowtail_feeding_and_resting.ogv), [해파리 영상 · Gh5046 · 퍼블릭 도메인](https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv). 기본 과제는 [벌 영상 · J. M. Pearson · CC0](https://commons.wikimedia.org/wiki/File:Bees_on_flowers.webm)에서 관찰 대상 주변을 잘라 만든 사진과 짧은 영상이다. 달팽이 자료는 이전 기록에 대한 참조로 사용된다.
