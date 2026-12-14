@@ -294,7 +294,7 @@ export function createAgent({key,bundle,model='gpt-6.2-sol',fetcher=fetch}) {
       '전체·부분 관찰은 전체 관찰과 부분 관찰을 나누어 안내한다. parts.whole 및 parts.part가 제공되면 각 칸에서 실제로 쓴 내용을 구분해 판단한다. 두 칸을 채웠다는 사실만으로 관찰을 인정하지 않는다.',
       '첫 발문에서는 assessment를 null로 둔다. 제출한 기록이 있으면 선택한 목표가 무엇이든 객관도, 관찰 수준, 현재 관찰 유형 세 항목을 개별적으로 검토해 assessment에 적는다. 객관도는 위치·시점·비교 기준 등 직접 확인 가능한 근거를 얼마나 명확히 남겼는지다. 수준은 이미 관찰한 특징을 더 탐색해 관계나 새 정보를 기록했는지다. 유형은 이 탭에서 무엇을 실제로 시도했는지다.',
       '각 평가에서 evidence에는 최신 notes의 원문을 인용한다. 처음 기록이나 이전에 같은 탭에 제출한 기록보다 향상되었다고 판단할 때는 before에 이전 원문을 인용하고 status는 improved로 한다. 실제 관찰은 확인되지만 변화는 단정할 수 없으면 observed, 증거가 부족하면 insufficient다. detail은 어떤 점이 관찰되었거나 어떻게 달라졌는지를 간결하게 설명한다. 근거가 없으면 관찰 또는 향상을 단정하지 않는다. 유형 시도 여부와 이번 목표 전체의 달성 여부는 각각 평가한다.',
-      scene || markedScenes ? '연결 영상은 같은 종의 서로 다른 개체를 촬영한 세 챕터로 이루어져 있다. 프레임에 붙은 챕터와 전체 영상 시각으로 현재 장면이나 표시 시점을 식별한다. scene과 firstScene은 제출 시 재생 위치이며 해당 기록의 모든 문장이 그 위치를 가리킨다는 뜻은 아니다. 같은 챕터에서 관찰 대상이 같을 때는 시간에 따른 변화를, 다른 챕터에서는 단계별 형태 차이를 설명한다. 다른 챕터를 한 개체의 연속 변화로 해석하거나, 재생 시간으로 실제 발생 시간을 계산하지 않는다.' : '',
+      scene || markedScenes ? '연결 영상은 같은 종의 서로 다른 개체를 촬영한 세 챕터로 이루어져 있다. 프레임에 붙은 챕터와 전체 영상 시각으로 현재 장면이나 표시 시점을 식별한다. scene과 firstScene은 제출 시 재생 위치이며 해당 기록의 모든 문장이 그 위치를 가리킨다는 뜻은 아니다. 같은 챕터에서 관찰 대상이 같을 때는 시간에 따른 변화를, 다른 챕터에서는 단계별 형태 차이를 설명한다. 다른 챕터를 한 개체의 연속 변화로 해석하거나, 재생 시간으로 실제 발생 시간을 계산하지 않는다. markedScenes에 두 시점이 들어 있으면 해당 두 시점으로 발문하고 판정한다. 학생에게 시점을 말할 때는 전체 재생 시각 playbackTime을 분:초로 표시하고 챕터 내부 경과 시간과 혼동하지 않는다. 유형별 목표와 도달 조건을 생성할 때 사용자가 이후 다른 시점을 표시할 수 있도록 특정 재생 시간을 목표에 고정하지 않는다.' : '',
       !visuals?.length ? externalVideoGuidance : '',
       '도구가 반환한 교육 문서의 기준과 교수 지침을 답변에 적용한다. guidanceBasis에는 학생의 기록과 연결해 어떤 기준이나 전략을 왜 적용했는지 교수자가 읽을 한두 문장으로 적는다. 조회하지 않은 문서나 절을 언급하지 않는다. 객관도 또는 수준 향상 목표를 새로 세울 때는 해당 OBS-01 기준 본문을 조회한 경우에만 그 점수를 부여한다.'
     ].join('\n'),lookup.input,lookup.tool)
@@ -364,9 +364,12 @@ export function createAgent({key,bundle,model='gpt-6.2-sol',fetcher=fetch}) {
     })) : null
     if (type === 'time' && status !== 'met' && (!hasTimes || !hasSelectedGoal || !question)) {
       if (hasTimes) {
-        look = `${marks.a}초와 ${marks.b}초에 멈추고 두 장면에서 같은 부분을 찾아보세요.`
+        const formatMark = (key)=>markedScenes?.[key] ? `${markedScenes[key].chapter} ${markedScenes[key].playbackTime}` : `${marks[key]}초`
+        const differentChapters = markedScenes?.a && markedScenes?.b && markedScenes.a.chapter!==markedScenes.b.chapter
+        look = `${formatMark('a')}와 ${formatMark('b')}에 멈추고 두 장면을 같은 기준으로 살펴보세요.`
         record = '두 장면에서 같은 기준을 사용해 각각 어떤 모습이 보였는지 적으세요.'
-        question = '같은 부분을 비교했을 때 어떤 점이 달라졌거나 그대로였나요?'
+        question = differentChapters ? '같은 기준으로 보았을 때 두 단계의 모습이 어떻게 다른가요?'
+          : '같은 부분을 비교했을 때 어떤 점이 달라졌거나 그대로였나요?'
       } else {
         look = '영상을 멈춘 뒤 먼저 한 시점을 표시하고, 다른 시점도 하나 표시해 보세요.'
         record = '두 시점에서 같은 부분이 각각 어떻게 보였는지 적으세요.'

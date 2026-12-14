@@ -91,5 +91,7 @@ export function chapterAt(entry,time) {
 
 export function videoMoment(entry,time) {
   const chapter = chapterAt(entry,time)
-  return chapter ? {chapter:chapter.title,videoSecond:time,chapterSecond:time-chapter.start} : undefined
+  if (!chapter) return undefined
+  const playbackTime = `${Math.floor(time/60)}:${String(time%60).padStart(2,'0')}`
+  return {chapter:chapter.title,playbackTime,videoSecond:time,chapterSecond:time-chapter.start}
 }

@@ -42,14 +42,14 @@ export async function observationMedia(organism,media,marks,sceneSecond) {
     const distance = time=>Math.min(...selected.map(mark=>Math.abs(time-mark)))
     defaults.sort((a,b)=>distance(b)-distance(a))
   }
-  const times = [...new Set([...selected,...defaults])].slice(0,3).sort((a,b)=>a-b)
+  const times = [...new Set(chapters && selected.length===2 ? selected : [...selected,...defaults])].slice(0,3).sort((a,b)=>a-b)
   const frames = []
   for (const time of times) {
     // A mark may land exactly on the end of a clip. Preserve the mark and label the actual sampled frame.
     const safeTime = chapters ? time : Math.min(time,maxSecond-.25)
     const label = safeTime === time ? `${time}초` : `${time}초 표시 직전 장면(${safeTime}초)`
     const moment=videoMoment(entry,time)
-    const chapterLabel=moment ? ` · 챕터 '${moment.chapter}' · 챕터 시작 후 ${moment.chapterSecond}초` : ''
+    const chapterLabel=moment ? ` · 전체 재생 시각 ${moment.playbackTime} · 챕터 '${moment.chapter}' · 챕터 시작 후 ${moment.chapterSecond}초` : ''
     frames.push({label:`관찰 영상 ${label}${chapterLabel}`,bytes:await frame(organism,safeTime)})
   }
   return frames
