@@ -368,7 +368,7 @@ function render() {
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
   }
-  el('type-title').textContent=target.label
+  el('type-title').textContent=observationTypes[state.type].label
   el('type-goal').textContent='각 축의 출발 단계에서 한 단계 높입니다. 이미 가장 높은 단계라면 해당 수준의 관찰을 다시 확인합니다.'
   renderGoalProgress(turn)
   const isPart = state.type==='part'
