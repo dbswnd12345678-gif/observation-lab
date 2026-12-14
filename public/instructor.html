@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>교수자 기록 | 관찰 학습</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/instructor.js"></script>
+</head>
+<body>
+<header>
+<div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
+<a class="instructor-back" href="/">학생용 관찰 화면</a>
+</header>
+<main class="instructor-page">
+<section class="worksheet" aria-labelledby="teacher-title">
+<h1 id="teacher-title">교수자 기록</h1>
+<p>교수자 키를 입력하면 최근 200건의 관찰 기록과 AI 답변을 검토할 수 있습니다.</p>
+<form id="teacher-form" method="post">
+<label for="teacher-key">교수자 키</label>
+<input id="teacher-key" type="password" required>
+<button type="submit">기록 조회</button>
+</form>
+<p id="teacher-status" role="status"></p>
+<div id="records"></div>
+</section>
+</main>
+</body>
+</html>

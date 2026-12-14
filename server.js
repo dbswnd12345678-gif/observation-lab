@@ -29,6 +29,7 @@ db.exec(`
 `)
 const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
+  '/instructor':['instructor.html','text/html; charset=utf-8'], '/instructor.js':['instructor.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
   ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
@@ -136,7 +137,7 @@ createServer(async (req,res) => {
   }
   if (req.method === 'GET' && path === '/api/status') return send(res,200,{direct:Boolean(agent),teacher:Boolean(teacherKey)})
   if (path === '/api/teacher') {
-    if (!authorized(req)) return send(res,401,{error:'교사 키를 확인해 주세요.'})
+    if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     if (req.method === 'GET') {
       const rows = db.prepare('SELECT * FROM records ORDER BY date DESC LIMIT 200').all()
       return send(res,200,rows.map(row => ({...row,input:JSON.parse(row.input),output:JSON.parse(row.output),review:JSON.parse(row.review)})))

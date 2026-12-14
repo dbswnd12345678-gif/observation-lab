@@ -3,7 +3,9 @@
 [hidden]{display:none!important}
 body{margin:0}
 header{display:flex;align-items:center;justify-content:space-between;padding:16px max(5vw,20px);border-bottom:1px solid var(--border);background:#fafbf6}
-.brand{font-size:1.2rem;font-weight:800;color:var(--green)}.brand span{margin-right:6px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.2rem;font-weight:800;color:var(--green)}
+.brand-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#e9f1e2;font-size:1.28rem;line-height:1}
+.instructor-back{color:var(--green);font-size:.88rem}
 main{max-width:1500px;margin:auto;padding:35px max(4vw,16px) 45px}
 .intro{margin-bottom:30px}.subject{font-size:.86rem;color:#467252;font-weight:750}
 h1{font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.06em;line-height:1.1;margin:8px 0 14px}
@@ -26,7 +28,10 @@ label,legend{font-weight:650}fieldset{border:1px solid var(--border);border-radi
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
 #mode{margin:12px 0 0}#result,article{border:1px solid var(--border);border-radius:10px;background:#f3f7f0;padding:14px;margin-top:13px;overflow-wrap:anywhere}
 pre{white-space:pre-wrap;font:inherit;margin:8px 0}
-#teacher{margin-top:22px}#teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.instructor-page{max-width:960px}
+.instructor-page h1{font-size:clamp(1.7rem,5vw,2.5rem);margin-top:0}
+#teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#teacher-status{margin:10px 0 0}
 footer{text-align:center;padding:18px;color:#52615a;border-top:1px solid var(--border);font-size:.85rem}
 @media(max-width:760px){.layout{grid-template-columns:1fr}nav button{font-size:.8rem;padding:7px 4px}main{padding-top:24px}}
 nav button{min-height:44px;text-align:left}

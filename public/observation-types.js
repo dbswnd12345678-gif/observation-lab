@@ -1,3 +1,5 @@
+export const goalLabels = {objectivity:'객관도 높이기',depth:'관찰 수준 높이기',type:'관찰 유형 시도하기'}
+
 export const observationTypes = {
   descriptive: {
     name:'그대로 보기', label:'단순·정성 관찰', media:'either',
