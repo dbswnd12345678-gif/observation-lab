@@ -23,7 +23,7 @@ function frame(organism, time) {
   return cache.get(id)
 }
 
-export async function observationMedia(organism,media,marks,sceneSecond) {
+export async function observationMedia(organism,media,marks,sceneSecond,{onlyPair=false}={}) {
   if (!Object.hasOwn(organisms,organism)) throw new Error('Unknown observation material')
   if (media !== 'video') {
     const bytes = await readFile(new URL(`./public/${organism}.jpg`,import.meta.url))
@@ -42,7 +42,7 @@ export async function observationMedia(organism,media,marks,sceneSecond) {
     const distance = time=>Math.min(...selected.map(mark=>Math.abs(time-mark)))
     defaults.sort((a,b)=>distance(b)-distance(a))
   }
-  const times = [...new Set(chapters && selected.length===2 ? selected : [...selected,...defaults])].slice(0,3).sort((a,b)=>a-b)
+  const times = [...new Set((onlyPair || chapters) && selected.length===2 ? selected : [...selected,...defaults])].slice(0,3).sort((a,b)=>a-b)
   return Promise.all(times.map(time=>observationFrame(organism,time)))
 }
 

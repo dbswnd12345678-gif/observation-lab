@@ -1,4 +1,4 @@
-import { chapterTimeGoal, observationTypes } from './public/observation-types.js'
+import { timeObservationGoal, observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
@@ -71,6 +71,18 @@ function observationRows(entry,raw,text) {
   })
   return rows.every(row=>row?.text) && rows.map(row=>row.text).join('\n')===text ? rows : null
 }
+function firstComparisonScenes(entry,records,first) {
+  const attached = records?.find(row=>row.seconds.length===2)
+  if (attached) return {text:attached.text,seconds:attached.seconds,source:'attached'}
+  for (const text of first.split(/\r?\n/)) {
+    const times = [...text.matchAll(/(?<![\d.])(?:(\d{1,3}):([0-5]\d)(?![\d.])|(?:(\d{1,3})\s*분\s*)?(\d{1,4})\s*초)/g)]
+      .map(([,minutes,seconds,koreanMinutes,koreanSeconds])=>60*Number(minutes ?? koreanMinutes ?? 0)+Number(seconds ?? koreanSeconds))
+    const seconds = [...new Set(times)]
+    if (seconds.length===2 && seconds.every(second=>videoStamp(entry,second)!==null)) {
+      return {text:text.trim(),seconds,source:'mentioned'}
+    }
+  }
+}
 async function checkAttachedScenes(organism,records) {
   if (!records) return undefined
   const entry = organisms[organism]
@@ -106,13 +118,13 @@ async function checkAttachedScenes(organism,records) {
   return findings
 }
 function publicPractice(id,output,input) {
-  const chapterGoal = input.practiceType==='time' && organisms[input.organism]?.chapters ? chapterTimeGoal : null
-  const outdated = chapterGoal && output.learningGoal?.criterion!==chapterGoal.criterion
-  const text = outdated && output.status!=='met'
-    ? '어느 챕터에서든 서로 다른 두 시점을 골라 비교할 수 있습니다. 표시한 두 시점에서 색, 무늬, 윤곽 중 하나를 기준으로 각 장면의 모습과 공통점이나 차이점을 기록해 보세요.'
+  const timeGoal = input.practiceType==='time' ? timeObservationGoal(Boolean(organisms[input.organism]?.chapters)) : null
+  const outdated = timeGoal && output.learningGoal?.criterion!==timeGoal.criterion && output.status!=='met'
+  const text = outdated
+    ? '앞서 비교한 두 시점과 기준이 있다면 그대로 사용해도 됩니다. 원하는 두 장면을 같은 관찰 문장에 붙이고, 같은 기준으로 봤을 때 어떤 점이 같거나 다른지 기록해 보세요.'
     : output.text
-  return {id,text,status:output.status,evidence:output.evidence,
-    goal:chapterGoal ?? output.learningGoal,assessment:outdated && output.status!=='met' ? null : output.assessment,
+  return {id,text,status:outdated ? 'ready' : output.status,evidence:outdated ? '' : output.evidence,
+    goal:timeGoal ?? output.learningGoal,assessment:outdated ? null : output.assessment,
     notes:input.notes,parts:input.parts,scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
@@ -313,10 +325,15 @@ createServer(async (req,res) => {
       active.add(session.id)
       try {
         const firstRecord = readTurn.get(session.id,student)
-        const firstScene = firstRecord ? JSON.parse(firstRecord.input).scene : undefined
+        const firstInput = firstRecord ? JSON.parse(firstRecord.input) : null
+        const firstScene = firstInput?.scene
+        const firstComparison = type==='time' && !practiceNotes && !entry.youtubeId
+          ? firstComparisonScenes(entry,firstInput?.records,session.first) : undefined
         const firstSceneEvidence = firstRecord ? JSON.parse(firstRecord.output).sceneChecks : undefined
         const sceneChecks = await checkAttachedScenes(session.organism,records)
-        const visuals = await observationMedia(session.organism,media,marks,sceneSecond)
+        const previewMarks = firstComparison
+          ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
+        const visuals = await observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:type==='time'})
         const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500),scene:item.scene,markedScenes:item.markedScenes}))
@@ -328,10 +345,12 @@ createServer(async (req,res) => {
           const title = entry.output.learningGoal?.title
           return focus || title ? [{type:label,focus,title,scene:entry.input.scene}] : []
         })
+        const previous = last && publicPractice(last.id,last.output,last.input)
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,
-          previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,observationFocus:last.output.observationFocus,scene:last.input.scene,
-            markedScenes:last.input.markedScenes,status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
+          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,
+          previous:previous ? {text:previous.text,notes:previous.notes,learningGoal:previous.goal,scene:previous.scene,
+            status:previous.status,evidence:previous.evidence,observationFocus:last.output.observationFocus,
+            markedScenes:last.input.markedScenes,score:last.output.goalScore} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')

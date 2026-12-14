@@ -23,15 +23,19 @@ export const observationTypes = {
   },
   time: {
     label:'시간 의존적 관찰', media:'video',
-    goal:'영상에서 두 시점을 고르고 같은 부분을 비교해 변화와 공통점을 기록합니다.',
-    criterion:'서로 다른 두 시점이 표시되어 있고, 같은 관찰 대상과 관점으로 두 시점의 모습을 각각 설명한 뒤 차이 또는 공통점을 기록했다.'
+    goal:'서로 다른 두 시점의 모습을 같은 기준으로 비교하기',
+    criterion:'직접 고른 서로 다른 두 장면을 한 관찰 문장에 붙이고, 같은 기준으로 각 장면의 모습을 비교해 공통점이나 차이점을 기록합니다.'
   }
 }
 
-export const chapterTimeGoal = {
-  dimension:'type',
-  title:'서로 다른 두 시점의 모습을 같은 기준으로 비교하기',
-  criterion:'같은 챕터 또는 서로 다른 챕터의 두 장면을 한 관찰 문장에 붙이고, 하나의 기준으로 각 장면에서 본 모습을 기록한 뒤 공통점이나 차이점을 설명한다.',
-  baseline:'',
-  baselineScore:null
+export function timeObservationGoal(chaptered) {
+  return {
+    dimension:'type',
+    title:observationTypes.time.goal,
+    criterion:chaptered
+      ? '같은 챕터 또는 서로 다른 챕터의 두 장면을 한 관찰 문장에 붙이고, 같은 기준으로 각 장면의 모습을 비교해 공통점이나 차이점을 기록합니다.'
+      : observationTypes.time.criterion,
+    baseline:'',
+    baselineScore:null
+  }
 }
