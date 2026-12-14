@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { organisms } from './public/organisms.js'
+import { chapterAt, organisms, videoMoment } from './public/organisms.js'
 
 const extract = promisify(execFile)
 const cache = new Map()
@@ -23,24 +23,34 @@ function frame(organism, time) {
   return cache.get(id)
 }
 
-export async function observationMedia(organism,media,marks) {
+export async function observationMedia(organism,media,marks,sceneSecond) {
   if (!Object.hasOwn(organisms,organism)) throw new Error('Unknown observation material')
   if (media !== 'video') {
     const bytes = await readFile(new URL(`./public/${organism}.jpg`,import.meta.url))
     return [{label:'관찰 사진 한 장',bytes}]
   }
-  const {maxSecond,youtubeId} = organisms[organism]
+  const entry = organisms[organism]
+  const {maxSecond,youtubeId,chapters} = entry
   if (youtubeId) return []
   const selected = [...new Set([marks?.a,marks?.b].filter(Number.isInteger))]
-  const defaults = [Math.round(maxSecond*.2),Math.round(maxSecond*.5),Math.round(maxSecond*.8)]
-    .sort((a,b)=>(selected.length ? Math.min(...selected.map(t=>Math.abs(b-t)))-Math.min(...selected.map(t=>Math.abs(a-t))) : a-b))
+  const current = chapterAt(entry,sceneSecond ?? selected[0] ?? 0)
+  const start = current?.start ?? 0
+  const end = (current ? chapters[chapters.indexOf(current)+1]?.start : undefined) ?? maxSecond
+  const defaults = [.2,.5,.8].map(fraction=> Math.floor(start+(end-start)*fraction))
+  if (current) defaults.unshift(sceneSecond ?? selected[0] ?? start)
+  else if (selected.length) {
+    const distance = time=>Math.min(...selected.map(mark=>Math.abs(time-mark)))
+    defaults.sort((a,b)=>distance(b)-distance(a))
+  }
   const times = [...new Set([...selected,...defaults])].slice(0,3).sort((a,b)=>a-b)
   const frames = []
   for (const time of times) {
     // A mark may land exactly on the end of a clip. Preserve the mark and label the actual sampled frame.
-    const safeTime = Math.min(time,maxSecond-.25)
+    const safeTime = chapters ? time : Math.min(time,maxSecond-.25)
     const label = safeTime === time ? `${time}초` : `${time}초 표시 직전 장면(${safeTime}초)`
-    frames.push({label:`관찰 영상 ${label}`,bytes:await frame(organism,safeTime)})
+    const moment=videoMoment(entry,time)
+    const chapterLabel=moment ? ` · 챕터 '${moment.chapter}' · 챕터 시작 후 ${moment.chapterSecond}초` : ''
+    frames.push({label:`관찰 영상 ${label}${chapterLabel}`,bytes:await frame(organism,safeTime)})
   }
   return frames
 }

@@ -1,5 +1,5 @@
 import { observationTypes } from './observation-types.js'
-import { defaultOrganism, organisms } from './organisms.js'
+import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const steps = [...document.querySelectorAll('[data-step]')]
@@ -242,7 +242,11 @@ function render() {
   el('native-marks').hidden=embedded
   el('external-marks').hidden=!embedded
   for (const key of ['a','b']) el('external-mark-'+key).readOnly=busy || state.finished
-  const stamp = value=>value==null ? '미표시' : formatTime(value)
+  const stamp = value=>{
+    if (value==null) return '미표시'
+    const chapter=chapterAt(organisms[organism],value)
+    return chapter ? `${chapter.title} ${formatTime(value)}` : formatTime(value)
+  }
   el('time-marks').textContent=`첫 시점 ${stamp(state.marks.a)} · 둘째 시점 ${stamp(state.marks.b)}`
 }
 function changeStep(step) {
@@ -250,6 +254,40 @@ function changeStep(step) {
   state.status=''
   render()
 }
+function renderChapters(entry) {
+  const bar=el('video-chapters')
+  const sources=el('chapter-sources')
+  bar.replaceChildren()
+  sources.replaceChildren()
+  bar.hidden=sources.hidden=!entry.chapters
+  el('media-credit').parentElement.hidden=Boolean(entry.chapters)
+  if (!entry.chapters) return
+  const video=el('video')
+  for (const chapter of entry.chapters) {
+    const button=append(bar,'button',`${formatTime(chapter.start)} · ${chapter.title}`)
+    button.type='button'
+    button.dataset.start=chapter.start
+    button.onclick=()=>{
+      video.currentTime=chapter.start
+      updateActiveChapter()
+    }
+    const source=append(sources,'li','')
+    const link=append(source,'a',`${chapter.title} · ${chapter.credit}`)
+    link.href=chapter.source
+    link.target='_blank'
+    link.rel='noreferrer'
+  }
+}
+function updateActiveChapter() {
+  const entry=organisms[organism]
+  const chapter=chapterAt(entry,el('video').currentTime)
+  for (const button of el('video-chapters').children) {
+    if (chapter?.start===Number(button.dataset.start)) button.setAttribute('aria-current','true')
+    else button.removeAttribute('aria-current')
+  }
+}
+el('video').addEventListener('timeupdate',updateActiveChapter)
+
 function showMaterial(id,entry) {
   const video = el('video')
   const photo = el('photo')
@@ -264,10 +302,10 @@ function showMaterial(id,entry) {
   el('media-kind').textContent = isVideo ? '관찰 영상' : '관찰 사진'
   el('expand-photo').hidden = isVideo
   el('video-audio').hidden = !isVideo
-  el('video-audio').textContent = embedded
+  el('video-audio').textContent = entry.videoNote ?? (embedded
     ? '영상이 재생되지 않으면 아래 박물관 원문에서 시청할 수 있습니다.'
     : entry.audio ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
-    : '이 영상의 원본에는 소리가 없어요.'
+    : '이 영상의 원본에는 소리가 없어요.')
   if (embedded) {
     photo.removeAttribute('src')
     video.removeAttribute('src')
@@ -283,6 +321,7 @@ function showMaterial(id,entry) {
     if (isVideo) {
       photo.removeAttribute('src')
       video.src = `/${id}.mp4`
+      if (entry.chapters && state.sceneSecond) video.currentTime=state.sceneSecond
     } else {
       video.removeAttribute('src')
       video.load()
@@ -291,6 +330,8 @@ function showMaterial(id,entry) {
       el('expand-photo').href = photo.src
     }
   }
+  renderChapters(entry)
+  updateActiveChapter()
   render()
 }
 async function perform(action) {
@@ -338,7 +379,7 @@ el('next').onclick=()=> {
     const first=validatedRecords('first')
     if (!first) return
     return perform(async()=>{
-      Object.assign(state,await api('/api/start',{first,organism}))
+      Object.assign(state,await api('/api/start',{first,organism,sceneSecond:activeVideoSecond()}))
       storage('setItem',organism,state.id)
       state.unlocked = 2
       await enterPractice(firstType)
@@ -359,7 +400,8 @@ function formatTime(seconds) {
 for (const key of ['a','b']) {
   el('mark-'+key).onclick=()=>{
     if (state.media!=='video' || el('video').readyState<1) return
-    state.marks[key]=Math.floor(el('video').currentTime)
+    el('video').pause()
+    state.marks[key]=Math.min(Math.floor(el('video').currentTime),organisms[organism].maxSecond)
     render()
   }
   el('external-mark-'+key).oninput=event=>{
@@ -373,8 +415,15 @@ for (const key of ['a','b']) {
     render()
   }
 }
+function activeVideoSecond() {
+  if (!organisms[organism].chapters) return undefined
+  const video=el('video')
+  video.pause()
+  state.sceneSecond=Math.min(Math.floor(video.currentTime),organisms[organism].maxSecond)
+  return state.sceneSecond
+}
 function currentInput() {
-  return {activity:state.id,media:state.media,marks:state.marks}
+  return {activity:state.id,media:state.media,marks:state.marks,sceneSecond:activeVideoSecond()}
 }
 async function requestPractice(notes='',parts) {
   state.coachPending=true

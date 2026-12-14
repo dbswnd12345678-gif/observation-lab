@@ -11,7 +11,7 @@
 <div class="lesson-shell">
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>
-<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="monarch">제왕나비의 변태 · 영상</option><option value="jellyfish">물속의 해파리 · 영상</option></select>
+<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="monarch-life">제왕나비의 변태 · 영상</option><option value="jellyfish">물속의 해파리 · 영상</option></select>
 <h2>관찰 단계</h2>
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 관찰 대상 안내</button>
@@ -29,6 +29,8 @@
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
 <video id="video" preload="metadata" controls playsinline hidden></video>
 <iframe id="youtube-video" title="제왕나비의 변태 관찰 영상" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+<div id="video-chapters" class="video-chapters" role="group" aria-label="영상 챕터" hidden></div>
+<ul id="chapter-sources" class="credit" aria-label="챕터별 영상 출처" hidden></ul>
 <p id="video-audio" class="muted audio-note" hidden></p>
 <p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg" target="_blank" rel="noreferrer">Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정</a></p>
 </section>

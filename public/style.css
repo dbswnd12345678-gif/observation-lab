@@ -95,3 +95,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 .time-inputs{display:flex;flex-wrap:wrap;gap:8px 14px}
 .time-inputs input{width:5rem;font:inherit;border:1px solid #a9b8ad;border-radius:8px;padding:5px 8px}
+
+.video-chapters{display:flex;flex-wrap:wrap;gap:6px;padding:10px 15px 0}
+.video-chapters button{font-size:.85rem;background:#fff;color:var(--green);border-color:var(--border)}
+.video-chapters button[aria-current]{background:var(--green);color:#fff}
+#chapter-sources{padding-left:30px}

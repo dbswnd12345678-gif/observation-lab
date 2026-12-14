@@ -1,7 +1,7 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
-import { organisms } from './public/organisms.js'
+import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs'
@@ -58,8 +58,11 @@ function parsedPractice(row,{includeOldGuide=false}={}) {
   if (!includeOldGuide && !input.notes && output.guideVersion !== practiceGuideVersion) return null
   return {id:row.id,input,output}
 }
+function videoStamp(entry,value) {
+  return Number.isInteger(value) && value>=0 && value<=entry.maxSecond ? value : null
+}
 const publicPractice = (id,output,input) => ({id,text:output.text,status:output.status,evidence:output.evidence,
-  goal:output.learningGoal,assessment:output.assessment,notes:input.notes,parts:input.parts})
+  goal:output.learningGoal,assessment:output.assessment,notes:input.notes,parts:input.parts,scene:input.scene})
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
@@ -156,7 +159,9 @@ createServer(async (req,res) => {
     const used = saved ? JSON.parse(saved.input) : null
     const report = row.finished ? readReport.get(student,row.id) : null
     const {draft,...checks} = Object.fromEntries(readChecks.all(row.id).map(c=>[c.kind,c.notes]))
-    return send(res,200,{id:row.id,first:row.first,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
+    const initial = !used?.scene && organisms[row.organism].chapters ? readTurn.get(row.id,student) : null
+    const scene = used?.scene ?? (initial ? JSON.parse(initial.input).scene : undefined)
+    return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,
       practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
         const entry = parsedPractice(readType.get(student,row.id,type),{includeOldGuide:Boolean(row.finished)})
@@ -176,9 +181,11 @@ createServer(async (req,res) => {
         return send(res,400,{error:'관찰 대상과 첫 기록을 확인해 주세요.'})
       }
       const id = randomUUID()
+      const entry = organisms[raw.organism]
+      const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
-        JSON.stringify({organism:raw.organism,first,notes:'',activity:id}),
+        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene}),
         JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[]}))
       return send(res,201,{id,first,latest:first})
     }
@@ -194,9 +201,12 @@ createServer(async (req,res) => {
       writeCheck.run(session.id,raw.kind,raw.value.trim())
       return send(res,200,{ok:true})
     }
-    const media = organisms[session.organism].media ?? (raw.media === 'video' ? 'video' : 'photo')
-    const stamp = value => Number.isInteger(value) && value >= 0 && value <= organisms[session.organism].maxSecond ? value : null
-    const marks = media === 'video' ? {a:stamp(raw.marks?.a),b:stamp(raw.marks?.b)} : null
+    const entry = organisms[session.organism]
+    const media = entry.media ?? (raw.media === 'video' ? 'video' : 'photo')
+    const marks = media === 'video' ? {a:videoStamp(entry,raw.marks?.a),b:videoStamp(entry,raw.marks?.b)} : null
+    const sceneSecond = entry.chapters ? videoStamp(entry,raw.sceneSecond) : null
+    const scene = videoMoment(entry,sceneSecond)
+    const markedScenes = entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
     if (path === '/api/practice') {
       const type = raw.type
@@ -222,14 +232,17 @@ createServer(async (req,res) => {
       const id = randomUUID()
       active.add(session.id)
       try {
-        const visuals = await observationMedia(session.organism,media,marks)
+        const visuals = await observationMedia(session.organism,media,marks,sceneSecond)
+        const firstRecord = entry.chapters ? readTurn.get(session.id,student) : null
+        const firstScene = firstRecord ? JSON.parse(firstRecord.input).scene : undefined
         const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
-          .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500)}))
+          .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500),scene:item.scene,markedScenes:item.markedScenes}))
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,
-            status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
-        const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,
+          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,
+          previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,scene:last.input.scene,
+            markedScenes:last.input.markedScenes,status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
+        const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
         try {
@@ -257,14 +270,14 @@ createServer(async (req,res) => {
       const submitted = Object.entries(observationTypes).flatMap(([type,definition])=>{
         const entry = parsedPractice(readType.get(student,session.id,type))
         if (!entry?.input.notes) return []
-        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts}]
+        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts,scene:entry.input.scene,markedScenes:entry.input.markedScenes}]
       })
-      const finalRecords = submitted.map(({type,notes,parts})=>({type,notes,parts}))
+      const finalRecords = submitted.map(({id,...record})=>record)
       const finalIds = new Set(submitted.map(record=>record.id))
       const history = readActivityTurns.all(student,session.id).reverse().filter(row=>!finalIds.has(row.id)).map(row=>{
         const previous = JSON.parse(row.input)
         const result = JSON.parse(row.output)
-        return {notes:previous.notes,media:previous.media,marks:previous.marks,diagnosis:result.diagnosis,practiceType:previous.practiceType,goalStatus:result.status}
+        return {notes:previous.notes,media:previous.media,marks:previous.marks,scene:previous.scene,markedScenes:previous.markedScenes,diagnosis:result.diagnosis,practiceType:previous.practiceType,goalStatus:result.status}
       })
       active.add(session.id)
       try {
@@ -296,7 +309,7 @@ createServer(async (req,res) => {
       .slice(0,3).map(row=>({goal:row.previousGoal,evidence:row.evidence.slice(0,150)}))
     active.add(session.id)
     try {
-      const visuals = await observationMedia(session.organism,media,marks)
+      const visuals = await observationMedia(session.organism,media,marks,sceneSecond)
       const output = await agent.coach({
         first:session.first,observation:notes,subject:organisms[session.organism].title,media,marks,history,visuals,checks,
         previous:prior ? {goal:prior.goal,attempts:prior.attempts,question:prior.question,observation:session.latest} : null

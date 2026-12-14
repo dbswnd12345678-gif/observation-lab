@@ -11,6 +11,23 @@ export const organisms = {
     credit: 'Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정',
     source: 'https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg'
   },
+  'monarch-life': {
+    name: '제왕나비',
+    media: 'video',
+    title: '제왕나비의 변태',
+    description: '부화 직후, 번데기 형성, 성충이 나오는 장면을 순서대로 살펴보세요. 같은 종의 서로 다른 개체를 촬영한 영상입니다.',
+    opening: '변태의 각 단계에서 몸의 형태는 어떻게 달라지나요?',
+    maxSecond: 179,
+    videoNote: '세 원본을 편집한 무음 영상입니다. 표시되는 시간은 편집 영상의 재생 시점입니다.',
+    chapters: [
+      {start:0,title:'부화 직후',credit:'미국 어류·야생동물관리국 중서부 지역 · 퍼블릭 도메인',
+        source:'https://commons.wikimedia.org/wiki/File:Recently_Hatched_Monarch_Caterpillar_(29033687816).webm'},
+      {start:15,title:'번데기 형성',credit:'미국 어류·야생동물관리국 · Ryan Hagerty, Brett Billings · 영상 퍼블릭 도메인',
+        source:'https://commons.wikimedia.org/wiki/File:Monarch_Caterpillar_Changing_to_Chrysalis.webm'},
+      {start:71,title:'성충이 나오는 과정',credit:'Danmation · CC BY 3.0',
+        source:'https://commons.wikimedia.org/wiki/File:Monarch_Butterfly_Emerging_from_Chrysalis.webm'}
+    ]
+  },
   monarch: {
     name: '제왕나비',
     media: 'video',
@@ -66,4 +83,13 @@ export const organisms = {
     source: 'https://commons.wikimedia.org/wiki/File:Chrysaora_quinquecirrha-Sea_nettle_(jellyfish).ogv',
     maxSecond: 27
   }
+}
+
+export function chapterAt(entry,time) {
+  return Number.isFinite(time) ? entry.chapters?.findLast(chapter=>chapter.start<=time) : undefined
+}
+
+export function videoMoment(entry,time) {
+  const chapter = chapterAt(entry,time)
+  return chapter ? {chapter:chapter.title,videoSecond:time,chapterSecond:time-chapter.start} : undefined
 }
