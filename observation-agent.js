@@ -255,7 +255,7 @@ export function createAgent({key,bundle,model='gpt-6.2-sol',fetcher=fetch}) {
         types:[...new Set(rating?.types)].filter(type=>!unsupported.includes(type))}
     })
   }
-  const scoringRules = '각 기록의 index를 그대로 반환한다. 여러 독립 사실이 한 기록에 있으면 대표 관찰 사실을 기준으로 평가하고 근거 없는 추론은 점수를 높이지 않는다. 사진·장면·확인 결과에 없는 사실을 확인했다고 말하지 않는다. 문장의 명료성에 근거한 잠정 진단은 가능하다. 정량 3점이나 연결 탐색 수준 2는 직접 확인 가능한 구체적 근거가 있어야 한다. 판단 근거가 부족한 축에는 null을 쓴다. 감상·추론만이면 객관도 0, 수준 null, 유형 빈 배열이다. 유형은 탭 이름이 아니라 기록에서 실제 사용한 유형이다.'
+  const scoringRules = '각 기록의 index를 그대로 반환한다. 여러 독립 사실이 한 기록에 있으면 대표 관찰 사실을 기준으로 평가하고 근거 없는 추론은 점수를 높이지 않는다. 사진·장면·확인 결과에 없는 사실을 확인했다고 말하지 않는다. 문장의 명료성에 근거한 잠정 진단은 가능하다. 정량 3점이나 연결 탐색 수준 2는 직접 확인 가능한 구체적 근거가 있어야 한다. 수준 1은 위치를 특정하고 단일 특징을 정확히 기록한 경우도 포함한다. 예를 들어 “앞날개 끝에 둥근 무늬가 있다”는 관찰 위치와 하나의 형태를 기록했으므로 수준 1이다. 수준 2는 “앞날개 끝의 둥근 무늬 안쪽에 파란 점이 모여 있다”처럼 먼저 확인한 특징 안에서 두 번째 특징을 탐색하거나 둘 사이에 새 관계를 확인한 경우다. 위치, 형용사, 단순 계수 또는 독립 사실을 덧붙인 것만으로 수준 2를 부여하지 않는다. 판단 근거가 부족한 축에는 null을 쓴다. 감상·추론만이면 객관도 0, 수준 null, 유형 빈 배열이다. 유형은 탭 이름이 아니라 기록에서 실제 사용한 유형이다.'
   async function diagnoseRecords({subject,media,rows,sceneEvidence,visuals=[]}) {
     if (!rows.length) return []
     const result = await respond('observation_record_ratings',object({ratings:{type:'array',items:recordDiagnosis}}),[
