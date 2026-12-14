@@ -218,7 +218,8 @@ createServer(async (req,res) => {
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500)}))
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal} : null})
+          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,
+            status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')

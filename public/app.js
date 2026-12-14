@@ -392,6 +392,14 @@ el('teacher-form').onsubmit = async event => {
           if (goal.baselineScore !== null) append(card,'p',`진단 · ${goal.baselineScore} → ${row.output.goalScore ?? '보류'}`)
         }
         if (row.output.evidence) append(card,'p','판정 근거 · '+row.output.evidence)
+        if (row.output.documentReferences?.length) {
+          append(card,'p','AI가 조회한 교육 문서')
+          const items = append(card,'ul','')
+          for (const {id,title,version} of row.output.documentReferences) {
+            append(items,'li',`${id} · ${title} · 버전 ${version}`)
+          }
+          if (row.output.guidanceBasis) append(card,'p','AI가 설명한 적용 이유 · '+row.output.guidanceBasis)
+        }
       }
       if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
       if (row.input.checks?.evidence) append(card,'pre','근거 확인\n'+row.input.checks.evidence)

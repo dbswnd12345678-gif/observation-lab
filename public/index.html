@@ -6,7 +6,7 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><div class="brand"><span aria-hidden="true">◎</span> 관찰 학습</div><button id="teacher-toggle" class="quiet">교사 기록</button></header>
+<header><div class="brand"><span aria-hidden="true">◎</span> 관찰 학습</div><button id="teacher-toggle" class="quiet">교수자 기록</button></header>
 <main>
 <div class="lesson-shell">
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
@@ -34,11 +34,11 @@
 <p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg" target="_blank" rel="noreferrer">Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정</a></p>
 </section>
 <section class="worksheet" aria-label="관찰 활동">
-<div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>오늘의 목표</h3><p>생물을 여러 관점에서 자세히 살펴보고, 직접 확인한 특징과 그 근거를 기록해요.</p><p>왼쪽에서 주제를 고르세요. 주제마다 정해진 사진이나 영상 한 가지를 사용합니다.</p></div>
+<div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>실습 목표</h3><p>생물의 특징을 다양한 방법으로 관찰하고, 관찰 범위와 근거를 다시 확인할 수 있도록 기록합니다.</p><p>왼쪽에서 주제를 고르세요. 주제마다 정해진 사진이나 영상 한 가지를 사용합니다.</p></div>
 <div data-panel="1" hidden><h2>자유 관찰</h2><ol class="observation-directions">
-<li>자료를 천천히 살펴보고, 처음에 눈에 띈 곳 말고도 다른 곳을 두루 보세요.</li>
-<li>한 부분을 골라 자세히 보고, 어디에서 어떤 모습이 보였는지 자기 말로 적으세요.</li>
-<li>새로 발견한 점은 <strong>관찰 기록 추가</strong>를 눌러 하나씩 적으세요. 확실하지 않은 점은 따로 표시해도 좋아요.</li>
+<li>전체를 살핀 뒤, 눈에 띈 부분과 주변의 특징을 관찰하세요.</li>
+<li>직접 확인한 특징을 위치 또는 시점과 함께 기록하세요.</li>
+<li>새로 발견한 점은 <strong>관찰 기록 추가</strong>를 눌러 하나씩 적으세요. 추론과 확인이 어려운 부분은 관찰 사실과 구분해 표시하세요.</li>
 </ol>
 <div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
@@ -55,14 +55,14 @@
 <button id="notes-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button>
 <button id="coach">목표 달성 확인하기</button>
 </div>
-<div data-panel="3" hidden><h2>기록의 근거를 확인해요</h2>
-<p>직접 본 특징과 그 특징이 보인 위치나 시점을 자료에서 다시 확인하세요. 생각이나 이유가 섞였다면 따로 적어 보세요.</p>
+<div data-panel="3" hidden><h2>관찰 근거 검토</h2>
+<p>직접 본 특징과 그 특징이 보인 위치나 시점을 자료에서 다시 확인하세요. 추론이 포함되어 있다면 직접 관찰한 사실과 구분해 기록하세요.</p>
 <details><summary>현재 관찰 기록</summary><pre id="evidence-record"></pre></details>
 <label for="evidence">확인한 근거 또는 아직 확인이 필요한 점</label><textarea id="evidence" maxlength="650" rows="4"></textarea></div>
-<div data-panel="4" hidden><h2>공통점과 달라진 점을 찾아요</h2>
-<p>비교할 부분이나 장면이 있다면 같은 기준으로 살펴보세요. 한 번 나타난 변화라면 그 한 번을 기록하고, 반복을 확인할 수 없었다면 그렇게 남겨도 좋아요.</p>
+<div data-panel="4" hidden><h2>공통점과 변화 검토</h2>
+<p>비교할 부분이나 장면이 있다면 같은 기준으로 살펴보세요. 관찰한 범위를 명시하고, 반복 여부를 확인할 수 없으면 판단을 보류하세요.</p>
 <label for="pattern">공통점, 차이점 또는 판단을 보류한 점</label><textarea id="pattern" maxlength="650" rows="4"></textarea></div>
-<div data-panel="5" hidden><h2>AI 관찰 보고서</h2><p>지금까지 남긴 기록에서 사용한 관찰 유형과 첫 기록 이후 달라진 점을 AI가 정리합니다.</p><div class="comparison">
+<div data-panel="5" hidden><h2>AI 관찰 보고서</h2><p>지금까지 남긴 기록에서 사용한 관찰 유형, 첫 기록 이후 달라진 점, 기록에 남긴 확인 한계를 AI가 정리합니다.</p><div class="comparison">
 <div><strong>첫 관찰 기록</strong><pre id="report-first"></pre></div><div><strong>최종 관찰 기록</strong><pre id="report-final"></pre></div></div>
 <button id="report">AI 보고서 만들기</button> <button id="download" class="quiet" hidden>보고서 저장</button> <button id="restart" class="quiet" hidden>새 관찰 시작</button></div>
 <p id="mode" class="muted"></p><p id="activity-status" role="status"></p><div id="result" aria-live="polite" hidden></div>
@@ -71,8 +71,8 @@
 </div>
 </div>
 </div>
-<section id="teacher" class="worksheet" hidden><h2>교사 기록</h2><p>최근 200건의 관찰 기록, 진단 근거, 선택한 전략과 발문을 검토할 수 있습니다.</p>
-<form id="teacher-form"><label for="teacher-key">교사 키</label><input id="teacher-key" type="password" required><button>기록 조회</button></form>
+<section id="teacher" class="worksheet" hidden><h2>교수자 기록</h2><p>최근 200건의 관찰 기록과 AI 답변을 검토할 수 있습니다. 유형별 관찰에서는 조회한 교육 문서와 진단 근거도 확인할 수 있습니다.</p>
+<form id="teacher-form"><label for="teacher-key">교수자 키</label><input id="teacher-key" type="password" required><button>기록 조회</button></form>
 <p id="teacher-status" role="status"></p><div id="records"></div></section>
 </main>
 <footer>실습 기록에는 이름과 연락처를 적지 마세요.</footer>
