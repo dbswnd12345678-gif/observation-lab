@@ -58,7 +58,8 @@ function parsedPractice(row,{includeOldGuide=false}={}) {
   if (!includeOldGuide && !input.notes && output.guideVersion !== practiceGuideVersion) return null
   return {id:row.id,input,output}
 }
-const publicPractice = (id,output,notes) => ({id,text:output.text,status:output.status,evidence:output.evidence,goal:output.learningGoal,notes})
+const publicPractice = (id,output,input) => ({id,text:output.text,status:output.status,evidence:output.evidence,
+  goal:output.learningGoal,assessment:output.assessment,notes:input.notes,parts:input.parts})
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
@@ -159,7 +160,7 @@ createServer(async (req,res) => {
       checks,
       practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
         const entry = parsedPractice(readType.get(student,row.id,type),{includeOldGuide:Boolean(row.finished)})
-        return entry ? [[type,publicPractice(entry.id,entry.output,entry.input.notes)]] : []
+        return entry ? [[type,publicPractice(entry.id,entry.output,entry.input)]] : []
       })),
       ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(report ? {report:JSON.parse(report.output).text} : {})})
@@ -199,15 +200,23 @@ createServer(async (req,res) => {
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
     if (path === '/api/practice') {
       const type = raw.type
-      if (!Object.hasOwn(observationTypes,type) || notes.length > 2500 ||
+      const parts = type==='part' && raw.parts ? {
+        whole: typeof raw.parts.whole==='string' ? raw.parts.whole.trim() : '',
+        part: typeof raw.parts.part==='string' ? raw.parts.part.trim() : ''
+      } : undefined
+      if ((parts && (!parts.whole || !parts.part)) || (type==='part' && notes && !parts)) {
+        return send(res,400,{error:'전체 관찰과 부분 관찰을 각각 작성해 주세요.'})
+      }
+      const practiceNotes = parts ? [parts.whole,parts.part].join('\n') : notes
+      if (!Object.hasOwn(observationTypes,type) || practiceNotes.length > 2500 ||
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
       }
       const latest = readType.get(student,session.id,type)
-      const last = parsedPractice(latest,{includeOldGuide:Boolean(notes)})
-      if (!notes && last) return send(res,200,publicPractice(last.id,last.output,last.input.notes))
+      const last = parsedPractice(latest,{includeOldGuide:Boolean(practiceNotes)})
+      if (!practiceNotes && last) return send(res,200,publicPractice(last.id,last.output,last.input))
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
-      if ((raw.previousId ?? null) !== (last?.id ?? null) || (notes && !last)) {
+      if ((raw.previousId ?? null) !== (last?.id ?? null) || (practiceNotes && !last)) {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
       }
       const id = randomUUID()
@@ -218,20 +227,20 @@ createServer(async (req,res) => {
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500)}))
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,
+          notes:practiceNotes,parts,media,marks,visuals,earlier,previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,
             status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
-        const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks,
+        const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
         try {
-          addRecord.run(id,student,new Date().toISOString(),notes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify(output))
-          if (notes) advanceSession.run(notes,id,session.id,student)
+          addRecord.run(id,student,new Date().toISOString(),practiceNotes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify(output))
+          if (practiceNotes) advanceSession.run(practiceNotes,id,session.id,student)
           db.exec('COMMIT')
         } catch (error) {
           db.exec('ROLLBACK')
           throw error
         }
-        return send(res,200,publicPractice(id,output,notes))
+        return send(res,200,publicPractice(id,output,input))
       } catch (error) {
         console.error('Observation type practice failed:',error.message)
         return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})

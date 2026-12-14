@@ -81,3 +81,10 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .record-entry textarea{margin:0}
 .remove-record{padding:4px 8px;min-height:32px;font-size:.82rem}
 .add-record{margin:8px 8px 8px 0}
+
+#type-assessment{margin:12px 0 16px}
+#assessment-findings{display:grid;gap:8px;margin:0}
+#assessment-findings>div{border:1px solid var(--border);border-radius:8px;padding:9px 12px}
+#assessment-findings dt{font-weight:650;color:#164b35}
+#assessment-findings dd{margin:3px 0 0;overflow-wrap:anywhere}
+#part-entries{margin-bottom:8px}
