@@ -72,6 +72,18 @@ export const organisms = {
     audio: true,
     maxSecond: 25
   },
+  'lima-bean': {
+    name: '리마콩',
+    media: 'video',
+    title: '리마콩의 발아와 생장',
+    description: '흙 위와 아래를 함께 살펴보고, 리마콩의 뿌리, 줄기, 잎이 시간에 따라 어떻게 달라지는지 관찰하세요.',
+    opening: '리마콩의 발아와 생장을 관찰해 보세요.',
+    credit: 'David Marvin · Wikimedia Commons · CC BY 3.0 · MP4 변환 및 크기 조정',
+    source: 'https://commons.wikimedia.org/wiki/File:Lima_Bean_Time_Lapse.webm',
+    videoNote: '6일간 촬영한 타임랩스입니다. 재생 시각은 영상에서 장면을 찾는 기준입니다.',
+    audio: true,
+    maxSecond: 119
+  },
   jellyfish: {
     name: '해파리',
     media: 'video',
