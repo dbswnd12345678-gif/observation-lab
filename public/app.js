@@ -9,7 +9,7 @@ const firstType = Object.keys(observationTypes)[0]
 const partFields = ['whole','part']
 const assessmentLabels = {objectivity:'객관도',depth:'관찰 수준',type:'관찰 유형'}
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
-  const button = append(el('type-menu'),'button',type.name)
+  const button = append(el('type-menu'),'button',type.label)
   button.type='button'
   button.onclick=()=>perform(()=>enterPractice(id))
   return [id,button]
@@ -177,7 +177,7 @@ function render() {
   for (const [id,button] of typeButtons) {
     button.hidden=observationTypes[id].media==='video' && state.media!=='video'
     button.disabled=busy || (state.finished && !state.practices[id])
-    button.textContent=observationTypes[id].name + (state.practices[id]?.status==='met' ? ' ✓' : '')
+    button.textContent=observationTypes[id].label + (state.practices[id]?.status==='met' ? ' ✓' : '')
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
   }
@@ -211,7 +211,7 @@ function render() {
   const nextType = state.step===2 ? nextPracticeType() : null
   el('next').hidden=state.step===3 || (state.step===2 && !state.finished && !turn?.notes)
   el('back').disabled=el('next').disabled=busy
-  el('next').textContent=nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].name
+  el('next').textContent=nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
     : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
   el('coach-result').hidden=!turn && !state.coachPending
   el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))

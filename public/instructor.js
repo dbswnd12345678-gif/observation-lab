@@ -3,7 +3,7 @@ import { organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const lessonFields = ['detail','comparison','change','pattern','reflection']
-const origin = {openai:'OpenAI 관찰 코치',independent:'학생 기록',practice:'연습 모드',rag:'AnythingLLM · 검색 근거 있음','no-source':'AnythingLLM · 검색 근거 없음',error:'생성 실패'}
+const origin = {openai:'관찰 AI Agent',independent:'학생 기록',practice:'연습 모드',rag:'AnythingLLM · 검색 근거 있음','no-source':'AnythingLLM · 검색 근거 없음',error:'생성 실패'}
 
 function append(parent,tag,text) {
   const node = document.createElement(tag)
