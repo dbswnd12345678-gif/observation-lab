@@ -17,6 +17,7 @@ nav [aria-current],.media-tools [aria-pressed=true]{background:var(--green);colo
 .layout{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
 .media-card,.worksheet{border:1px solid var(--border);border-radius:16px;background:#fff;overflow:hidden}
 .media-tools{padding:12px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#youtube-video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#15211c}
 img,video{display:block;width:100%;background:#15211c;max-height:530px;object-fit:contain}
 .credit,.muted{font-size:.82rem;color:#52615a}.credit{padding:10px 15px;margin:0}.credit a{color:var(--green)}
 .worksheet{padding:23px}.worksheet>div>p{color:#45564e}
@@ -91,3 +92,6 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 #report-final h4{margin:10px 0 3px;font-size:.9rem}
 #report-final pre{margin:0 0 8px}
+
+.time-inputs{display:flex;flex-wrap:wrap;gap:8px 14px}
+.time-inputs input{width:5rem;font:inherit;border:1px solid #a9b8ad;border-radius:8px;padding:5px 8px}

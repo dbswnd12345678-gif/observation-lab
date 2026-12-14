@@ -11,7 +11,7 @@
 <div class="lesson-shell">
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>
-<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="bee">꽃 위의 벌 · 영상</option><option value="jellyfish">물속의 해파리 · 영상</option></select>
+<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="monarch">제왕나비의 변태 · 영상</option><option value="jellyfish">물속의 해파리 · 영상</option></select>
 <h2>관찰 단계</h2>
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 관찰 대상 안내</button>
@@ -28,6 +28,7 @@
 <div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
 <video id="video" preload="metadata" controls playsinline hidden></video>
+<iframe id="youtube-video" title="제왕나비의 변태 관찰 영상" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
 <p id="video-audio" class="muted audio-note" hidden></p>
 <p class="credit">자료 <a id="media-credit" href="https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg" target="_blank" rel="noreferrer">Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정</a></p>
 </section>
@@ -42,7 +43,17 @@
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
 <div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p><p id="type-criterion" class="muted" hidden></p><p id="media-scope"></p>
 <details><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
-<div id="video-marks" hidden><button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button><p id="time-marks" role="status"></p></div>
+<div id="video-marks" hidden>
+<div id="native-marks"><button class="quiet" id="mark-a">첫 시점 표시</button> <button class="quiet" id="mark-b">둘째 시점 표시</button></div>
+<div id="external-marks" hidden>
+<p class="muted">재생기의 시점을 분:초로 적으세요. 예시는 1:25입니다.</p>
+<div class="time-inputs">
+<label>첫 시점 <input id="external-mark-a" type="text" maxlength="5" placeholder="0:00"></label>
+<label>둘째 시점 <input id="external-mark-b" type="text" maxlength="5" placeholder="0:15"></label>
+</div>
+</div>
+<p id="time-marks" role="status"></p>
+</div>
 <section id="coach-result" class="coaching coach-card" aria-labelledby="coach-title" hidden>
 <h3 id="coach-title">AI 관찰 코치 <span id="coach-role">첫 질문</span></h3>
 <div id="coach-message" aria-live="polite"></div>

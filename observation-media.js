@@ -29,7 +29,8 @@ export async function observationMedia(organism,media,marks) {
     const bytes = await readFile(new URL(`./public/${organism}.jpg`,import.meta.url))
     return [{label:'관찰 사진 한 장',bytes}]
   }
-  const {maxSecond} = organisms[organism]
+  const {maxSecond,youtubeId} = organisms[organism]
+  if (youtubeId) return []
   const selected = [...new Set([marks?.a,marks?.b].filter(Number.isInteger))]
   const defaults = [Math.round(maxSecond*.2),Math.round(maxSecond*.5),Math.round(maxSecond*.8)]
     .sort((a,b)=>(selected.length ? Math.min(...selected.map(t=>Math.abs(b-t)))-Math.min(...selected.map(t=>Math.abs(a-t))) : a-b))

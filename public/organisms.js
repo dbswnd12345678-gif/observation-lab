@@ -11,6 +11,17 @@ export const organisms = {
     credit: 'Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정',
     source: 'https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg'
   },
+  monarch: {
+    name: '제왕나비',
+    media: 'video',
+    title: '제왕나비의 변태',
+    description: '애벌레가 번데기가 되고 성충이 나오는 과정에서 몸의 형태와 움직임이 어떻게 달라지는지 살펴보세요.',
+    opening: '변태 과정에서 어떤 변화를 직접 확인할 수 있나요?',
+    credit: '플로리다 자연사박물관 · A monarch metamorphosis',
+    source: 'https://www.floridamuseum.ufl.edu/exhibits/blog/monarch-metamorphosis-video/',
+    youtubeId: 'o-5es2gjfvU',
+    maxSecond: 3599
+  },
   bee: {
     name: '벌',
     media: 'video',

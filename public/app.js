@@ -206,8 +206,9 @@ function render() {
   for (const field of partFields) el('notes-'+field).readOnly=notesLocked
   el('legacy-part-notes').hidden=!isPart || !turn?.notes || Boolean(turn.parts)
   el('legacy-part-text').textContent=isPart && !turn?.parts ? turn?.notes ?? '' : ''
-  el('media-scope').textContent=state.media==='video'
-    ? 'AI는 영상에서 표시한 시점과 일부 대표 장면을 확인합니다.'
+  const embedded = Boolean(organisms[organism].youtubeId)
+  el('media-scope').textContent=embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
+    : state.media==='video' ? 'AI는 영상에서 표시한 시점과 일부 대표 장면을 확인합니다.'
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=el('report-first').textContent=state.first
   if (state.step===3) renderFinalObservations(finalObservationRecords())
@@ -238,7 +239,10 @@ function render() {
   el('result').textContent=state.report || ''
   el('activity-status').textContent=state.status || ''
   el('video-marks').hidden=state.media!=='video'
-  const stamp = value=>value==null ? '미표시' : value+'초'
+  el('native-marks').hidden=embedded
+  el('external-marks').hidden=!embedded
+  for (const key of ['a','b']) el('external-mark-'+key).readOnly=busy || state.finished
+  const stamp = value=>value==null ? '미표시' : formatTime(value)
   el('time-marks').textContent=`첫 시점 ${stamp(state.marks.a)} · 둘째 시점 ${stamp(state.marks.b)}`
 }
 function changeStep(step) {
@@ -249,26 +253,43 @@ function changeStep(step) {
 function showMaterial(id,entry) {
   const video = el('video')
   const photo = el('photo')
+  const player = el('youtube-video')
+  const embedded = Boolean(entry.youtubeId)
   const isVideo = entry.media === 'video'
   state.media = isVideo ? 'video' : 'photo'
   video.pause()
-  video.hidden = !isVideo
+  video.hidden = !isVideo || embedded
+  player.hidden = !embedded
   photo.hidden = isVideo
   el('media-kind').textContent = isVideo ? '관찰 영상' : '관찰 사진'
   el('expand-photo').hidden = isVideo
   el('video-audio').hidden = !isVideo
-  el('video-audio').textContent = entry.audio
-    ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
+  el('video-audio').textContent = embedded
+    ? '영상이 재생되지 않으면 아래 박물관 원문에서 시청할 수 있습니다.'
+    : entry.audio ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
     : '이 영상의 원본에는 소리가 없어요.'
-  if (isVideo) {
+  if (embedded) {
     photo.removeAttribute('src')
-    video.src = `/${id}.mp4`
-  } else {
     video.removeAttribute('src')
     video.load()
-    photo.src = `/${id}.jpg`
-    photo.alt = entry.alt
-    el('expand-photo').href = photo.src
+    player.src = `https://www.youtube.com/embed/${entry.youtubeId}`
+    for (const key of ['a','b']) {
+      const input = el('external-mark-'+key)
+      input.value = state.marks[key]==null ? '' : formatTime(state.marks[key])
+      input.setCustomValidity('')
+    }
+  } else {
+    player.removeAttribute('src')
+    if (isVideo) {
+      photo.removeAttribute('src')
+      video.src = `/${id}.mp4`
+    } else {
+      video.removeAttribute('src')
+      video.load()
+      photo.src = `/${id}.jpg`
+      photo.alt = entry.alt
+      el('expand-photo').href = photo.src
+    }
   }
   render()
 }
@@ -332,10 +353,23 @@ el('next').onclick=()=> {
   state.unlocked=Math.max(state.unlocked,target)
   changeStep(target)
 }
+function formatTime(seconds) {
+  return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`
+}
 for (const key of ['a','b']) {
   el('mark-'+key).onclick=()=>{
     if (state.media!=='video' || el('video').readyState<1) return
     state.marks[key]=Math.floor(el('video').currentTime)
+    render()
+  }
+  el('external-mark-'+key).oninput=event=>{
+    const field=event.target
+    const value=field.value.trim()
+    const match=value.match(/^(\d{1,2}):([0-5]\d)$/)
+    const time=match ? Number(match[1])*60+Number(match[2]) : null
+    const valid=time!==null && time<=organisms[organism].maxSecond
+    field.setCustomValidity(value && !valid ? '시점을 분:초 형식으로 입력해 주세요.' : '')
+    state.marks[key]=valid ? time : null
     render()
   }
 }
@@ -364,6 +398,7 @@ async function enterPractice(type) {
 }
 el('retry-guide').onclick=()=>perform(()=>requestPractice())
 el('coach').onclick=()=>{
+  if (organisms[organism].youtubeId && ['a','b'].some(key=>!el('external-mark-'+key).reportValidity())) return
   if (state.type==='part') {
     const parts=formParts()
     for (const field of partFields) {

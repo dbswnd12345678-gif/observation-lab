@@ -33,7 +33,7 @@ const files = {
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
   ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
     ...(entry.media !== 'video' ? [[`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']]] : []),
-    ...(entry.media !== 'photo' ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
+    ...(entry.media !== 'photo' && !entry.youtubeId ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
   ]))
 }
 const agent = createAgent({key:process.env.OPENAI_API_KEY,bundle:process.env.OBSERVATION_DOCUMENTS,model:process.env.OPENAI_MODEL})
@@ -100,7 +100,7 @@ createServer(async (req,res) => {
   const url = new URL(req.url,'http://localhost')
   const {pathname:path} = url
   res.setHeader('X-Content-Type-Options','nosniff')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'")
   if (req.method === 'GET' && path === '/health') return send(res,200,{ok:true})
   if (req.method === 'GET' && Object.hasOwn(files,path)) {
     try {
