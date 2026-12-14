@@ -318,9 +318,13 @@ export function createAgent({key,bundle,model='gpt-6.2-sol',fetcher=fetch}) {
     const observationFocus = (result.observationFocus ?? '').trim().slice(0,100)
     const focusKey = text=>text.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()
     const proposedFocusKey = focusKey(observationFocus)
-    const repeatsFocus = !notes && proposedFocusKey.length>=3 && otherFocuses.some(({focus,title})=>{
+    const describesMarkings = text=> /무늬|반점|얼룩/.test(text ?? '')
+    const repeatsFocus = !notes && otherFocuses.some(({focus,title})=>{
       const key = focusKey(focus || title || '')
-      return key.length>=3 && (key.includes(proposedFocusKey) || proposedFocusKey.includes(key))
+      const sameFeature = proposedFocusKey.length>=3 && key.length>=3 &&
+        (key.includes(proposedFocusKey) || proposedFocusKey.includes(key))
+      const sameMarking = describesMarkings(focus) || describesMarkings(title)
+      return sameFeature || (sameMarking && [observationFocus,proposed?.title,result.question].some(describesMarkings))
     })
     const canUseProposed = !repeatsFocus && dimensions.includes(proposed?.dimension) && validBaseline &&
       proposed.title?.trim() && proposed.criterion?.trim() && (media==='video' || !/두 시점|영상을 재생|시간에 따른/.test(proposed.title+' '+proposed.criterion))
