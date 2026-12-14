@@ -85,6 +85,12 @@ el('teacher-form').onsubmit = async event => {
           if (goal.baseline) append(card,'p','출발 기록 · '+goal.baseline)
           if (goal.baselineScore !== null) append(card,'p',`진단 · ${goal.baselineScore} → ${row.output.goalScore ?? '보류'}`)
         }
+        for (const [axis,progress] of Object.entries(row.output.goals ?? {})) {
+          const label=axis==='objectivity' ? '객관도' : '관찰 수준'
+          append(card,'p',progress.baseline ? `${label} · ${progress.baseline.score} → 목표 ${progress.target} · 이번 ${progress.current ?? '보류'} · ${progress.achieved ? '달성' : '진행 중'}` : `${label} · 기준 확인 대기`)
+          if (progress.baseline) append(card,'p','기준 기록 · '+progress.baseline.text)
+          if (progress.achieved) append(card,'p','달성 근거 · '+progress.achieved.text)
+        }
         if (row.output.evidence) append(card,'p','판정 근거 · '+row.output.evidence)
         if (row.output.documentReferences?.length) {
           append(card,'p','AI가 조회한 교육 문서')

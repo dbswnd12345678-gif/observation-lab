@@ -1,4 +1,4 @@
-import { goalLabels, observationTypes } from './observation-types.js'
+import { observationTypes } from './observation-types.js'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -8,7 +8,7 @@ const drafts = new Map()
 const attachments = new WeakMap()
 const firstType = Object.keys(observationTypes)[0]
 const partFields = ['whole','part']
-const assessmentLabels = {objectivity:'객관도',depth:'관찰 수준',type:'관찰 유형'}
+const goalNames = {objectivity:'객관도',depth:'관찰 수준'}
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
   const button = append(el('type-menu'),'button',type.label)
   button.type='button'
@@ -53,6 +53,7 @@ function saveRecordDraft(kind) {
     state.firstRecords=rows
   } else if (kind==='part') state.partDraft=rows
   else state.typeDrafts[state.type]=rows
+  if (kind!=='first') renderReuseButton()
 }
 function sceneLabel(second) {
   const chapter=chapterAt(organisms[organism],second)
@@ -135,8 +136,7 @@ function renderSceneTools(field,kind) {
     }
   }
 }
-function renderSceneChecks(id,checks) {
-  const panel=el(id)
+function renderSceneChecks(panel,checks) {
   panel.replaceChildren()
   panel.hidden=!checks?.length
   if (!checks?.length) return
@@ -221,58 +221,133 @@ function validatedRecords(kind) {
 function nextPracticeType() {
   const ids = Object.keys(observationTypes).filter(id=>observationTypes[id].media!=='video' || state.media==='video')
   const index = ids.indexOf(state.type)
-  return [...ids.slice(index+1),...ids.slice(0,index)].find(id=>!state.practices[id]?.notes)
+  return [...ids.slice(index+1),...ids.slice(0,index)].find(id=>state.practices[id]?.status!=='met')
 }
 function fillPracticeFields(type) {
-  const turn = state.practices[type]
-  loadEntries('notes',state.typeDrafts[type] ?? turn?.records ?? turn?.notes ?? '')
-  const saved=state.practices.part
-  const rows=state.partDraft ?? saved?.records
+  loadEntries('notes',state.typeDrafts[type] ?? '')
+  const rows=state.partDraft
   partFields.forEach((field,index)=>{
     const input=el('notes-'+field)
     const row=rows?.[index]
-    input.value=row?.text ?? saved?.parts?.[field] ?? ''
+    input.value=row?.text ?? ''
     input.setCustomValidity('')
     showSceneTools(input,'part',row?.seconds ?? [])
   })
 }
+function renderReuseButton() {
+  const turn=state.practices[state.type]
+  const drafts=state.type==='part' ? state.partDraft : state.typeDrafts[state.type]
+  el('reuse-record').hidden=state.finished || turn?.status==='met' || !turn?.notes || Boolean(drafts?.some(row=>row.text || row.seconds.length))
+  el('reuse-record').disabled=busy
+}
 function formParts() {
   return Object.fromEntries(partFields.map(field=>[field,el('notes-'+field).value.trim()]))
 }
-function renderAssessment(assessment) {
-  const panel = el('type-assessment')
-  panel.hidden=!assessment
-  const findings = el('assessment-findings')
-  findings.replaceChildren()
-  if (!assessment) return
-  for (const [id,label] of Object.entries(assessmentLabels)) {
-    const item=assessment[id]
-    const status={improved:'향상 확인',observed:id==='type' ? '시도 확인' : '관찰 근거 확인',insufficient:'추가 근거 필요'}[item.status]
-    const row=append(findings,'div','')
-    append(row,'dt',`${label} · ${status}`)
-    append(row,'dd',item.detail || (item.evidence ? '아래 문장에서 관찰 근거를 확인했습니다.'
-      : '이 항목을 판단할 관찰 근거를 더 기록해 주세요.'))
-    if (item.before) append(row,'dd',`이전 “${item.before}”`)
-    if (item.evidence) append(row,'dd',`이번 “${item.evidence}”`)
+function renderGoalProgress(turn) {
+  const panel=el('goal-progress')
+  panel.replaceChildren()
+  for (const [axis,label] of Object.entries(goalNames)) {
+    const goal=turn?.goals?.[axis]
+    const status=goal?.achieved ? '달성' : goal?.baseline ? '진행 중' : '기준 확인 대기'
+    const row=append(panel,'li','')
+    append(row,'strong',label+' · '+status)
+    append(row,'span',goal?.baseline
+      ? `${goal.baseline.score}단계 → ${goal.target}단계${goal.baseline.score===goal.target ? ' 유지' : ''}`
+      : '관련 관찰 기록에서 출발 단계를 정합니다.')
+    if (goal?.baseline?.text) append(row,'small',`기준 기록 · “${goal.baseline.text}”`)
   }
 }
 
-function finalObservationRecords() {
-  return Object.entries(observationTypes).flatMap(([id,type])=>{
-    const turn=state.practices[id]
-    if (!turn?.notes) return []
-    const notes=turn.parts ? `전체 관찰 · ${turn.parts.whole}\n부분 관찰 · ${turn.parts.part}` : turn.notes
-    return [{label:type.label,notes}]
-  })
-}
-function renderFinalObservations(records) {
-  const panel=el('report-final')
+function renderConversation() {
+  const panel=el('practice-history')
   panel.replaceChildren()
-  if (!records.length) append(panel,'p','제출한 유형별 관찰 기록이 없습니다.')
-  for (const {label,notes} of records) {
-    append(panel,'h4',label)
-    append(panel,'pre',notes)
+  let attempt=0
+  for (const turn of state.practiceHistory[state.type] ?? []) {
+    if (turn.notes) {
+      const student=append(panel,'section','')
+      student.className='student-turn'
+      append(student,'h3',`나의 관찰 · ${++attempt}번째 제출`)
+      const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
+      for (const [index,row] of rows.entries()) {
+        const label=turn.parts ? (index===0 ? '전체 · ' : '부분 · ') : ''
+        append(student,'p',label+row.text)
+        if (row.seconds.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
+      }
+    }
+    const agent=append(panel,'section','')
+    agent.className='coach-card'
+    append(agent,'h3',turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
+    append(agent,'div',turn.text).className='turn-message'
+    if (turn.notes && turn.goals) {
+      const list=append(agent,'ul','')
+      list.className='turn-diagnosis'
+      for (const [axis,label] of Object.entries(goalNames)) {
+        const goal=turn.goals[axis]
+        const outcome=goal.current==null ? '이번 판정 보류' : `이번 ${goal.current}단계`
+        const achieved=goal.achieved ? ' · 목표 달성' : ''
+        append(list,'li',`${label} · ${outcome}${achieved}${goal.detail ? ' — '+goal.detail : ''}`)
+      }
+      if (turn.assessment?.type?.detail) append(list,'li','관찰 유형 · '+turn.assessment.type.detail)
+    }
+    if (turn.sceneChecks?.length) {
+      const details=append(agent,'details','')
+      append(details,'summary','첨부 장면 확인')
+      renderSceneChecks(append(details,'div',''),turn.sceneChecks)
+    }
   }
+}
+
+function renderReport() {
+  const panel=el('report-body')
+  panel.replaceChildren()
+  if (typeof state.report==='string') {
+    append(panel,'pre',state.report)
+    return
+  }
+  if (!state.report) return
+  const {first,later,changes,next,limits}=state.report
+  const tables=[
+    ['첫 관찰',first.map(row=>({label:'자유 관찰',...row}))],
+    ['이후 관찰',later.flatMap(({type,ratings},index)=>ratings.map(row=>({label:`${index+1}차 제출 · ${type}`,...row})))]
+  ]
+  for (const [title,rows] of tables) {
+    append(panel,'h3',title)
+    if (!rows.length) {
+      append(panel,'p','제출된 관찰 문장이 없습니다.')
+      continue
+    }
+    const wrapper=append(panel,'div','')
+    wrapper.className='report-table-scroll'
+    wrapper.tabIndex=0
+    wrapper.setAttribute('role','region')
+    wrapper.setAttribute('aria-label',title+' 진단표')
+    const table=append(wrapper,'table','')
+    const head=append(append(table,'thead',''),'tr','')
+    for (const label of ['관찰 구분','관찰 문장','관찰 유형','객관도','관찰 수준']) {
+      append(head,'th',label).scope='col'
+    }
+    const body=append(table,'tbody','')
+    for (const row of rows) {
+      const tr=append(body,'tr','')
+      append(tr,'th',row.label).scope='row'
+      for (const value of [row.text,row.types.join(' · ') || '—',row.objectivity ?? '보류',row.depth ?? '보류']) {
+        append(tr,'td',String(value))
+      }
+    }
+  }
+  append(panel,'p','객관도 0–3단계 · 관찰 수준 1–2단계 · 각 점수는 제출한 문장에 대한 진단입니다.').className='muted'
+  append(panel,'h3','개선된 점')
+  if (changes.length) {
+    const list=append(panel,'ul','')
+    changes.forEach(({before,after,explanation})=>{
+      const item=append(list,'li',explanation)
+      append(item,'p',`“${before}” → “${after}”`)
+    })
+  } else append(panel,'p','기록에서 확인된 개선이 아직 없습니다.')
+  append(panel,'h3','앞으로 개선할 점')
+  const list=append(panel,'ul','')
+  next.forEach(text=>append(list,'li',text))
+  if (limits) append(panel,'p',limits).className='muted'
 }
 
 function render() {
@@ -284,7 +359,6 @@ function render() {
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
   el('organism').disabled = busy
   lockEntries('first',busy || Boolean(state.id))
-  const target = observationTypes[state.type]
   const turn = state.practices[state.type]
   el('type-menu').hidden=!state.id
   for (const [id,button] of typeButtons) {
@@ -295,30 +369,29 @@ function render() {
     else button.removeAttribute('aria-current')
   }
   el('type-title').textContent=target.label
-  const goal = turn?.goal
-  el('type-goal').textContent=goal ? `이번 목표 · ${goalLabels[goal.dimension]}\n${goal.title}` : target.goal
-  el('type-criterion').hidden=!goal
-  el('type-criterion').textContent=goal ? `도달 조건 · ${goal.criterion}` : ''
+  el('type-goal').textContent='각 축의 출발 단계에서 한 단계 높입니다. 이미 가장 높은 단계라면 해당 수준의 관찰을 다시 확인합니다.'
+  renderGoalProgress(turn)
   const isPart = state.type==='part'
-  const notesLocked = busy || state.finished || !turn
+  const notesLocked = busy || state.finished || !turn || turn.status==='met'
   lockEntries('notes',notesLocked || isPart)
-  el('notes-entries').hidden=isPart
-  el('part-entries').hidden=!isPart
   for (const field of partFields) {
     const input=el('notes-'+field)
     const changed=input.readOnly!==notesLocked
     input.readOnly=notesLocked
     if (changed) renderSceneTools(input,'part')
   }
-  el('legacy-part-notes').hidden=!isPart || !turn?.notes || Boolean(turn.parts)
-  el('legacy-part-text').textContent=isPart && !turn?.parts ? turn?.notes ?? '' : ''
   const embedded = Boolean(organisms[organism].youtubeId)
   el('media-scope').textContent=embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
     : state.media==='video' ? '영상의 해당 시점에서 ‘현재 장면 붙이기’를 누르면 AI가 그 문장과 장면을 함께 확인합니다.'
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
-  el('first-review').textContent=el('report-first').textContent=state.first
-  if (state.step===3) renderFinalObservations(finalObservationRecords())
-  el('coach').disabled=busy || !connected || state.finished || !turn || (target.media==='video' && state.media!=='video')
+  el('first-review').textContent=state.first
+  el('activity-layout').classList.toggle('report-layout',state.step===3)
+  if (state.step===3) renderReport()
+  renderReuseButton()
+  el('coach').disabled=notesLocked || !connected
+  el('coach').hidden=state.finished || turn?.status==='met'
+  el('notes-entries').hidden=isPart || state.finished || turn?.status==='met'
+  el('part-entries').hidden=!isPart || state.finished || turn?.status==='met'
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
@@ -327,24 +400,14 @@ function render() {
   el('download').hidden=!state.report
   el('back').hidden=state.step===0
   const nextType = state.step===2 ? nextPracticeType() : null
-  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && !turn?.notes)
+  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met')
   el('back').disabled=el('next').disabled=busy
   el('next').textContent=nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
     : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
-  el('coach-result').hidden=!turn && !state.coachPending
-  el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))
-  el('coach-role').textContent=turn?.status && turn.status!=='ready' ? '기록 확인' : '첫 질문'
-  el('coach-message').textContent=state.coachPending
-    ? (turn ? '이 유형의 관찰 목표와 기록을 확인하고 있어요…' : '이 유형의 첫 질문을 준비하고 있어요…')
-    : turn?.text || ''
-  const statusLabel = {partial:'목표에 더 가까워지고 있어요',met:goal?.dimension==='type' ? '관찰 유형 시도 확인' : '목표 달성',deferred:'근거를 더 확인해요'}[turn?.status]
-  el('type-status').hidden=!statusLabel || state.coachPending
-  el('type-status').textContent=statusLabel ? (turn.evidence ? `${statusLabel} · 근거 “${turn.evidence}”` : statusLabel) : ''
-  renderAssessment(!state.coachPending ? turn?.assessment : null)
-  renderSceneChecks('first-scene-checks',state.firstSceneChecks)
-  renderSceneChecks('practice-scene-checks',state.coachPending ? null : turn?.sceneChecks)
-  el('result').hidden=!state.report || state.step!==3
-  el('result').textContent=state.report || ''
+  if (state.step===2) renderConversation()
+  el('coach-pending').hidden=!state.coachPending
+  el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
+  renderSceneChecks(el('first-scene-checks'),state.firstSceneChecks)
   el('activity-status').textContent=state.status || ''
 
 }
@@ -442,13 +505,13 @@ async function selectOrganism(id) {
   organism=id
   storage('setItem','selected-organism',id)
   const entry=organisms[id]
-  state=drafts.get(id) || {step:0,unlocked:1,first:'',type:firstType,practices:{},typeDrafts:{},media:entry.media,finished:false}
+  state=drafts.get(id) || {step:0,unlocked:1,first:'',type:firstType,practices:{},practiceHistory:{},typeDrafts:{},media:entry.media,finished:false}
   const saved=storage('getItem',id)
   if (!drafts.has(id) && saved) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
       state.step=state.finished || Object.hasOwn(state.checks ?? {},'pattern') ? 3 : 2
-      state.unlocked=state.step===3 || finalObservationRecords().length ? 3 : 2
+      state.unlocked=state.step===3 || Object.values(state.practiceHistory).some(history=>history.some(turn=>turn.notes)) ? 3 : 2
     } catch {storage('removeItem',id)}
   }
   drafts.set(id,state)
@@ -513,7 +576,14 @@ async function requestPractice(notes='',parts,records) {
     const previousId=state.practices[state.type]?.id
     const result=await api('/api/practice',{...currentInput(),type:state.type,notes,parts,records,previousId})
     state.practices[state.type]=result
-    if (notes || parts) state.unlocked=Math.max(state.unlocked,3)
+    const history=state.practiceHistory[state.type] ??= []
+    if (!history.some(turn=>turn.id===result.id)) history.push(result)
+    if (notes || parts) {
+      state.unlocked=Math.max(state.unlocked,3)
+      delete state.typeDrafts[state.type]
+      if (state.type==='part') delete state.partDraft
+      fillPracticeFields(state.type)
+    }
   } finally {
     state.coachPending=false
   }
@@ -527,6 +597,16 @@ async function enterPractice(type) {
   if (connected && !state.finished && !state.practices[type]) await requestPractice()
 }
 el('retry-guide').onclick=()=>perform(()=>requestPractice())
+el('reuse-record').onclick=()=>{
+  const turn=state.practices[state.type]
+  const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
+  if (state.type==='part') state.partDraft=rows
+  else state.typeDrafts[state.type]=rows
+  fillPracticeFields(state.type)
+  renderReuseButton()
+  const kind=state.type==='part' ? 'part' : 'notes'
+  el(kind+'-entries').querySelector('textarea').focus()
+}
 el('coach').onclick=()=>{
   if (state.type==='part') {
     const parts=formParts()
@@ -551,16 +631,18 @@ el('coach').onclick=()=>{
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
-  state.report=report.text
+  state.report=report.report ?? report.text
   state.finished=true
 })
 el('download').onclick=()=>{
-  const final=finalObservationRecords().map(({label,notes})=>`${label}\n${notes}`).join('\n\n')
-  const text=final ? `최종 관찰 기록\n\n${final}\n\n${state.report}` : state.report
-  const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
+  const legacy=typeof state.report==='string'
+  const report=legacy ? state.report : `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.5rem;text-align:left}thead{background:#edf4ee}</style>
+<h1>AI 관찰 보고서</h1>${el('report-body').innerHTML}</html>`
+  const url=URL.createObjectURL(new Blob([report],{type:legacy ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url
-  a.download=organisms[organism].name+'-관찰-보고서.txt'
+  a.download=organisms[organism].name+'-관찰-보고서.'+(legacy ? 'txt' : 'html')
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

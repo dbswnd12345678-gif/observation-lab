@@ -26,7 +26,7 @@ img,video{display:block;width:100%;background:#15211c;max-height:530px;object-fi
 textarea{width:100%;resize:vertical;margin:6px 0 12px}textarea,input[type=password],select{border:1px solid #a9b8ad;border-radius:8px;padding:9px;font:inherit;background:#fbfcf8;color:inherit}
 label,legend{font-weight:650}fieldset{border:1px solid var(--border);border-radius:10px;margin:0 0 14px}fieldset label{display:block;margin:9px 0}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
-#mode{margin:12px 0 0}#result,article{border:1px solid var(--border);border-radius:10px;background:#f3f7f0;padding:14px;margin-top:13px;overflow-wrap:anywhere}
+#mode{margin:12px 0 0}article{border:1px solid var(--border);border-radius:10px;background:#f3f7f0;padding:14px;margin-top:13px;overflow-wrap:anywhere}
 pre{white-space:pre-wrap;font:inherit;margin:8px 0}
 .instructor-page{max-width:960px}
 .instructor-page h1{font-size:clamp(1.7rem,5vw,2.5rem);margin-top:0}
@@ -54,33 +54,17 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
   nav{grid-template-columns:repeat(2,minmax(0,1fr))}
   nav button{padding:8px}
 }
-.coaching{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
-.coaching h3{margin:0 0 10px;font-size:1.05rem}
-.coaching article{background:#f3f7f0;margin:0 0 10px}
-.coaching article strong{color:var(--green)}
-.coaching-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#coach-status:empty{display:none}
-#coach-status{margin:8px 0 0;color:#45564e}
 #activity-status:empty{display:none}
-#video-marks{margin:12px 0}
-#video-marks p{margin:8px 0}
-#result{white-space:pre-wrap;overflow-wrap:anywhere}
-.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:12px 0}
-.comparison>div{padding:12px;background:#edf4ee;border-radius:8px;overflow-wrap:anywhere}
 
 .observation-directions{padding-left:1.4rem;margin:0 0 18px;color:#45564e}
 .observation-directions li+li{margin-top:6px}
 .type-menu{display:grid;gap:5px;margin:0 0 6px 9px;padding-left:8px;border-left:2px solid var(--border)}
 .type-menu button{font-size:.85rem;min-height:34px;padding:5px 9px}
 #type-goal{white-space:pre-line;padding:10px 12px;background:#eaf3eb;border-radius:8px}
-#type-status{margin:8px 0;color:#2a6145;font-weight:600}
-#coach-result{margin-bottom:14px}
 @media(max-width:660px){.type-menu{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 .audio-note{margin:0;padding:8px 15px 0}
 .coach-card{background:#edf7f0;border:1px solid #b9d8c5;border-left:4px solid #347455;border-radius:12px;padding:14px 16px;white-space:normal}
 .coach-card h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#164b35}
-#coach-role{font-size:.75rem;background:#d8eddf;border-radius:999px;padding:3px 8px}
-#coach-message{white-space:pre-wrap;overflow-wrap:anywhere}
 .record-entries{display:grid;gap:8px}
 .record-entry{padding:10px 12px;background:#fafbf7;border:1px solid var(--border);border-radius:10px}
 .record-entry-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
@@ -88,15 +72,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .remove-record{padding:4px 8px;min-height:32px;font-size:.82rem}
 .add-record{margin:8px 8px 8px 0}
 
-#type-assessment{margin:12px 0 16px}
-#assessment-findings{display:grid;gap:8px;margin:0}
-#assessment-findings>div{border:1px solid var(--border);border-radius:8px;padding:9px 12px}
-#assessment-findings dt{font-weight:650;color:#164b35}
-#assessment-findings dd{margin:3px 0 0;overflow-wrap:anywhere}
 #part-entries{margin-bottom:8px}
 
-#report-final h4{margin:10px 0 3px;font-size:.9rem}
-#report-final pre{margin:0 0 8px}
 
 .time-inputs{display:flex;flex-wrap:wrap;gap:8px 14px}
 .time-inputs input{width:5rem;font:inherit;border:1px solid #a9b8ad;border-radius:8px;padding:5px 8px}
@@ -117,3 +94,28 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .scene-remove{justify-self:start;padding:3px 8px}
 #first-scene-checks li,#practice-scene-checks li{margin-bottom:10px}
 #first-scene-checks p,#practice-scene-checks p{margin:0}
+
+#goal-progress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0;list-style:none}
+#goal-progress li,.student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
+#goal-progress :is(strong,span,small){display:block}
+#goal-progress small{margin-top:5px;color:#52615a}
+#practice-history{display:grid;gap:12px;margin:14px 0}
+.student-turn{margin-inline-start:18px}
+.student-turn h3{font-size:1rem;margin:0 0 5px}
+.student-turn p{margin:4px 0;white-space:pre-wrap}
+.student-turn small{color:#52615a}
+.turn-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.turn-diagnosis{margin:10px 0;padding-inline-start:20px;font-size:.88rem}
+.report-layout{grid-template-columns:minmax(0,1fr)}
+.report-layout .media-card{display:none}
+#report-body h3{font-size:1.1rem;margin:20px 0 8px}
+#report-body li p{margin-top:4px}
+.report-table-scroll{overflow-x:auto;margin-bottom:16px}
+.report-table-scroll table{width:100%;min-width:580px;border-collapse:collapse;font-size:.92rem}
+.report-table-scroll :is(th,td){border:1px solid var(--border);padding:8px 10px;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.report-table-scroll th{font-weight:650}
+.report-table-scroll thead{background:#eaf3eb}
+.report-table-scroll tbody th{min-width:130px;background:#fafbf7}
+.report-table-scroll td:nth-child(2){width:42%}
+.report-table-scroll td:nth-last-child(-n+2){white-space:nowrap}
+#report-body:not(:empty){margin-bottom:20px}

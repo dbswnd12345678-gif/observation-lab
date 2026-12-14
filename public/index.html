@@ -23,7 +23,7 @@
 </aside>
 <div class="lesson-content">
 <section class="intro"><p class="subject" id="subject">생명 과학 · 공작나비</p><h1 id="lesson-title">날개를 펼친 공작나비</h1><p id="lesson-description">날개를 펼친 공작나비의 전체와 각 부분을 사진으로 살펴보세요.</p></section>
-<div class="layout">
+<div class="layout" id="activity-layout">
 <section class="media-card" aria-label="관찰 자료">
 <div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
@@ -43,31 +43,26 @@
 </ol>
 <div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
-<div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p><p id="type-criterion" class="muted" hidden></p><p id="media-scope"></p>
+<div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p>
+<ul id="goal-progress" aria-label="객관도와 관찰 수준 목표"></ul><p id="media-scope"></p>
 <details id="first-record-details"><summary>첫 관찰 기록</summary><pre id="first-review"></pre><div id="first-scene-checks"></div></details>
-<section id="coach-result" class="coaching coach-card" aria-labelledby="coach-title" hidden>
-<h3 id="coach-title">관찰 AI Agent <span id="coach-role">첫 질문</span></h3>
-<div id="coach-message" aria-live="polite"></div>
-</section>
-<p id="type-status" role="status" hidden></p>
-<div id="practice-scene-checks"></div>
-<section id="type-assessment" aria-labelledby="assessment-title" hidden>
-<h3 id="assessment-title">관찰 기록 진단</h3><dl id="assessment-findings"></dl>
-</section>
+<section id="practice-history" aria-label="이 유형의 대화 기록"></section>
+<p id="coach-pending" class="muted" role="status" hidden></p>
 <button id="retry-guide" class="quiet" hidden>AI 발문 다시 받기</button>
 <div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
 <button id="notes-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button>
 <div id="part-entries" class="record-entries" role="group" aria-label="전체, 부분 관찰 기록" hidden>
 <div class="record-entry"><label for="notes-whole">전체 관찰</label><textarea id="notes-whole" rows="2" maxlength="2500"></textarea></div>
 <div class="record-entry"><label for="notes-part">부분 관찰</label><textarea id="notes-part" rows="2" maxlength="2500"></textarea></div>
-<details id="legacy-part-notes" hidden><summary>이전에 제출한 전체·부분 기록</summary><pre id="legacy-part-text"></pre></details>
 </div>
+<button id="reuse-record" type="button" class="quiet" hidden>직전 기록 불러오기</button>
 <button id="coach">목표 달성 확인하기</button>
 </div>
-<div data-panel="3" hidden><h2>AI 관찰 보고서</h2><p>첫 관찰과 유형별로 제출한 기록을 바탕으로 AI가 관찰 유형, 달라진 점, 확인 한계를 정리합니다.</p><div class="comparison">
-<div><strong>첫 관찰 기록</strong><pre id="report-first"></pre></div><div><strong>최종 관찰 기록</strong><div id="report-final"></div></div></div>
+<div data-panel="3" hidden><h2>AI 관찰 보고서</h2>
+<p id="report-intro">첫 관찰과 이어서 제출한 관찰 문장의 유형, 객관도, 수준을 비교합니다.</p>
+<div id="report-body" aria-live="polite"></div>
 <button id="report">AI 보고서 만들기</button> <button id="download" class="quiet" hidden>보고서 저장</button> <button id="restart" class="quiet" hidden>새 관찰 시작</button></div>
-<p id="mode" class="muted"></p><p id="activity-status" role="status"></p><div id="result" aria-live="polite" hidden></div>
+<p id="mode" class="muted"></p><p id="activity-status" role="status"></p>
 <div class="actions"><button class="quiet" id="back" hidden>이전</button><button id="next">관찰 시작</button></div>
 </section>
 </div>

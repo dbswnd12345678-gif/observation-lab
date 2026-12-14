@@ -1,4 +1,4 @@
-import { timeObservationGoal, observationTypes } from './public/observation-types.js'
+import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
@@ -48,16 +48,15 @@ const writeCheck = db.prepare(`INSERT INTO observation_checks (activity,kind,not
   ON CONFLICT(activity,kind) DO UPDATE SET notes=excluded.notes`)
 const clearDraft = db.prepare("DELETE FROM observation_checks WHERE activity = ? AND kind = 'draft'")
 const readChecks = db.prepare('SELECT kind,notes FROM observation_checks WHERE activity = ?')
-const readActivityTurns = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode = 'coach'
-  AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 16`)
+const readPracticeHistory = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
+  AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') IS NOT NULL ORDER BY date,rowid`)
 const readType = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
   AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') = ? ORDER BY date DESC,rowid DESC LIMIT 1`)
-function parsedPractice(row,{includeOldGuide=false}={}) {
-  if (!row) return null
-  const input = JSON.parse(row.input)
-  const output = JSON.parse(row.output)
-  if (!includeOldGuide && !input.notes && output.guideVersion !== practiceGuideVersion) return null
-  return {id:row.id,input,output}
+function parsedPractice(row) {
+  return row ? {id:row.id,input:JSON.parse(row.input),output:JSON.parse(row.output)} : null
+}
+function rowsFor(records,text) {
+  return records ?? text.split(/\r?\n/).map(text=>text.trim()).filter(Boolean).map(text=>({text,seconds:[]}))
 }
 function videoStamp(entry,value) {
   return Number.isInteger(value) && value>=0 && value<=entry.maxSecond ? value : null
@@ -118,17 +117,23 @@ async function checkAttachedScenes(organism,records) {
   return findings
 }
 function publicPractice(id,output,input) {
-  const timeGoal = input.practiceType==='time' ? timeObservationGoal(Boolean(organisms[input.organism]?.chapters)) : null
-  const outdated = timeGoal && output.learningGoal?.criterion!==timeGoal.criterion && output.status!=='met'
-  const text = outdated
-    ? '앞서 비교한 두 시점과 기준이 있다면 그대로 사용해도 됩니다. 원하는 두 장면을 같은 관찰 문장에 붙이고, 같은 기준으로 봤을 때 어떤 점이 같거나 다른지 기록해 보세요.'
-    : output.text
-  return {id,text,status:outdated ? 'ready' : output.status,evidence:outdated ? '' : output.evidence,
-    goal:timeGoal ?? output.learningGoal,assessment:outdated ? null : output.assessment,
+  return {id,text:output.text,status:output.status,evidence:output.evidence,
+    goal:output.learningGoal,goals:output.goals,assessment:output.assessment,ratings:output.ratings,
     notes:input.notes,parts:input.parts,scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
+const updateRecordOutput = db.prepare('UPDATE records SET output=? WHERE id=? AND student=?')
+async function initialRatings(session,entry,initial=readTurn.get(session.id,session.student)) {
+  const input=JSON.parse(initial?.input ?? '{}')
+  const output=JSON.parse(initial?.output ?? '{}')
+  if (output.ratings) return output.ratings
+  const visuals=entry.media==='photo' ? await observationMedia(session.organism,entry.media) : []
+  const ratings=await agent.diagnoseRecords({subject:entry.title,media:entry.media,
+    rows:rowsFor(input.records,session.first),sceneEvidence:output.sceneChecks,visuals})
+  if (initial) updateRecordOutput.run(JSON.stringify({...output,ratings}),session.id,session.student)
+  return ratings
+}
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
 const recentWork = db.prepare(`SELECT output FROM records WHERE student = ? AND mode = 'coach'
   AND json_extract(input,'$.activity') IS NOT NULL AND json_extract(input,'$.activity') != ?
@@ -241,14 +246,21 @@ createServer(async (req,res) => {
     const initialInput = initial ? JSON.parse(initial.input) : {}
     const initialOutput = initial ? JSON.parse(initial.output) : {}
     const scene = used?.scene ?? initialInput.scene
+    const practiceHistory = {}
+    const practices = {}
+    for (const item of readPracticeHistory.all(student,row.id).map(parsedPractice)) {
+      const {id,input,output}=item
+      const turn=publicPractice(id,output,input)
+      const history=practiceHistory[input.practiceType] ??= []
+      history.push(turn)
+      if (row.finished || output.guideVersion===practiceGuideVersion) practices[input.practiceType]=turn
+    }
+    const savedReport = report ? JSON.parse(report.output) : null
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
-      practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
-        const entry = parsedPractice(readType.get(student,row.id,type),{includeOldGuide:Boolean(row.finished)})
-        return entry ? [[type,publicPractice(entry.id,entry.output,entry.input)]] : []
-      })),
+      practices,practiceHistory,
       ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
-      ...(report ? {report:JSON.parse(report.output).text} : {})})
+      ...(savedReport ? {report:savedReport.report ?? savedReport.text} : {})})
   }
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
     const student = studentId(req,res)
@@ -314,8 +326,8 @@ createServer(async (req,res) => {
         marks={a:seconds[0] ?? null,b:seconds[1] ?? null}
         markedScenes=entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
       }
-      const latest = readType.get(student,session.id,type)
-      const last = parsedPractice(latest,{includeOldGuide:Boolean(practiceNotes)})
+      const latest = parsedPractice(readType.get(student,session.id,type))
+      const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
       if (!practiceNotes && last) return send(res,200,publicPractice(last.id,last.output,last.input))
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       if ((raw.previousId ?? null) !== (last?.id ?? null) || (practiceNotes && !last)) {
@@ -330,27 +342,24 @@ createServer(async (req,res) => {
         const firstComparison = type==='time' && !practiceNotes && !entry.youtubeId
           ? firstComparisonScenes(entry,firstInput?.records,session.first) : undefined
         const firstSceneEvidence = firstRecord ? JSON.parse(firstRecord.output).sceneChecks : undefined
-        const sceneChecks = await checkAttachedScenes(session.organism,records)
         const previewMarks = firstComparison
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
-        const visuals = await observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:type==='time'})
-        const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
-          .filter(item=>typeof item.notes === 'string' && item.notes.trim())
-          .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500),scene:item.scene,markedScenes:item.markedScenes}))
+        const [sceneChecks,visuals,firstRatings] = await Promise.all([
+          checkAttachedScenes(session.organism,records),
+          observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:type==='time'}),
+          initialRatings(session,entry,firstRecord)
+        ])
         const otherFocuses = practiceNotes ? [] : Object.entries(observationTypes).flatMap(([otherType,{label}])=>{
           if (otherType===type) return []
-          const entry = parsedPractice(readType.get(student,session.id,otherType),{includeOldGuide:true})
-          if (!entry) return []
-          const focus = entry.output.observationFocus
-          const title = entry.output.learningGoal?.title
-          return focus || title ? [{type:label,focus,title,scene:entry.input.scene}] : []
+          const previous=parsedPractice(readType.get(student,session.id,otherType))
+          const focus=previous?.output.observationFocus
+          return focus ? [{type:label,focus}] : []
         })
-        const previous = last && publicPractice(last.id,last.output,last.input)
-        const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,
-          previous:previous ? {text:previous.text,notes:previous.notes,learningGoal:previous.goal,scene:previous.scene,
-            status:previous.status,evidence:previous.evidence,observationFocus:last.output.observationFocus,
-            markedScenes:last.input.markedScenes,score:last.output.goalScore} : null})
+        const output = await agent.practice({type,subject:entry.title,first:session.first,
+          notes:practiceNotes,parts,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
+          sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
+          rows:rowsFor(records,practiceNotes),
+          previous:last ? {text:last.output.text,notes:last.input.notes,goals:last.output.goals} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
@@ -376,35 +385,34 @@ createServer(async (req,res) => {
     const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && c.kind !== 'draft').map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
     if (path === '/api/report') {
-      const submitted = Object.entries(observationTypes).flatMap(([type,definition])=>{
-        const entry = parsedPractice(readType.get(student,session.id,type))
-        if (!entry?.input.notes) return []
-        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts,scene:entry.input.scene,markedScenes:entry.input.markedScenes,
-          records:entry.input.records,sceneChecks:entry.output.sceneChecks}]
-      })
-      const finalRecords = submitted.map(({id,...record})=>record)
-      const finalIds = new Set(submitted.map(record=>record.id))
-      const history = readActivityTurns.all(student,session.id).reverse().filter(row=>!finalIds.has(row.id)).map(row=>{
-        const previous = JSON.parse(row.input)
-        const result = JSON.parse(row.output)
-        return {notes:previous.notes,media:previous.media,marks:previous.marks,scene:previous.scene,markedScenes:previous.markedScenes,diagnosis:result.diagnosis,practiceType:previous.practiceType,goalStatus:result.status}
-      })
+      const submitted = readPracticeHistory.all(student,session.id).map(parsedPractice).filter(item=>item.input.notes)
       active.add(session.id)
       try {
-        const legacyNotes = finalRecords.length ? '' : JSON.parse(saved?.input ?? '{}').notes ?? ''
-        const output = await agent.report({subject:organisms[session.organism].name,first:session.first,finalRecords,
-          legacyNotes,history,checks,firstSceneChecks:JSON.parse(readTurn.get(session.id,student)?.output ?? '{}').sceneChecks})
+        const legacy = !submitted.length && saved ? parsedPractice({...saved,id:session.latest_turn}) : null
+        if (legacy?.input.notes) submitted.push(legacy)
+        const firstRatings = await initialRatings(session,entry)
+        const later = []
+        for (let offset=0;offset<submitted.length;offset+=2) {
+          const batch=await Promise.all(submitted.slice(offset,offset+2).map(async ({input,output})=>{
+            const type=observationTypes[input.practiceType]?.label ?? '다시 관찰'
+            const ratings=output.ratings ?? await agent.diagnoseRecords({subject:entry.title,media,
+              rows:rowsFor(input.records,input.notes),sceneEvidence:output.sceneChecks})
+            return {type,notes:input.notes,ratings,goals:output.goals,sceneChecks:output.sceneChecks}
+          }))
+          later.push(...batch)
+        }
+        const output = await agent.report({subject:entry.name,firstRatings,later})
         db.exec('BEGIN')
         try {
           finishSession.run(session.id,student)
-          const reportNotes = finalRecords.map(record=>`${record.type}\n${record.notes}`).join('\n\n') || legacyNotes
-          addRecord.run(id,student,date,'report',JSON.stringify({...input,notes:reportNotes,finalRecords,checks}),JSON.stringify(output))
+          const reportNotes = later.map(record=>`${record.type}\n${record.notes}`).join('\n\n')
+          addRecord.run(id,student,date,'report',JSON.stringify({...input,notes:reportNotes,checks}),JSON.stringify(output))
           db.exec('COMMIT')
         } catch (error) {
           db.exec('ROLLBACK')
           throw error
         }
-        return send(res,200,{id,text:output.text})
+        return send(res,200,{id,text:output.text,report:output.report})
       } catch (error) {
         console.error('Observation report failed:',error.message)
         return send(res,502,{error:'AI 보고서를 만들지 못했어요. 관찰 기록을 유지했으니 다시 시도해 주세요.'})
