@@ -1,4 +1,4 @@
-import { observationTypes } from './public/observation-types.js'
+import { chapterTimeGoal, observationTypes } from './public/observation-types.js'
 import { observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
@@ -62,8 +62,16 @@ function parsedPractice(row,{includeOldGuide=false}={}) {
 function videoStamp(entry,value) {
   return Number.isInteger(value) && value>=0 && value<=entry.maxSecond ? value : null
 }
-const publicPractice = (id,output,input) => ({id,text:output.text,status:output.status,evidence:output.evidence,
-  goal:output.learningGoal,assessment:output.assessment,notes:input.notes,parts:input.parts,scene:input.scene})
+function publicPractice(id,output,input) {
+  const chapterGoal = input.practiceType==='time' && organisms[input.organism]?.chapters ? chapterTimeGoal : null
+  const outdated = chapterGoal && output.learningGoal?.criterion!==chapterGoal.criterion
+  const text = outdated && output.status!=='met'
+    ? '어느 챕터에서든 서로 다른 두 시점을 골라 비교할 수 있습니다. 표시한 두 시점에서 색, 무늬, 윤곽 중 하나를 기준으로 각 장면의 모습과 공통점이나 차이점을 기록해 보세요.'
+    : output.text
+  return {id,text,status:output.status,evidence:output.evidence,
+    goal:chapterGoal ?? output.learningGoal,assessment:outdated && output.status!=='met' ? null : output.assessment,
+    notes:input.notes,parts:input.parts,scene:input.scene}
+}
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')

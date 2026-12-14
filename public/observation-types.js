@@ -27,3 +27,11 @@ export const observationTypes = {
     criterion:'서로 다른 두 시점이 표시되어 있고, 같은 관찰 대상과 관점으로 두 시점의 모습을 각각 설명한 뒤 차이 또는 공통점을 기록했다.'
   }
 }
+
+export const chapterTimeGoal = {
+  dimension:'type',
+  title:'서로 다른 두 시점의 모습을 같은 기준으로 비교하기',
+  criterion:'같은 챕터 또는 서로 다른 챕터에서 두 시점을 표시하고, 하나의 기준으로 각 장면에서 본 모습을 기록한 뒤 공통점이나 차이점을 설명한다.',
+  baseline:'',
+  baselineScore:null
+}
