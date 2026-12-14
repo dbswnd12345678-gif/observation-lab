@@ -156,6 +156,24 @@ function renderAssessment(assessment) {
   }
 }
 
+function finalObservationRecords() {
+  return Object.entries(observationTypes).flatMap(([id,type])=>{
+    const turn=state.practices[id]
+    if (!turn?.notes) return []
+    const notes=turn.parts ? `전체 관찰 · ${turn.parts.whole}\n부분 관찰 · ${turn.parts.part}` : turn.notes
+    return [{label:type.label,notes}]
+  })
+}
+function renderFinalObservations(records) {
+  const panel=el('report-final')
+  panel.replaceChildren()
+  if (!records.length) append(panel,'p','제출한 유형별 관찰 기록이 없습니다.')
+  for (const {label,notes} of records) {
+    append(panel,'h4',label)
+    append(panel,'pre',notes)
+  }
+}
+
 function render() {
   steps.forEach((button,i)=>{
     button.disabled = busy || i>state.unlocked
@@ -188,13 +206,11 @@ function render() {
   for (const field of partFields) el('notes-'+field).readOnly=notesLocked
   el('legacy-part-notes').hidden=!isPart || !turn?.notes || Boolean(turn.parts)
   el('legacy-part-text').textContent=isPart && !turn?.parts ? turn?.notes ?? '' : ''
-  for (const field of ['evidence','pattern']) el(field).readOnly=state.finished
-  el('evidence-record').textContent=state.latest
   el('media-scope').textContent=state.media==='video'
     ? 'AI는 영상에서 표시한 시점과 일부 대표 장면을 확인합니다.'
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=el('report-first').textContent=state.first
-  el('report-final').textContent=state.latest
+  if (state.step===3) renderFinalObservations(finalObservationRecords())
   el('coach').disabled=busy || !connected || state.finished || !turn || (target.media==='video' && state.media!=='video')
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
@@ -204,10 +220,10 @@ function render() {
   el('download').hidden=!state.report
   el('back').hidden=state.step===0
   const nextType = state.step===2 ? nextPracticeType() : null
-  el('next').hidden=state.step===5 || (state.step===2 && !state.finished && !turn?.notes)
+  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && !turn?.notes)
   el('back').disabled=el('next').disabled=busy
   el('next').textContent=nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].name
-    : ['관찰 시작','첫 기록 제출','근거 확인','공통점과 변화','관찰 보고서'][state.step] || ''
+    : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
   el('coach-result').hidden=!turn && !state.coachPending
   el('coach-result').setAttribute('aria-busy',String(Boolean(state.coachPending)))
   el('coach-role').textContent=turn?.status && turn.status!=='ready' ? '기록 확인' : '첫 질문'
@@ -218,7 +234,7 @@ function render() {
   el('type-status').hidden=!statusLabel || state.coachPending
   el('type-status').textContent=statusLabel ? (turn.evidence ? `${statusLabel} · 근거 “${turn.evidence}”` : statusLabel) : ''
   renderAssessment(!state.coachPending ? turn?.assessment : null)
-  el('result').hidden=!state.report || state.step!==5
+  el('result').hidden=!state.report || state.step!==3
   el('result').textContent=state.report || ''
   el('activity-status').textContent=state.status || ''
   el('video-marks').hidden=state.media!=='video'
@@ -267,14 +283,13 @@ async function perform(action) {
 async function selectOrganism(id) {
   organism=id
   const entry=organisms[id]
-  state=drafts.get(id) || {step:0,unlocked:1,first:'',latest:'',checks:{},type:firstType,practices:{},typeDrafts:{},media:entry.media,marks:{a:null,b:null},finished:false}
+  state=drafts.get(id) || {step:0,unlocked:1,first:'',type:firstType,practices:{},typeDrafts:{},media:entry.media,marks:{a:null,b:null},finished:false}
   const saved=storage('getItem',id)
   if (!drafts.has(id) && saved) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
-      state.unlocked=state.finished || Object.hasOwn(state.checks,'pattern') ? 5 : Object.hasOwn(state.checks,'evidence') ? 4 : 2
-      state.step=state.unlocked
-      if (state.step===2 && Object.values(state.practices).some(turn=>turn.notes)) state.unlocked=3
+      state.step=state.finished || Object.hasOwn(state.checks ?? {},'pattern') ? 3 : 2
+      state.unlocked=state.step===3 || finalObservationRecords().length ? 3 : 2
     } catch {storage('removeItem',id)}
   }
   drafts.set(id,state)
@@ -286,7 +301,6 @@ async function selectOrganism(id) {
   el('media-credit').href=entry.source
   loadEntries('first',state.first)
   fillPracticeFields(state.type)
-  for (const field of ['evidence','pattern']) el(field).value=state.checks[field] || ''
   showMaterial(id,entry)
 }
 
@@ -297,7 +311,6 @@ for (const field of partFields) el('notes-'+field).oninput=()=>{
   for (const key of partFields) el('notes-'+key).setCustomValidity('')
   state.partDraft=formParts()
 }
-for (const kind of ['evidence','pattern']) el(kind).oninput=event=>{state.checks[kind]=event.target.value}
 el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
@@ -316,12 +329,6 @@ el('next').onclick=()=> {
     if (nextType) return perform(()=>enterPractice(nextType))
   }
   const target = state.step + 1
-  const kind = {2:'draft',3:'evidence',4:'pattern'}[state.step]
-  if (kind && !state.finished) return perform(async()=>{
-    await api('/api/work',{activity:state.id,kind,value:kind==='draft' ? state.latest : state.checks[kind] || ''})
-    state.unlocked=Math.max(state.unlocked,target)
-    changeStep(target)
-  })
   state.unlocked=Math.max(state.unlocked,target)
   changeStep(target)
 }
@@ -333,7 +340,7 @@ for (const key of ['a','b']) {
   }
 }
 function currentInput() {
-  return {activity:state.id,notes:state.latest,media:state.media,marks:state.marks}
+  return {activity:state.id,media:state.media,marks:state.marks}
 }
 async function requestPractice(notes='',parts) {
   state.coachPending=true
@@ -342,10 +349,7 @@ async function requestPractice(notes='',parts) {
     const previousId=state.practices[state.type]?.id
     const result=await api('/api/practice',{...currentInput(),type:state.type,notes,parts,previousId})
     state.practices[state.type]=result
-    if (notes || parts) {
-      state.latest=result.notes
-      state.unlocked=Math.max(state.unlocked,3)
-    }
+    if (notes || parts) state.unlocked=Math.max(state.unlocked,3)
   } finally {
     state.coachPending=false
   }
@@ -386,7 +390,9 @@ el('report').onclick=()=>perform(async()=>{
   state.finished=true
 })
 el('download').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([state.report],{type:'text/plain;charset=utf-8'}))
+  const final=finalObservationRecords().map(({label,notes})=>`${label}\n${notes}`).join('\n\n')
+  const text=final ? `최종 관찰 기록\n\n${final}\n\n${state.report}` : state.report
+  const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url
   a.download=organisms[organism].name+'-관찰-보고서.txt'

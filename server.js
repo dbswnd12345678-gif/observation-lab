@@ -42,12 +42,12 @@ const active = new Set()
 const newSession = db.prepare('INSERT INTO observation_sessions (id,student,organism,first,latest) VALUES (?,?,?,?,?)')
 const readSession = db.prepare('SELECT * FROM observation_sessions WHERE id = ? AND student = ?')
 const advanceSession = db.prepare('UPDATE observation_sessions SET latest = ?, latest_turn = ? WHERE id = ? AND student = ? AND finished = 0')
-const finishSession = db.prepare('UPDATE observation_sessions SET latest = ?, finished = 1 WHERE id = ? AND student = ? AND finished = 0')
+const finishSession = db.prepare('UPDATE observation_sessions SET finished = 1 WHERE id = ? AND student = ? AND finished = 0')
 const writeCheck = db.prepare(`INSERT INTO observation_checks (activity,kind,notes) VALUES (?,?,?)
   ON CONFLICT(activity,kind) DO UPDATE SET notes=excluded.notes`)
 const clearDraft = db.prepare("DELETE FROM observation_checks WHERE activity = ? AND kind = 'draft'")
 const readChecks = db.prepare('SELECT kind,notes FROM observation_checks WHERE activity = ?')
-const readActivityTurns = db.prepare(`SELECT input,output FROM records WHERE student = ? AND mode = 'coach'
+const readActivityTurns = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode = 'coach'
   AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 16`)
 const readType = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
   AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') = ? ORDER BY date DESC,rowid DESC LIMIT 1`)
@@ -246,7 +246,6 @@ createServer(async (req,res) => {
         return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})
       } finally {active.delete(session.id)}
     }
-    if (!notes || notes.length > 2500) return send(res,400,{error:'관찰 기록을 확인해 주세요.'})
     const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks}
     const saved = session.latest_turn ? readTurn.get(session.latest_turn,student) : null
     const prior = saved ? JSON.parse(saved.output) : null
@@ -255,18 +254,28 @@ createServer(async (req,res) => {
     const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && c.kind !== 'draft').map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
     if (path === '/api/report') {
-      const history = readActivityTurns.all(student,session.id).reverse().map(row=>{
+      const submitted = Object.entries(observationTypes).flatMap(([type,definition])=>{
+        const entry = parsedPractice(readType.get(student,session.id,type))
+        if (!entry?.input.notes) return []
+        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts}]
+      })
+      const finalRecords = submitted.map(({type,notes,parts})=>({type,notes,parts}))
+      const finalIds = new Set(submitted.map(record=>record.id))
+      const history = readActivityTurns.all(student,session.id).reverse().filter(row=>!finalIds.has(row.id)).map(row=>{
         const previous = JSON.parse(row.input)
         const result = JSON.parse(row.output)
         return {notes:previous.notes,media:previous.media,marks:previous.marks,diagnosis:result.diagnosis,practiceType:previous.practiceType,goalStatus:result.status}
       })
       active.add(session.id)
       try {
-        const output = await agent.report({subject:organisms[session.organism].name,first:session.first,latest:notes,history,checks})
+        const legacyNotes = finalRecords.length ? '' : JSON.parse(saved?.input ?? '{}').notes ?? ''
+        const output = await agent.report({subject:organisms[session.organism].name,first:session.first,finalRecords,
+          legacyNotes,history,checks})
         db.exec('BEGIN')
         try {
-          finishSession.run(notes,session.id,student)
-          addRecord.run(id,student,date,'report',JSON.stringify({...input,checks}),JSON.stringify(output))
+          finishSession.run(session.id,student)
+          const reportNotes = finalRecords.map(record=>`${record.type}\n${record.notes}`).join('\n\n') || legacyNotes
+          addRecord.run(id,student,date,'report',JSON.stringify({...input,notes:reportNotes,finalRecords,checks}),JSON.stringify(output))
           db.exec('COMMIT')
         } catch (error) {
           db.exec('ROLLBACK')
@@ -280,6 +289,7 @@ createServer(async (req,res) => {
         active.delete(session.id)
       }
     }
+    if (!notes || notes.length > 2500) return send(res,400,{error:'관찰 기록을 확인해 주세요.'})
     if ((raw.previousId ?? null) !== session.latest_turn) return send(res,409,{error:'새로 고침하여 가장 최근 관찰을 다시 열어 주세요.'})
     const history = recentWork.all(student,session.id).map(row=>JSON.parse(row.output))
       .filter(row=>row.progress === 'met' && row.evidence)

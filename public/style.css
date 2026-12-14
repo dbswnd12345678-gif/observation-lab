@@ -88,3 +88,6 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #assessment-findings dt{font-weight:650;color:#164b35}
 #assessment-findings dd{margin:3px 0 0;overflow-wrap:anywhere}
 #part-entries{margin-bottom:8px}
+
+#report-final h4{margin:10px 0 3px;font-size:.9rem}
+#report-final pre{margin:0 0 8px}
