@@ -31,7 +31,7 @@ export const observationTypes = {
 export const chapterTimeGoal = {
   dimension:'type',
   title:'서로 다른 두 시점의 모습을 같은 기준으로 비교하기',
-  criterion:'같은 챕터 또는 서로 다른 챕터에서 두 시점을 표시하고, 하나의 기준으로 각 장면에서 본 모습을 기록한 뒤 공통점이나 차이점을 설명한다.',
+  criterion:'같은 챕터 또는 서로 다른 챕터의 두 장면을 한 관찰 문장에 붙이고, 하나의 기준으로 각 장면에서 본 모습을 기록한 뒤 공통점이나 차이점을 설명한다.',
   baseline:'',
   baselineScore:null
 }

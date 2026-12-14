@@ -96,6 +96,16 @@ el('teacher-form').onsubmit = async event => {
         }
       }
       if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
+      if (row.output.sceneChecks?.length) {
+        const checks = append(card,'details','')
+        append(checks,'summary','문장별 장면 확인')
+        for (const check of row.output.sceneChecks) {
+          const status={supported:'장면에서 확인됨',unclear:'확인하기 어려움','needs-scenes':'추가 장면 필요',
+            unavailable:'AI 확인 결과 없음',unattached:'첨부한 장면 없음'}[check.status]
+          const times=check.seconds.map(second=>second+'초').join(', ')
+          append(checks,'p',[check.text,[status,times].filter(Boolean).join(' · '),check.detail].filter(Boolean).join('\n'))
+        }
+      }
       if (row.input.checks?.evidence) append(card,'pre','근거 확인\n'+row.input.checks.evidence)
       if (row.input.checks?.pattern) append(card,'pre','공통점과 변화\n'+row.input.checks.pattern)
       if (row.output.model) append(card,'p','모델 · '+row.output.model)

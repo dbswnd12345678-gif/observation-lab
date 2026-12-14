@@ -105,3 +105,15 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .video-chapters button{font-size:.85rem;background:#fff;color:var(--green);border-color:var(--border)}
 .video-chapters button[aria-current]{background:var(--green);color:#fff}
 #chapter-sources{padding-left:30px}
+
+.scene-tools{margin-top:8px}
+.scene-tools button{font-size:.8rem}
+.scene-tools [role=status]{margin-left:8px}
+.attached-scenes{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.attached-scene{display:grid;gap:4px;width:128px}
+.scene-preview{padding:5px;overflow:hidden;text-align:left}
+.scene-preview img{width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:4px}
+.scene-preview span{display:block;padding:2px 3px}
+.scene-remove{justify-self:start;padding:3px 8px}
+#first-scene-checks li,#practice-scene-checks li{margin-bottom:10px}
+#first-scene-checks p,#practice-scene-checks p{margin:0}

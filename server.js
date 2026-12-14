@@ -1,5 +1,5 @@
 import { chapterTimeGoal, observationTypes } from './public/observation-types.js'
-import { observationMedia } from './observation-media.js'
+import { observationFrame, observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
@@ -62,6 +62,49 @@ function parsedPractice(row,{includeOldGuide=false}={}) {
 function videoStamp(entry,value) {
   return Number.isInteger(value) && value>=0 && value<=entry.maxSecond ? value : null
 }
+function observationRows(entry,raw,text) {
+  if (!Array.isArray(raw)) return null
+  const rows = raw.map(row=>{
+    if (typeof row?.text!=='string' || !Array.isArray(row.seconds) || row.seconds.length>2 ||
+        row.seconds.some(second=>videoStamp(entry,second)===null || entry.media!=='video' || entry.youtubeId)) return null
+    return {text:row.text.trim(),seconds:[...new Set(row.seconds)]}
+  })
+  return rows.every(row=>row?.text) && rows.map(row=>row.text).join('\n')===text ? rows : null
+}
+async function checkAttachedScenes(organism,records) {
+  if (!records) return undefined
+  const entry = organisms[organism]
+  if (entry.media!=='video' || entry.youtubeId) return undefined
+  const findings = records.map(({text,seconds},index)=>({index,text,seconds,status:seconds.length ? 'unavailable' : 'unattached',detail:''}))
+  if (!agent) return findings
+  const groups = []
+  for (const row of findings.filter(row=>row.seconds.length)) {
+    const last = groups.at(-1)
+    if (last && last.rows.length<6 && new Set([...last.seconds,...row.seconds]).size<=3) {
+      row.seconds.forEach(second=>last.seconds.add(second))
+      last.rows.push(row)
+    } else groups.push({rows:[row],seconds:new Set(row.seconds)})
+  }
+  for (let offset=0;offset<groups.length;offset+=3) {
+    await Promise.all(groups.slice(offset,offset+3).map(async group=>{
+      try {
+        const images = await Promise.all([...group.seconds].map(second=>observationFrame(organism,second)))
+        const items = group.rows.map(({index,text,seconds})=>({index,text,seconds}))
+        const reviewed = await agent.reviewScenes(entry.title,items,images)
+        for (const row of group.rows) {
+          const item = reviewed.find(item=>item.index===row.index)
+          if (item && ['supported','unclear','needs-scenes'].includes(item.status)) {
+            row.status=item.status
+            row.detail=item.detail.trim().slice(0,350)
+          }
+        }
+      } catch (error) {
+        console.error('Observation scene review failed:',error.message)
+      }
+    }))
+  }
+  return findings
+}
 function publicPractice(id,output,input) {
   const chapterGoal = input.practiceType==='time' && organisms[input.organism]?.chapters ? chapterTimeGoal : null
   const outdated = chapterGoal && output.learningGoal?.criterion!==chapterGoal.criterion
@@ -70,7 +113,7 @@ function publicPractice(id,output,input) {
     : output.text
   return {id,text,status:output.status,evidence:output.evidence,
     goal:chapterGoal ?? output.learningGoal,assessment:outdated && output.status!=='met' ? null : output.assessment,
-    notes:input.notes,parts:input.parts,scene:input.scene}
+    notes:input.notes,parts:input.parts,scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
@@ -143,6 +186,20 @@ createServer(async (req,res) => {
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }
   }
+  if (req.method==='GET' && path==='/api/scene-frame') {
+    const id = url.searchParams.get('organism')
+    const entry = Object.hasOwn(organisms,id) ? organisms[id] : null
+    const value = url.searchParams.get('second')
+    const second = value && /^\d+$/.test(value) && entry ? videoStamp(entry,Number(value)) : null
+    if (second===null || entry.media!=='video' || entry.youtubeId) return send(res,404,{error:'장면을 찾을 수 없습니다.'})
+    try {
+      const {bytes} = await observationFrame(id,second)
+      res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':bytes.length,'Cache-Control':'public, max-age=3600'})
+      return res.end(bytes)
+    } catch {
+      return send(res,404,{error:'장면을 불러오지 못했습니다.'})
+    }
+  }
   if (req.method === 'GET' && path === '/api/status') return send(res,200,{direct:Boolean(agent),teacher:Boolean(teacherKey)})
   if (path === '/api/teacher') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
@@ -168,10 +225,12 @@ createServer(async (req,res) => {
     const used = saved ? JSON.parse(saved.input) : null
     const report = row.finished ? readReport.get(student,row.id) : null
     const {draft,...checks} = Object.fromEntries(readChecks.all(row.id).map(c=>[c.kind,c.notes]))
-    const initial = !used?.scene && organisms[row.organism].chapters ? readTurn.get(row.id,student) : null
-    const scene = used?.scene ?? (initial ? JSON.parse(initial.input).scene : undefined)
+    const initial = readTurn.get(row.id,student)
+    const initialInput = initial ? JSON.parse(initial.input) : {}
+    const initialOutput = initial ? JSON.parse(initial.output) : {}
+    const scene = used?.scene ?? initialInput.scene
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
-      checks,
+      checks,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
       practices:Object.fromEntries(Object.keys(observationTypes).flatMap(type=>{
         const entry = parsedPractice(readType.get(student,row.id,type),{includeOldGuide:Boolean(row.finished)})
         return entry ? [[type,publicPractice(entry.id,entry.output,entry.input)]] : []
@@ -192,11 +251,14 @@ createServer(async (req,res) => {
       const id = randomUUID()
       const entry = organisms[raw.organism]
       const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
+      const records = observationRows(entry,raw.records,first)
+      if (raw.records!==undefined && !records) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const sceneChecks = await checkAttachedScenes(raw.organism,records)
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
-        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene}),
-        JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[]}))
-      return send(res,201,{id,first,latest:first})
+        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records}),
+        JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[],sceneChecks}))
+      return send(res,201,{id,first,latest:first,firstRecords:records,firstSceneChecks:sceneChecks})
     }
     const session = typeof raw.activity === 'string' ? readSession.get(raw.activity,student) : null
     if (!session) return send(res,404,{error:'처음 관찰 기록을 먼저 제출해 주세요.'})
@@ -212,10 +274,10 @@ createServer(async (req,res) => {
     }
     const entry = organisms[session.organism]
     const media = entry.media ?? (raw.media === 'video' ? 'video' : 'photo')
-    const marks = media === 'video' ? {a:videoStamp(entry,raw.marks?.a),b:videoStamp(entry,raw.marks?.b)} : null
+    let marks = media === 'video' ? {a:videoStamp(entry,raw.marks?.a),b:videoStamp(entry,raw.marks?.b)} : null
     const sceneSecond = entry.chapters ? videoStamp(entry,raw.sceneSecond) : null
     const scene = videoMoment(entry,sceneSecond)
-    const markedScenes = entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
+    let markedScenes = entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
     if (path === '/api/practice') {
       const type = raw.type
@@ -231,6 +293,15 @@ createServer(async (req,res) => {
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
       }
+      const records = observationRows(entry,raw.records,practiceNotes)
+      if (raw.records!==undefined && !records) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const pairedRecords = records && type==='time' ? records.filter(row=>row.seconds.length===2) : undefined
+      if (records && entry.media==='video' && !entry.youtubeId) {
+        const seconds = pairedRecords?.[0]?.seconds ?? (type==='time' ? records.find(row=>row.seconds.length)?.seconds ?? []
+          : [...new Set(records.flatMap(row=>row.seconds))].slice(0,2))
+        marks={a:seconds[0] ?? null,b:seconds[1] ?? null}
+        markedScenes=entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
+      }
       const latest = readType.get(student,session.id,type)
       const last = parsedPractice(latest,{includeOldGuide:Boolean(practiceNotes)})
       if (!practiceNotes && last) return send(res,200,publicPractice(last.id,last.output,last.input))
@@ -241,9 +312,11 @@ createServer(async (req,res) => {
       const id = randomUUID()
       active.add(session.id)
       try {
-        const visuals = await observationMedia(session.organism,media,marks,sceneSecond)
-        const firstRecord = entry.chapters ? readTurn.get(session.id,student) : null
+        const firstRecord = readTurn.get(session.id,student)
         const firstScene = firstRecord ? JSON.parse(firstRecord.input).scene : undefined
+        const firstSceneEvidence = firstRecord ? JSON.parse(firstRecord.output).sceneChecks : undefined
+        const sceneChecks = await checkAttachedScenes(session.organism,records)
+        const visuals = await observationMedia(session.organism,media,marks,sceneSecond)
         const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500),scene:item.scene,markedScenes:item.markedScenes}))
@@ -256,21 +329,21 @@ createServer(async (req,res) => {
           return focus || title ? [{type:label,focus,title,scene:entry.input.scene}] : []
         })
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,
+          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,
           previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,observationFocus:last.output.observationFocus,scene:last.input.scene,
             markedScenes:last.input.markedScenes,status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
-          practiceType:type,visualEvidence:visuals.map(item=>item.label)}
+          practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
         try {
-          addRecord.run(id,student,new Date().toISOString(),practiceNotes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify(output))
+          addRecord.run(id,student,new Date().toISOString(),practiceNotes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify({...output,sceneChecks}))
           if (practiceNotes) advanceSession.run(practiceNotes,id,session.id,student)
           db.exec('COMMIT')
         } catch (error) {
           db.exec('ROLLBACK')
           throw error
         }
-        return send(res,200,publicPractice(id,output,input))
+        return send(res,200,publicPractice(id,{...output,sceneChecks},input))
       } catch (error) {
         console.error('Observation type practice failed:',error.message)
         return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})
@@ -287,7 +360,8 @@ createServer(async (req,res) => {
       const submitted = Object.entries(observationTypes).flatMap(([type,definition])=>{
         const entry = parsedPractice(readType.get(student,session.id,type))
         if (!entry?.input.notes) return []
-        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts,scene:entry.input.scene,markedScenes:entry.input.markedScenes}]
+        return [{id:entry.id,type:definition.label,notes:entry.input.notes,parts:entry.input.parts,scene:entry.input.scene,markedScenes:entry.input.markedScenes,
+          records:entry.input.records,sceneChecks:entry.output.sceneChecks}]
       })
       const finalRecords = submitted.map(({id,...record})=>record)
       const finalIds = new Set(submitted.map(record=>record.id))
@@ -300,7 +374,7 @@ createServer(async (req,res) => {
       try {
         const legacyNotes = finalRecords.length ? '' : JSON.parse(saved?.input ?? '{}').notes ?? ''
         const output = await agent.report({subject:organisms[session.organism].name,first:session.first,finalRecords,
-          legacyNotes,history,checks})
+          legacyNotes,history,checks,firstSceneChecks:JSON.parse(readTurn.get(session.id,student)?.output ?? '{}').sceneChecks})
         db.exec('BEGIN')
         try {
           finishSession.run(session.id,student)
