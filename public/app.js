@@ -301,11 +301,12 @@ function showMaterial(id,entry) {
   photo.hidden = isVideo
   el('media-kind').textContent = isVideo ? '관찰 영상' : '관찰 사진'
   el('expand-photo').hidden = isVideo
-  el('video-audio').hidden = !isVideo
-  el('video-audio').textContent = entry.videoNote ?? (embedded
+  const videoNote = entry.videoNote ?? (embedded
     ? '영상이 재생되지 않으면 아래 박물관 원문에서 시청할 수 있습니다.'
     : entry.audio ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
     : '이 영상의 원본에는 소리가 없어요.')
+  el('video-audio').hidden = !isVideo || !videoNote
+  el('video-audio').textContent = videoNote
   if (embedded) {
     photo.removeAttribute('src')
     video.removeAttribute('src')
