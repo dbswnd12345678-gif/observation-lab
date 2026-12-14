@@ -247,9 +247,17 @@ createServer(async (req,res) => {
         const earlier = readActivityTurns.all(student,session.id).slice(0,6).map(row=>JSON.parse(row.input))
           .filter(item=>typeof item.notes === 'string' && item.notes.trim())
           .map(item=>({type:observationTypes[item.practiceType]?.label ?? '다시 보기',notes:item.notes.slice(0,500),scene:item.scene,markedScenes:item.markedScenes}))
+        const otherFocuses = practiceNotes ? [] : Object.entries(observationTypes).flatMap(([otherType,{label}])=>{
+          if (otherType===type) return []
+          const entry = parsedPractice(readType.get(student,session.id,otherType),{includeOldGuide:true})
+          if (!entry) return []
+          const focus = entry.output.observationFocus
+          const title = entry.output.learningGoal?.title
+          return focus || title ? [{type:label,focus,title,scene:entry.input.scene}] : []
+        })
         const output = await agent.practice({type,subject:organisms[session.organism].title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,
-          previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,scene:last.input.scene,
+          notes:practiceNotes,parts,media,marks,visuals,earlier,scene,markedScenes,firstScene,otherFocuses,
+          previous:last ? {text:last.output.text,notes:last.input.notes,learningGoal:last.output.learningGoal,observationFocus:last.output.observationFocus,scene:last.input.scene,
             markedScenes:last.input.markedScenes,status:last.output.status,evidence:last.output.evidence,score:last.output.goalScore} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,visualEvidence:visuals.map(item=>item.label)}
