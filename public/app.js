@@ -218,7 +218,10 @@ function validatedRecords(kind) {
 function nextPracticeType() {
   const ids = Object.keys(observationTypes).filter(id=>observationTypes[id].media!=='video' || state.media==='video')
   const index = ids.indexOf(state.type)
-  return [...ids.slice(index+1),...ids.slice(0,index)].find(id=>state.practices[id]?.status!=='met')
+  return [...ids.slice(index+1),...ids.slice(0,index)].find(id=>{
+    const turn=state.practices[id]
+    return turn?.status!=='met' && !turn?.canContinue
+  })
 }
 function fillPracticeFields(type) {
   loadEntries('notes',state.typeDrafts[type] ?? '')
@@ -306,10 +309,11 @@ function renderConversation() {
       milestone.className='turn-achievement'
       if (turn.id===state.practices[state.type]?.id && !busy) milestone.setAttribute('role','status')
     }
-    if (turn.sceneChecks?.length) {
+    const attachedChecks=turn.sceneChecks?.filter(check=>check.seconds.length)
+    if (attachedChecks?.length) {
       const details=append(agent,'details','')
       append(details,'summary','첨부 장면 확인')
-      renderSceneChecks(append(details,'div',''),turn.sceneChecks)
+      renderSceneChecks(append(details,'div',''),attachedChecks)
     }
   }
 }
@@ -474,9 +478,11 @@ function render() {
   el('download').hidden=!state.report
   el('back').hidden=state.step===0 || state.step===3
   const nextType = state.step===2 ? nextPracticeType() : null
-  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met')
+  const mayDefer=state.step===2 && !state.finished && turn?.canContinue
+  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('back').disabled=el('next').disabled=busy
-  el('next').textContent=nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
+  el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 보고서 보기')
+    : nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
     : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending

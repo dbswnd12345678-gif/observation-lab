@@ -136,7 +136,7 @@ function publicPractice(id,output,input) {
     output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
     .filter(Boolean).join('\n\n')
-  return {id,text,status:output.status,goalCount,achievedGoals,notes:input.notes,parts:input.parts,
+  return {id,text,status:output.status,goalCount,achievedGoals,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
     scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 function publicReport(report,first,later=[]) {
