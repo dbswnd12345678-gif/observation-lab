@@ -92,6 +92,10 @@ el('teacher-form').onsubmit = async event => {
           if (progress.achieved) append(card,'p','달성 근거 · '+progress.achieved.text)
         }
         if (row.output.evidence) append(card,'p','판정 근거 · '+row.output.evidence)
+        if (row.output.questionRule) {
+          append(card,'p',`발문 기준 · OBS-02.${row.output.questionRule}`)
+          if (row.output.questionEvidence) append(card,'p','발문에 활용한 학생 기록 · '+row.output.questionEvidence)
+        }
         if (row.output.documentReferences?.length) {
           append(card,'p','AI가 조회한 교육 문서')
           const items = append(card,'ul','')
