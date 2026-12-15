@@ -11,6 +11,59 @@ function append(parent,tag,text) {
   parent.append(node)
   return node
 }
+const decisionLabels={pending:'판정 대기',deferred:'판정 보류',met:'이번에 달성',retained:'이전 달성 유지',unmet:'이번에는 미달성'}
+const stageLabels={ready:'첫 발문',partial:'진행 중',met:'목표 달성',deferred:'판정 보류'}
+const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',report:'보고서',initial:'첫 관찰'}
+const axisLabels={objectivity:'객관도',depth:'관찰 수준'}
+const unrecorded='저장된 정보 없음'
+
+function table(parent,label,columns,style) {
+  const wrapper=append(parent,'div','')
+  wrapper.className='teacher-table-scroll'
+  wrapper.tabIndex=0
+  wrapper.setAttribute('role','region')
+  wrapper.setAttribute('aria-label',label)
+  const grid=append(wrapper,'table','')
+  grid.className=style
+  grid.setAttribute('aria-label',label)
+  const head=append(append(grid,'thead',''),'tr','')
+  for (const column of columns) append(head,'th',column).scope='col'
+  return append(grid,'tbody','')
+}
+
+function goalTable(parent,output) {
+  const goals=Object.entries(output.goals ?? {})
+  const legacy=output.learningGoal
+  if (!goals.length && !legacy) return
+  const body=table(parent,'목표별 판정',['목표','이번 판정','채택한 문장','목표 달성 이유','목표 미달성·보류 이유'],'teacher-goals')
+  if (!goals.length) {
+    const tr=append(body,'tr','')
+    append(tr,'th',[goalLabels[legacy.dimension],legacy.title,legacy.criterion].filter(Boolean).join('\n')).scope='row'
+    append(tr,'td',[stageLabels[output.status],output.goalScore!=null ? `${output.goalScore}단계` : ''].filter(Boolean).join(' · ') || unrecorded)
+    append(tr,'td',output.status==='met' && output.evidence ? output.evidence : unrecorded)
+    append(tr,'td',output.status==='met' ? unrecorded : '—')
+    append(tr,'td',output.status==='met' ? '—' : unrecorded)
+    return
+  }
+  for (const [axis,progress] of goals) {
+    const tr=append(body,'tr','')
+    const {baseline,target,current,decision,achieved,detail}=progress
+    const targetText=baseline
+      ? `${baseline.score} → ${target}단계${baseline.score===target ? ' 유지' : ''}\n기준 기록 · “${baseline.text}”`
+      : '출발 단계 확인 대기'
+    append(tr,'th',`${axisLabels[axis] ?? axis}\n${targetText}`).scope='row'
+    const outcome=decisionLabels[decision?.status] ?? (current!=null ? '진단 기록' : unrecorded)
+    append(tr,'td',[outcome,current!=null ? `이번 ${current}단계` : ''].filter(Boolean).join(' · '))
+    const adopted=decision?.evidence ?? (!decision && achieved?.text)
+    const prior=decision?.status==='retained' || (!decision && achieved)
+    append(tr,'td',adopted ? `${prior ? '이전 달성 근거\n' : ''}“${adopted}”` : decision ? '이번에 채택한 문장 없음' : unrecorded)
+    const passed=decision?.status==='met' || decision?.status==='retained'
+    const reason=decision ? [decision.reason,decision.status!=='retained' ? detail : ''].filter(Boolean).join('\n') : unrecorded
+    append(tr,'td',decision?.status==='met' ? reason : achieved ? achieved.reason ?? unrecorded : '—')
+    append(tr,'td',passed || (!decision && achieved) ? '—' : reason)
+  }
+}
+
 function sources(parent,items) {
   if (!items?.length) return
   const details = append(parent,'details','')
@@ -44,10 +97,35 @@ el('teacher-form').onsubmit = async event => {
   try {
     const rows = await teacherRequest(authorization)
     status.textContent = `${rows.length}건`
+    if (!rows.length) return
+    const list=table(records,'관찰 기록 목록',['일시','학생','관찰 대상·활동','진행 상태','평가','상세'],'teacher-records')
     for (const row of rows) {
-      const card = append(records,'article','')
-      append(card,'p','관찰 대상 · ' + (organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료'))
-      append(card,'strong',`${new Date(row.date).toLocaleString('ko-KR')} · ${row.student.slice(0,8)} · ${row.mode === 'guide' ? '유형별 첫 발문' : row.mode === 'coach' ? '재관찰 발문' : row.mode === 'report' ? '보고서' : row.mode === 'initial' ? '첫 관찰' : '피드백'} · ${origin[row.output.origin] ?? row.output.origin}`)
+      const type=observationTypes[row.input.practiceType]?.label
+      const tr=append(list,'tr','')
+      append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
+      append(tr,'td',row.student.slice(0,8))
+      append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
+      append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
+      const reviewCell=append(tr,'td',row.review?.rating ?? '미검토')
+      const toggle=append(append(tr,'td',''),'button','상세 보기')
+      toggle.type='button'
+      toggle.className='quiet'
+      toggle.setAttribute('aria-expanded','false')
+      toggle.setAttribute('aria-controls',`record-${row.id}`)
+      const detailRow=append(list,'tr','')
+      detailRow.className='teacher-record-detail'
+      detailRow.hidden=true
+      const cell=append(detailRow,'td','')
+      cell.colSpan=6
+      const card=append(cell,'section','')
+      card.id=`record-${row.id}`
+      toggle.onclick=()=>{
+        detailRow.hidden=!detailRow.hidden
+        toggle.textContent=detailRow.hidden ? '상세 보기' : '상세 닫기'
+        toggle.setAttribute('aria-expanded',String(!detailRow.hidden))
+      }
+      goalTable(card,row.output)
+      append(card,'p',origin[row.output.origin] ?? row.output.origin ?? '')
       append(card,'pre',`첫 기록\n${row.input.first}\n\n보강한 기록\n${row.input.notes}\n\n답변\n${row.output.text}`)
       if (row.mode === 'coach') {
         if (typeof row.output.historyUsed === 'boolean') append(card,'p',row.output.historyUsed ? 'MCP로 학생 이력 조회' : 'MCP 이력 조회 없음')
@@ -75,22 +153,6 @@ el('teacher-form').onsubmit = async event => {
         append(card,'p',`영상 시점 · ${a ?? '미표시'} / ${b ?? '미표시'} (초)`)
       }
       if (row.input.practiceType) {
-        const type=observationTypes[row.input.practiceType]
-        const stageStatus={ready:'첫 발문',partial:'일부 충족',met:'목표 달성',deferred:'판정 보류'}[row.output.status]
-        append(card,'p',`${type.label} · ${stageStatus}`)
-        const goal=row.output.learningGoal
-        if (goal) {
-          append(card,'p',`목표 · ${goalLabels[goal.dimension]} · ${goal.title}`)
-          append(card,'p','도달 조건 · '+goal.criterion)
-          if (goal.baseline) append(card,'p','출발 기록 · '+goal.baseline)
-          if (goal.baselineScore !== null) append(card,'p',`진단 · ${goal.baselineScore} → ${row.output.goalScore ?? '보류'}`)
-        }
-        for (const [axis,progress] of Object.entries(row.output.goals ?? {})) {
-          const label=axis==='objectivity' ? '객관도' : '관찰 수준'
-          append(card,'p',progress.baseline ? `${label} · ${progress.baseline.score} → 목표 ${progress.target} · 이번 ${progress.current ?? '보류'} · ${progress.achieved ? '달성' : '진행 중'}` : `${label} · 기준 확인 대기`)
-          if (progress.baseline) append(card,'p','기준 기록 · '+progress.baseline.text)
-          if (progress.achieved) append(card,'p','달성 근거 · '+progress.achieved.text)
-        }
         if (row.output.evidence) append(card,'p','판정 근거 · '+row.output.evidence)
         if (row.output.questionRule) {
           append(card,'p',`발문 기준 · OBS-02.${row.output.questionRule}`)
@@ -141,6 +203,7 @@ el('teacher-form').onsubmit = async event => {
       save.onclick = async () => {
         try {
           await teacherRequest(authorization,{id:row.id,rating:rating.value,comment:comment.value})
+          reviewCell.textContent=rating.value
           feedback.textContent = '저장했습니다.'
         } catch (error) { feedback.textContent = error.message }
       }

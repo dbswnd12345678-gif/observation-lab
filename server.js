@@ -121,9 +121,10 @@ function learnerSummary(text='') {
   return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
 }
 function publicPractice(id,output,input) {
-  const goalCount=output.goals
-    ? Object.values(output.goals).filter(goal=>goal.achieved).length
-    : output.status==='met' ? 2 : 0
+  const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
+  const legacyGoal=output.learningGoal?.dimension
+  if (!output.goals && output.status==='met' && ['objectivity','depth'].includes(legacyGoal)) achievedGoals.push(legacyGoal)
+  const goalCount=achievedGoals.length || (!output.goals && output.status==='met' ? 1 : 0)
   const [opening,...details]=(output.text ?? '').split(/\n+/)
   const previousQuestion=[opening,...details].flatMap(line=>line.match(/[^.!?？]+[?？]/g) ?? [])
     .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
@@ -135,7 +136,7 @@ function publicPractice(id,output,input) {
     output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
     .filter(Boolean).join('\n\n')
-  return {id,text,status:output.status,goalCount,notes:input.notes,parts:input.parts,
+  return {id,text,status:output.status,goalCount,achievedGoals,notes:input.notes,parts:input.parts,
     scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 function publicReport(report,first,later=[]) {
@@ -248,7 +249,7 @@ createServer(async (req,res) => {
   if (path === '/api/teacher') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     if (req.method === 'GET') {
-      const rows = db.prepare('SELECT * FROM records ORDER BY date DESC LIMIT 200').all()
+      const rows = db.prepare('SELECT * FROM records ORDER BY date DESC,rowid DESC LIMIT 200').all()
       return send(res,200,rows.map(row => ({...row,input:JSON.parse(row.input),output:JSON.parse(row.output),review:JSON.parse(row.review)})))
     }
     if (req.method === 'POST') {

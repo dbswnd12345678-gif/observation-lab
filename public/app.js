@@ -240,7 +240,9 @@ function renderGoalProgress(turn) {
   icon.className='goal-icon'
   icon.setAttribute('aria-hidden','true')
   const copy=append(panel,'div','')
-  append(copy,'strong',completed ? '관찰 목표 달성' : '관찰 목표 1개 달성')
+  const labels={objectivity:'객관도',depth:'관찰 수준'}
+  const goals=(turn.achievedGoals ?? []).map(axis=>labels[axis]).filter(Boolean)
+  append(copy,'strong',goals.length ? goals.join('와 ')+' 목표 달성' : '관찰 목표 달성')
   append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
 }
 

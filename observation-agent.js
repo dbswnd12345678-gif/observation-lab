@@ -340,9 +340,25 @@ export function createAgent({key,bundle,model='gpt-6.2-sol',fetcher=fetch}) {
       const sameRecord = prior?.baseline?.text === row?.text
       const reaches = previouslyCovered && score!=null && baseline && (targetScore===baseline.score ? score===targetScore
         : Boolean(prior?.baseline && !sameRecord && score>=targetScore))
-      const achieved=prior?.achieved ?? (reaches ? {score,text:row.text} : null)
-      return [axis,{baseline,target:targetScore,achieved,current:score,
-        detail:row ? result[axis].detail : ''}]
+      const detail=row && ratings[result[axis].index]===row ? result[axis].detail : ''
+      let decision
+      if (!notes) decision = {status:'pending',reason:'첫 발문을 제공했습니다. 학생 제출 후 판정합니다.'}
+      else if (helpRequested) decision = {status:'pending',reason:'힌트 요청입니다. 이번에는 목표를 판정하지 않았습니다.'}
+      else if (prior?.achieved) decision = {status:'retained',reason:'이전 제출에서 달성한 목표를 유지했습니다.'}
+      else if (!previouslyCovered) decision = {status:'pending',reason:'전체와 부분 관찰을 각각 확인한 뒤 제출한 기록으로 향상을 판정합니다.'}
+      else if (!row) decision = {status:'deferred',reason:'이번 기록에서 현재 유형과 이 목표에 연결되는 근거 문장을 채택하지 못했습니다.'}
+      else if (score==null) decision = {status:'deferred',reason:'채택한 기록과 관찰 자료에서 이 목표의 단계를 확정하기 어려웠습니다.'}
+      else if (reaches) decision = {status:'met',reason:targetScore===baseline.score
+        ? `이번 기록에서 목표인 ${targetScore}단계를 유지했습니다.`
+        : `새 관찰 근거로 목표 ${targetScore}단계에 도달했습니다.`}
+      else if (!prior?.baseline) decision = {status:'pending',reason:'이번 기록을 출발점으로 저장했습니다. 다음 제출과 비교합니다.'}
+      else if (sameRecord && targetScore>baseline.score) decision = {status:'unmet',reason:'기준 문장과 같아 새롭게 보강한 근거를 확인할 수 없었습니다.'}
+      else decision = {status:'unmet',reason:`이번 판정은 ${score}단계로 목표 ${targetScore}단계에 도달하지 않았습니다.`}
+      decision.evidence=decision.status==='retained' ? prior.achieved.text : row?.text ?? null
+      const achieved=prior?.achieved ?? (reaches ? {
+        score,text:row.text,reason:[decision.reason,detail].filter(Boolean).join(' ')
+      } : null)
+      return [axis,{baseline,target:targetScore,achieved,current:score,detail,decision}]
     }))
     const met=covered && Object.values(goals).every(goal=>goal.achieved)
     const status=!notes ? 'ready' : met ? 'met' : 'partial'
