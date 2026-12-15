@@ -140,13 +140,15 @@ function publicPractice(id,output,input) {
     scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 function publicReport(report,first,later=[]) {
-  const recordTexts=rows=>rows.map(row=>row.text)
+  const publicRating=({text,objectivity,depth,types})=>({text,objectivity:objectivity ?? null,depth:depth ?? null,types:types ?? []})
   const entry=report?.report
-  if (!entry) return {first:rowsFor(undefined,first).map(row=>row.text),later,changes:[],next:[],limits:''}
+  const firstRatings=(entry?.first ?? rowsFor(undefined,first)).map(publicRating)
+  const submissions=entry?.later.map(({type,ratings})=>({label:type,notes:ratings})) ?? later
   return {
-    first:recordTexts(entry.first),later:entry.later.map(({type,ratings})=>({label:type,notes:recordTexts(ratings)})),
-    changes:entry.changes.map(({before,after,explanation})=>({before,after,explanation:learnerSummary(explanation)})),
-    next:entry.next.map(learnerSummary).filter(Boolean),limits:learnerSummary(entry.limits)
+    first:firstRatings.map(row=>row.text),firstRatings,
+    later:submissions.map(({label,notes})=>({label,notes:notes.map(row=>row.text),ratings:notes.map(publicRating)})),
+    changes:(entry?.changes ?? []).map(({before,after,explanation})=>({before,after,explanation:learnerSummary(explanation)})),
+    next:[],limits:learnerSummary(entry?.limits)
   }
 }
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
@@ -287,7 +289,7 @@ createServer(async (req,res) => {
       practices,practiceHistory,
       ...(turn ? {media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
-        history.filter(turn=>turn.notes).map(turn=>({label:observationTypes[type].label,notes:rowsFor(turn.records,turn.notes).map(row=>row.text)}))))} : {})})
+        history.filter(turn=>turn.notes).map(turn=>({label:observationTypes[type].label,notes:rowsFor(turn.records,turn.notes)}))))} : {})})
   }
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
     const student = studentId(req,res)
@@ -313,6 +315,15 @@ createServer(async (req,res) => {
     }
     const session = typeof raw.activity === 'string' ? readSession.get(raw.activity,student) : null
     if (!session) return send(res,404,{error:'처음 관찰 기록을 먼저 제출해 주세요.'})
+    if (path==='/api/work' && raw.kind==='reflection') {
+      const {record,judgment,reason}=raw.value ?? {}
+      if (!session.finished || typeof record!=='string' || !/^(first|later)-\d+(?:-\d+)?$/.test(record) ||
+          !['verifiable','partial','inference'].includes(judgment) || typeof reason!=='string' || !reason.trim() || reason.length>650) {
+        return send(res,400,{error:'점검할 관찰 문장, 판단, 근거를 확인해 주세요.'})
+      }
+      writeCheck.run(session.id,'reflection',JSON.stringify({record,judgment,reason:reason.trim()}))
+      return send(res,200,{ok:true})
+    }
     if (session.finished) return send(res,409,{error:'이미 마친 관찰 활동입니다.'})
     if (active.has(session.id)) return send(res,409,{error:'앞 요청을 처리하고 있어요.'})
     if (path === '/api/work') {
@@ -416,7 +427,7 @@ createServer(async (req,res) => {
     const prior = saved ? JSON.parse(saved.output) : null
     const id = randomUUID()
     const date = new Date().toISOString()
-    const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && c.kind !== 'draft').map(c=>[c.kind,c.notes]))
+    const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && !['draft','reflection'].includes(c.kind)).map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
     if (path === '/api/report') {
       const submitted = readPracticeHistory.all(student,session.id).map(parsedPractice).filter(item=>item.input.notes)

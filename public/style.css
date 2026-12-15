@@ -138,3 +138,18 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .teacher-goals tbody th{background:#f0f5ef}
 .teacher-goals th:nth-child(2){width:13%}
 .teacher-goals th:nth-child(4),.teacher-goals th:nth-child(5){width:23%}
+
+.report-layout.report-with-media .media-card{display:block;position:static}
+.report-reflection{margin:14px 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:#f1f7ef}
+.report-reflection h3{margin:0 0 6px}
+.report-reflection select{display:block;width:100%;margin:4px 0 10px}
+.report-reflection textarea{margin-top:4px}
+#reflection-status{margin:8px 0;color:var(--green)}
+#reflection-status:empty{display:none}
+.report-reflection>button{margin:8px 4px 0 0}
+.report-groups{padding-inline-start:12px;border-inline-start:2px solid var(--border)}
+.report-groups h3{color:var(--green)}
+.report-improvements details{margin:4px 0 12px;font-size:.9rem;color:#52615a}
+.report-quotes{white-space:pre-line}
+
+.report-selected-row :is(th,td){background:#e0f0dc}

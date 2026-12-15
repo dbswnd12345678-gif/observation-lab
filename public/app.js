@@ -305,50 +305,118 @@ function renderConversation() {
   }
 }
 
+const reflectionLabels={verifiable:'자료에서 직접 확인할 수 있음',partial:'일부만 확인할 수 있음',inference:'해석이나 추정이 섞여 있음'}
+let reviewedReport
+function reportEntries(report) {
+  const first=(report.firstRatings ?? report.first.map(text=>({text}))).map((row,index)=>({...row,id:`first-${index}`,label:`자유 관찰 ${index+1}`}))
+  const groups=new Map()
+  report.later.forEach(({label,notes,ratings},index)=>{
+    const entries=groups.get(label) ?? []
+    const records=ratings ?? notes.map(text=>({text}))
+    records.forEach((row,number)=>entries.push({...row,id:`later-${index}-${number}`,label:`${index+1}차 제출`}))
+    groups.set(label,entries)
+  })
+  return {first,groups}
+}
+function renderReportReview(report,first,groups) {
+  const review=el('report-reflection')
+  review.hidden=false
+  if (reviewedReport!==report) {
+    reviewedReport=report
+    const select=el('reflection-record')
+    select.replaceChildren()
+    append(select,'option','점검할 문장 선택').value=''
+    for (const [label,rows] of [['첫 관찰',first],...groups]) {
+      if (!rows.length) continue
+      const group=append(select,'optgroup','')
+      group.label=label
+      for (const row of rows) append(group,'option',row.text).value=row.id
+    }
+    const saved=JSON.parse(state.checks?.reflection ?? '{}')
+    select.value=saved.record ?? ''
+    el('reflection-judgment').value=saved.judgment ?? ''
+    el('reflection-reason').value=saved.reason ?? ''
+    el('reflection-status').textContent=saved.reason ? '저장한 판단을 불러왔습니다.' : ''
+  }
+  el('reflection-save').disabled=busy || !state.finished
+  el('report-diagnosis').setAttribute('aria-pressed',String(Boolean(state.showReportDiagnosis)))
+  el('report-diagnosis').textContent=state.showReportDiagnosis ? 'AI 진단 접기' : 'AI 진단과 비교하기'
+  el('report-material').setAttribute('aria-pressed',String(Boolean(state.showReportMaterial)))
+  el('report-material').textContent=state.showReportMaterial ? '관찰 자료 접기' : '관찰 자료 다시 보기'
+}
+
+function reportTable(panel,title,rows) {
+  append(panel,'h3',title)
+  if (!rows.length) {
+    append(panel,'p','제출된 관찰 문장이 없습니다.')
+    return
+  }
+  const wrapper=append(panel,'div','')
+  wrapper.className='report-table-scroll'
+  wrapper.tabIndex=0
+  wrapper.setAttribute('role','region')
+  wrapper.setAttribute('aria-label',title+' 기록표')
+  const table=append(wrapper,'table','')
+  const head=append(append(table,'thead',''),'tr','')
+  const columns=['관찰 구분','관찰 문장']
+  if (state.showReportDiagnosis) columns.push('객관도 (0–3)','관찰 수준 (1–2)','사용한 유형')
+  for (const label of columns) append(head,'th',label).scope='col'
+  const body=append(table,'tbody','')
+  for (const row of rows) {
+    const tr=append(body,'tr','')
+    tr.dataset.reflectionRecord=row.id
+    tr.classList.toggle('report-selected-row',state.showReportDiagnosis && el('reflection-record').value===row.id)
+    append(tr,'th',row.label).scope='row'
+    append(tr,'td',row.text)
+    if (state.showReportDiagnosis) {
+      append(tr,'td',row.objectivity ?? '보류')
+      append(tr,'td',row.depth ?? '보류')
+      append(tr,'td',row.types?.join(' · ') || '—')
+    }
+  }
+}
+
 function renderReport() {
   const panel=el('report-body')
   panel.replaceChildren()
-  if (!state.report) return
-  const {first,later,changes,next,limits}=state.report
-  const tables=[
-    ['첫 관찰',first.map(text=>({label:'자유 관찰',text}))],
-    ['이후 관찰',later.flatMap(({label,notes},index)=>notes.map(text=>({label:`${index+1}차 제출 · ${label}`,text})))]
-  ]
-  for (const [title,rows] of tables) {
-    append(panel,'h3',title)
-    if (!rows.length) {
-      append(panel,'p','제출된 관찰 문장이 없습니다.')
-      continue
-    }
-    const wrapper=append(panel,'div','')
-    wrapper.className='report-table-scroll'
-    wrapper.tabIndex=0
-    wrapper.setAttribute('role','region')
-    wrapper.setAttribute('aria-label',title+' 기록표')
-    const table=append(wrapper,'table','')
-    const head=append(append(table,'thead',''),'tr','')
-    for (const label of ['관찰 구분','관찰 문장']) append(head,'th',label).scope='col'
-    const body=append(table,'tbody','')
-    for (const row of rows) {
-      const tr=append(body,'tr','')
-      append(tr,'th',row.label).scope='row'
-      append(tr,'td',row.text)
-    }
+  const report=state.report
+  el('report-reflection').hidden=!report
+  if (!report) return
+  const {first,groups}=reportEntries(report)
+  renderReportReview(report,first,groups)
+  if (state.showReportDiagnosis) {
+    append(panel,'p','AI 진단 · 문장마다 기록한 근거와 정보의 구체성을 살펴본 결과입니다.').className='muted'
   }
+  reportTable(panel,'첫 관찰',first)
+  if (groups.size) {
+    append(panel,'h3','이후 관찰')
+    const section=append(panel,'section','')
+    section.className='report-groups'
+    for (const [label,rows] of groups) reportTable(section,label,rows)
+  } else reportTable(panel,'이후 관찰',[])
   append(panel,'h3','개선된 점')
-  if (changes.length) {
+  if (report.changes.length) {
     const list=append(panel,'ul','')
-    changes.forEach(({before,after,explanation})=>{
-      const item=append(list,'li',explanation || '관찰 기록이 구체화된 부분')
-      append(item,'p',`“${before}” → “${after}”`)
-    })
+    list.className='report-improvements'
+    for (const {before,after,explanation} of report.changes) {
+      const full=explanation.trim()
+      const summary=full.split(/(?<=[.!?。])\s+/)[0]
+      const short=summary.length>140 ? summary.slice(0,137)+'…' : summary
+      const item=append(list,'li',short || after)
+      const details=append(item,'details','')
+      append(details,'summary','근거 문장 보기')
+      if (full && full!==short) append(details,'p',full)
+      append(details,'p',`이전 · “${before}”\n이후 · “${after}”`).className='report-quotes'
+    }
   } else append(panel,'p','기록에서 확인된 개선이 아직 없습니다.')
-  append(panel,'h3','앞으로 개선할 점')
-  if (next.length) {
-    const list=append(panel,'ul','')
-    next.forEach(text=>append(list,'li',text))
-  } else append(panel,'p','다음 관찰에서 확인한 범위와 확인하기 어려웠던 점을 함께 기록해 보세요.')
-  if (limits) append(panel,'p',limits).className='muted'
+  if (report.limits) append(panel,'p',report.limits).className='muted'
+}
+
+function remainingTopics(from=organism) {
+  const ids=[...el('organism').options].map(option=>option.value)
+  const index=ids.indexOf(from)
+  return [...ids.slice(index+1),...ids.slice(0,index)].filter(id=>
+    !drafts.get(id)?.finished && storage('getItem',id+'-finished')!=='true')
 }
 
 function render() {
@@ -381,6 +449,7 @@ function render() {
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===3)
+  el('activity-layout').classList.toggle('report-with-media',state.step===3 && Boolean(state.showReportMaterial))
   if (state.step===3) renderReport()
   renderReuseButton()
   el('coach').disabled=notesLocked || !connected
@@ -389,10 +458,12 @@ function render() {
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
-  el('restart').hidden=!state.finished
-  el('restart').disabled=busy
+  const topicAvailable=state.finished && remainingTopics().length>0
+  el('next-topic').hidden=!topicAvailable
+  el('next-topic').disabled=busy
+  el('topics-complete').hidden=!state.finished || topicAvailable
   el('download').hidden=!state.report
-  el('back').hidden=state.step===0
+  el('back').hidden=state.step===0 || state.step===3
   const nextType = state.step===2 ? nextPracticeType() : null
   el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met')
   el('back').disabled=el('next').disabled=busy
@@ -497,6 +568,7 @@ async function perform(action) {
 }
 async function selectOrganism(id) {
   organism=id
+  el('organism').value=id
   storage('setItem','selected-organism',id)
   const entry=organisms[id]
   state=drafts.get(id) || {step:0,unlocked:1,first:'',type:firstType,practices:{},practiceHistory:{},typeDrafts:{},media:entry.media,finished:false}
@@ -508,6 +580,7 @@ async function selectOrganism(id) {
       state.unlocked=state.step===3 || Object.values(state.practiceHistory).some(history=>history.some(turn=>turn.notes)) ? 3 : 2
     } catch {storage('removeItem',id)}
   }
+  storage(state.finished ? 'setItem' : 'removeItem',id+'-finished','true')
   drafts.set(id,state)
   el('subject').textContent='생명 과학 · '+entry.name
   el('lesson-title').textContent=entry.title
@@ -604,15 +677,49 @@ el('coach').onclick=()=>{
   if (!notes) return
   return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
 }
+el('report-diagnosis').onclick=()=>{
+  state.showReportDiagnosis=!state.showReportDiagnosis
+  renderReport()
+  const selected=el('report-body').querySelector('.report-selected-row')
+  selected?.scrollIntoView({block:'nearest'})
+}
+el('reflection-record').onchange=()=>{
+  if (state.showReportDiagnosis) renderReport()
+}
+el('report-material').onclick=()=>{
+  state.showReportMaterial=!state.showReportMaterial
+  render()
+  if (state.showReportMaterial) document.querySelector('.media-card').scrollIntoView({block:'start'})
+}
+el('reflection-form').onsubmit=event=>{
+  event.preventDefault()
+  const value={record:el('reflection-record').value,judgment:el('reflection-judgment').value,reason:el('reflection-reason').value.trim()}
+  return perform(async()=>{
+    await api('/api/work',{activity:state.id,kind:'reflection',value})
+    state.checks ??= {}
+    state.checks.reflection=JSON.stringify(value)
+    el('reflection-status').textContent='내 판단과 근거를 저장했습니다.'
+  })
+}
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
   state.report=report.report
   state.finished=true
+  storage('setItem',organism+'-finished','true')
 })
 el('download').onclick=()=>{
+  const content=el('report-body').cloneNode(true)
+  const saved=JSON.parse(state.checks?.reflection ?? '{}')
+  if (saved.reason) {
+    const selected=[...el('reflection-record').options].find(option=>option.value===saved.record)
+    append(content,'h2','내 관찰의 근거 점검')
+    if (selected) append(content,'blockquote',selected.textContent)
+    append(content,'p',reflectionLabels[saved.judgment] ?? '')
+    append(content,'p',saved.reason)
+  }
   const report=`<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.5rem;text-align:left}thead{background:#edf4ee}</style>
-<h1>AI 관찰 보고서</h1>${el('report-body').innerHTML}</html>`
+<h1>AI 관찰 보고서</h1>${content.innerHTML}</html>`
   const url=URL.createObjectURL(new Blob([report],{type:'text/html;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url
@@ -620,10 +727,17 @@ el('download').onclick=()=>{
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
-el('restart').onclick=()=>perform(async()=>{
-  drafts.delete(organism)
-  storage('removeItem',organism)
-  await selectOrganism(organism)
+el('next-topic').onclick=()=>perform(async()=>{
+  const current=organism
+  for (const id of remainingTopics(current)) {
+    await selectOrganism(id)
+    if (!state.finished) {
+      document.querySelector('.lesson-shell').scrollIntoView({block:'start'})
+      el('lesson-title').focus({preventScroll:true})
+      return
+    }
+  }
+  if (organism!==current) await selectOrganism(current)
 })
 busy=true
 const savedOrganism = storage('getItem','selected-organism')
