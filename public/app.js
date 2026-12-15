@@ -229,6 +229,8 @@ function renderReuseButton() {
   el('reuse-record').hidden=state.finished || turn?.status==='met' || !turn?.notes || Boolean(drafts?.some(row=>row.text || row.seconds.length))
   el('reuse-record').disabled=busy
 }
+const goalNames={objectivity:'객관도',depth:'관찰 수준'}
+
 function renderGoalProgress(turn) {
   const panel=el('goal-progress')
   panel.replaceChildren()
@@ -240,8 +242,7 @@ function renderGoalProgress(turn) {
   icon.className='goal-icon'
   icon.setAttribute('aria-hidden','true')
   const copy=append(panel,'div','')
-  const labels={objectivity:'객관도',depth:'관찰 수준'}
-  const goals=(turn.achievedGoals ?? []).map(axis=>labels[axis]).filter(Boolean)
+  const goals=(turn.achievedGoals ?? []).map(axis=>goalNames[axis]).filter(Boolean)
   append(copy,'strong',goals.length ? goals.join('와 ')+' 목표 달성' : '관찰 목표 달성')
   append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
 }
@@ -279,6 +280,7 @@ function renderConversation() {
   const panel=el('practice-history')
   panel.replaceChildren()
   let attempt=0
+  const shownGoals=new Set()
   for (const turn of state.practiceHistory[state.type] ?? []) {
     if (turn.notes) {
       const student=append(panel,'section','')
@@ -297,6 +299,13 @@ function renderConversation() {
     append(title,'span',turn.status==='met' ? '🎉' : turn.notes ? '💬' : '🔎').setAttribute('aria-hidden','true')
     title.append(turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     renderAgentMessage(agent,turn)
+    for (const axis of turn.achievedGoals ?? []) {
+      if (shownGoals.has(axis) || !goalNames[axis]) continue
+      shownGoals.add(axis)
+      const milestone=append(agent,'p',`✓ ${goalNames[axis]} 목표 달성`)
+      milestone.className='turn-achievement'
+      if (turn.id===state.practices[state.type]?.id && !busy) milestone.setAttribute('role','status')
+    }
     if (turn.sceneChecks?.length) {
       const details=append(agent,'details','')
       append(details,'summary','첨부 장면 확인')
