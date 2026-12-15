@@ -257,6 +257,35 @@ function renderGoalProgress(turn) {
   append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
 }
 
+function renderAgentMessage(agent,turn) {
+  const message=append(agent,'div','')
+  message.className='turn-message'
+  if (state.animateTurn!==turn.id || busy) {
+    message.textContent=turn.text
+    return
+  }
+  delete state.animateTurn
+  message.setAttribute('role','status')
+  const accessible=append(message,'span',turn.text)
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  accessible.className='visually-hidden'
+  const visible=append(message,'span','')
+  visible.setAttribute('aria-hidden','true')
+  const characters=typeof Intl.Segmenter==='function'
+    ? Array.from(new Intl.Segmenter('ko').segment(turn.text),part=>part.segment)
+    : Array.from(turn.text)
+  const duration=Math.min(2700,characters.length*24)
+  let started
+  function showCharacters(now) {
+    if (!message.isConnected) return
+    started ??= now
+    const count=Math.min(characters.length,1+Math.floor((now-started)*characters.length/duration))
+    visible.textContent=characters.slice(0,count).join('')
+    if (count<characters.length) requestAnimationFrame(showCharacters)
+  }
+  if (characters.length) requestAnimationFrame(showCharacters)
+}
+
 function renderConversation() {
   const panel=el('practice-history')
   panel.replaceChildren()
@@ -278,7 +307,7 @@ function renderConversation() {
     const title=append(agent,'h3','')
     append(title,'span',turn.status==='met' ? '🎉' : turn.notes ? '💬' : '🔎').setAttribute('aria-hidden','true')
     title.append(turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
-    append(agent,'div',turn.text).className='turn-message'
+    renderAgentMessage(agent,turn)
     if (turn.sceneChecks?.length) {
       const details=append(agent,'details','')
       append(details,'summary','첨부 장면 확인')
@@ -559,7 +588,10 @@ async function requestPractice(notes='',parts,records) {
     const result=await api('/api/practice',{...currentInput(),type:state.type,notes,parts,records,previousId})
     state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
-    if (!history.some(turn=>turn.id===result.id)) history.push(result)
+    if (!history.some(turn=>turn.id===result.id)) {
+      history.push(result)
+      state.animateTurn=result.id
+    }
     if (notes || parts) {
       state.unlocked=Math.max(state.unlocked,3)
       delete state.typeDrafts[state.type]
