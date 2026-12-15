@@ -8,8 +8,8 @@ export const observationTypes = {
   },
   part: {
     label:'전체, 부분 관찰', media:'either',
-    goal:'생물의 전체 모습과 한 부분의 특징을 구분해 기록합니다.',
-    criterion:'생물 전체의 특징과 특정 부분의 특징을 모두 기술하고, 어느 부분인지 알아볼 수 있다.'
+    goal:'전체 모습이나 특정 부분의 특징을 한 가지씩 관찰합니다.',
+    criterion:'여러 제출에 걸쳐 생물 전체의 특징과 특정 부분의 특징을 각각 기록할 수 있다. 부분이 어디인지 알아볼 수 있어야 한다.'
   },
   comparison: {
     label:'비교 관찰', media:'either',

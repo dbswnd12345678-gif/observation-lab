@@ -128,7 +128,9 @@ function publicPractice(id,output,input) {
   const previousQuestion=[opening,...details].flatMap(line=>line.match(/[^.!?？]+[?？]/g) ?? [])
     .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
   const feedback=output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
-  const question=learnerSummary(output.question ?? previousQuestion ?? '')
+  const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage
+    ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라, 어떤 특징이 보이는지 기록해 볼까요?'
+    : learnerSummary(output.question ?? previousQuestion ?? '')
   const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),
     output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
@@ -335,10 +337,7 @@ createServer(async (req,res) => {
         whole: typeof raw.parts.whole==='string' ? raw.parts.whole.trim() : '',
         part: typeof raw.parts.part==='string' ? raw.parts.part.trim() : ''
       } : undefined
-      if ((parts && (!parts.whole || !parts.part)) || (type==='part' && notes && !parts)) {
-        return send(res,400,{error:'전체 관찰과 부분 관찰을 각각 작성해 주세요.'})
-      }
-      const practiceNotes = parts ? [parts.whole,parts.part].join('\n') : notes
+      const practiceNotes = notes || (parts ? [parts.whole,parts.part].filter(Boolean).join('\n') : '')
       if (!Object.hasOwn(observationTypes,type) || practiceNotes.length > 2500 ||
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
@@ -381,8 +380,17 @@ createServer(async (req,res) => {
           const focus=previous?.output.observationFocus
           return focus ? [{type:label,focus}] : []
         })
+        let spatialCoverage=last?.output.spatialCoverage
+        if (type==='part' && last && !spatialCoverage) {
+          const olderRatings=readPracticeHistory.all(student,session.id).map(parsedPractice).reverse()
+            .filter(turn=>turn.input.practiceType==='part').flatMap(turn=>turn.output.ratings ?? [])
+          spatialCoverage=Object.fromEntries(Object.entries({whole:'전체',part:'부분'}).flatMap(([scope,label])=>{
+            const evidence=olderRatings.find(row=>row.objectivity>=1 && row.types?.includes(label))
+            return evidence ? [[scope,evidence.text]] : []
+          }))
+        }
         const output = await agent.practice({type,subject:entry.title,first:session.first,
-          notes:practiceNotes,parts,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
+          notes:practiceNotes,spatialCoverage,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,notes:last.input.notes,goals:last.output.goals,questionRule:last.output.questionRule} : null})

@@ -7,7 +7,6 @@ const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const attachments = new WeakMap()
 const firstType = Object.keys(observationTypes)[0]
-const partFields = ['whole','part']
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
   const button = append(el('type-menu'),'button',type.label)
   button.type='button'
@@ -39,7 +38,7 @@ function storage(action,key,value) {
 const recordLimit = {first:1500,notes:2500}
 
 function recordRows(kind) {
-  const fields = kind==='part' ? partFields.map(field=>el('notes-'+field)) : [...el(kind+'-entries').querySelectorAll('textarea')]
+  const fields = [...el(kind+'-entries').querySelectorAll('textarea')]
   return fields.map(field=>({text:field.value.trim().replace(/\s*\r?\n\s*/g,' '),seconds:[...(attachments.get(field) ?? [])]}))
 }
 function recordText(kind) {
@@ -50,8 +49,7 @@ function saveRecordDraft(kind) {
   if (kind==='first') {
     state.first=recordText(kind)
     state.firstRecords=rows
-  } else if (kind==='part') state.partDraft=rows
-  else state.typeDrafts[state.type]=rows
+  } else state.typeDrafts[state.type]=rows
   if (kind!=='first') renderReuseButton()
 }
 function sceneLabel(second) {
@@ -160,7 +158,7 @@ function updateEntryLabels(kind) {
     const number=index+1
     field.id=`${kind}-observation-${number}`
     label.htmlFor=field.id
-    label.textContent=`관찰 ${number}`
+    label.textContent=kind==='notes' && state.type==='part' ? '전체 또는 부분 관찰' : `관찰 ${number}`
     remove.setAttribute('aria-label',`관찰 ${number} 삭제`)
     remove.hidden=rows.length===1 || field.readOnly
   })
@@ -224,23 +222,12 @@ function nextPracticeType() {
 }
 function fillPracticeFields(type) {
   loadEntries('notes',state.typeDrafts[type] ?? '')
-  const rows=state.partDraft
-  partFields.forEach((field,index)=>{
-    const input=el('notes-'+field)
-    const row=rows?.[index]
-    input.value=row?.text ?? ''
-    input.setCustomValidity('')
-    showSceneTools(input,'part',row?.seconds ?? [])
-  })
 }
 function renderReuseButton() {
   const turn=state.practices[state.type]
-  const drafts=state.type==='part' ? state.partDraft : state.typeDrafts[state.type]
+  const drafts=state.typeDrafts[state.type]
   el('reuse-record').hidden=state.finished || turn?.status==='met' || !turn?.notes || Boolean(drafts?.some(row=>row.text || row.seconds.length))
   el('reuse-record').disabled=busy
-}
-function formParts() {
-  return Object.fromEntries(partFields.map(field=>[field,el('notes-'+field).value.trim()]))
 }
 function renderGoalProgress(turn) {
   const panel=el('goal-progress')
@@ -384,13 +371,8 @@ function render() {
   renderGoalProgress(turn)
   const isPart = state.type==='part'
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
-  lockEntries('notes',notesLocked || isPart)
-  for (const field of partFields) {
-    const input=el('notes-'+field)
-    const changed=input.readOnly!==notesLocked
-    input.readOnly=notesLocked
-    if (changed) renderSceneTools(input,'part')
-  }
+  lockEntries('notes',notesLocked)
+  if (isPart) el('notes-add').hidden=true
   const embedded = Boolean(organisms[organism].youtubeId)
   el('media-scope').textContent=embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
     : state.media==='video' ? '영상의 해당 시점에서 ‘현재 장면 붙이기’를 누르면 AI가 그 문장과 장면을 함께 확인합니다.'
@@ -401,8 +383,7 @@ function render() {
   renderReuseButton()
   el('coach').disabled=notesLocked || !connected
   el('coach').hidden=state.finished || turn?.status==='met'
-  el('notes-entries').hidden=isPart || state.finished || turn?.status==='met'
-  el('part-entries').hidden=!isPart || state.finished || turn?.status==='met'
+  el('notes-entries').hidden=state.finished || turn?.status==='met'
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
@@ -541,10 +522,6 @@ async function selectOrganism(id) {
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 for (const kind of ['first','notes']) el(kind+'-add').onclick=()=>addEntry(kind).focus()
-for (const field of partFields) el('notes-'+field).oninput=()=>{
-  for (const key of partFields) el('notes-'+key).setCustomValidity('')
-  saveRecordDraft('part')
-}
 el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
@@ -580,22 +557,21 @@ function activeVideoSecond() {
 function currentInput() {
   return {activity:state.id,media:state.media,sceneSecond:activeVideoSecond()}
 }
-async function requestPractice(notes='',parts,records) {
+async function requestPractice(notes='',records) {
   state.coachPending=true
   render()
   try {
     const previousId=state.practices[state.type]?.id
-    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,parts,records,previousId})
+    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,previousId})
     state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {
       history.push(result)
       state.animateTurn=result.id
     }
-    if (notes || parts) {
+    if (notes) {
       state.unlocked=Math.max(state.unlocked,3)
       delete state.typeDrafts[state.type]
-      if (state.type==='part') delete state.partDraft
       fillPracticeFields(state.type)
     }
   } finally {
@@ -614,34 +590,17 @@ el('retry-guide').onclick=()=>perform(()=>requestPractice())
 el('reuse-record').onclick=()=>{
   const turn=state.practices[state.type]
   const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
-  if (state.type==='part') state.partDraft=rows
-  else state.typeDrafts[state.type]=rows
+  state.typeDrafts[state.type]=state.type==='part'
+    ? [{text:rows.map(row=>row.text).join(' '),seconds:[...new Set(rows.flatMap(row=>row.seconds))].slice(0,2)}]
+    : rows
   fillPracticeFields(state.type)
   renderReuseButton()
-  const kind=state.type==='part' ? 'part' : 'notes'
-  el(kind+'-entries').querySelector('textarea').focus()
+  el('notes-entries').querySelector('textarea').focus()
 }
 el('coach').onclick=()=>{
-  if (state.type==='part') {
-    const parts=formParts()
-    for (const field of partFields) {
-      if (!parts[field]) {
-        const input=el('notes-'+field)
-        input.setCustomValidity(field==='whole' ? '전체의 특징을 적어 주세요.' : '부분의 위치와 특징을 적어 주세요.')
-        return input.reportValidity()
-      }
-    }
-    if (parts.whole.length + parts.part.length + 1 > recordLimit.notes) {
-      const input=el('notes-part')
-      input.setCustomValidity('전체와 부분의 기록을 합쳐 2500자 이내로 줄여 주세요.')
-      return input.reportValidity()
-    }
-    const records=recordRows('part')
-    return perform(()=>requestPractice('',Object.fromEntries(partFields.map((field,index)=>[field,records[index].text])),records))
-  }
   const notes=validatedRecords('notes')
   if (!notes) return
-  return perform(()=>requestPractice(notes,undefined,recordRows('notes').filter(row=>row.text)))
+  return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
