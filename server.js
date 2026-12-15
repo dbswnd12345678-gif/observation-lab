@@ -393,7 +393,8 @@ createServer(async (req,res) => {
           notes:practiceNotes,spatialCoverage,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
-          previous:last ? {text:last.output.text,notes:last.input.notes,goals:last.output.goals,questionRule:last.output.questionRule} : null})
+          previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
+            questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
