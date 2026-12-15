@@ -123,12 +123,17 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .teacher-table-scroll table{width:100%;border-collapse:collapse;font-size:.9rem}
 .teacher-table-scroll :is(th,td){border:1px solid var(--border);text-align:left;vertical-align:top;padding:9px 12px;white-space:pre-line;overflow-wrap:anywhere}
 .teacher-table-scroll thead{background:#eaf3eb}
-.teacher-records{min-width:680px}
+.teacher-records{min-width:590px}
 .teacher-records>tbody>tr:not(.teacher-record-detail):nth-child(4n+1){background:#fafbf7}
 .teacher-records>tbody>tr:not(.teacher-record-detail)>td:first-child{width:108px;white-space:nowrap}
 .teacher-detail-button{font-size:.82rem;padding:6px 9px}
 .teacher-record-detail>td{background:#f7faf6;padding:14px}
-.teacher-record-detail details{margin:8px 0}
+.teacher-record-detail h2{margin:20px 0 6px;font-size:1rem}
+.teacher-detail-table,.teacher-diagnosis-table{table-layout:fixed}
+.teacher-detail-table tbody th{background:#f0f5ef}
+.teacher-detail-table:has(th:nth-child(2):last-child) th:first-child{width:25%}
+.teacher-diagnosis-table th:first-child{width:35%}
+.teacher-diagnosis-table th:nth-child(2),.teacher-diagnosis-table th:nth-child(3){width:11%}
 .teacher-goals{min-width:734px;table-layout:fixed}
 .teacher-goals tbody th{background:#f0f5ef}
 .teacher-goals th:nth-child(2){width:13%}

@@ -247,8 +247,8 @@ createServer(async (req,res) => {
   if (path === '/api/teacher') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     if (req.method === 'GET') {
-      const rows = db.prepare('SELECT * FROM records ORDER BY date DESC,rowid DESC LIMIT 200').all()
-      return send(res,200,rows.map(row => ({...row,input:JSON.parse(row.input),output:JSON.parse(row.output),review:JSON.parse(row.review)})))
+      const rows = db.prepare('SELECT id,student,date,mode,input,output FROM records ORDER BY date DESC,rowid DESC LIMIT 200').all()
+      return send(res,200,rows.map(row => ({...row,input:JSON.parse(row.input),output:JSON.parse(row.output)})))
     }
     if (req.method === 'POST') {
       try {
