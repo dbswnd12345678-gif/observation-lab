@@ -98,20 +98,20 @@ el('teacher-form').onsubmit = async event => {
     const rows = await teacherRequest(authorization)
     status.textContent = `${rows.length}건`
     if (!rows.length) return
-    const list=table(records,'관찰 기록 목록',['일시','학생','관찰 대상·활동','진행 상태','평가','상세'],'teacher-records')
+    const list=table(records,'관찰 기록 목록',['상세','일시','학생','관찰 대상·활동','진행 상태','평가'],'teacher-records')
     for (const row of rows) {
       const type=observationTypes[row.input.practiceType]?.label
       const tr=append(list,'tr','')
+      const toggle=append(append(tr,'td',''),'button','상세 보기')
+      toggle.type='button'
+      toggle.className='teacher-detail-button'
+      toggle.setAttribute('aria-expanded','false')
+      toggle.setAttribute('aria-controls',`record-${row.id}`)
       append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
       append(tr,'td',row.student.slice(0,8))
       append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
       append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
       const reviewCell=append(tr,'td',row.review?.rating ?? '미검토')
-      const toggle=append(append(tr,'td',''),'button','상세 보기')
-      toggle.type='button'
-      toggle.className='quiet'
-      toggle.setAttribute('aria-expanded','false')
-      toggle.setAttribute('aria-controls',`record-${row.id}`)
       const detailRow=append(list,'tr','')
       detailRow.className='teacher-record-detail'
       detailRow.hidden=true

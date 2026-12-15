@@ -223,10 +223,8 @@ createServer(async (req,res) => {
         return createReadStream(url,{start,end}).pipe(res)
       }
       const data = readFileSync(url)
-      if (path === '/') {
-        studentId(req,res)
-        res.setHeader('Cache-Control','no-cache')
-      }
+      if (path === '/') studentId(req,res)
+      if (['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
       res.writeHead(200,{'Content-Type':type,'Content-Length':data.length})
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }

@@ -125,7 +125,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .teacher-table-scroll thead{background:#eaf3eb}
 .teacher-records{min-width:680px}
 .teacher-records>tbody>tr:not(.teacher-record-detail):nth-child(4n+1){background:#fafbf7}
-.teacher-records>tbody>tr:not(.teacher-record-detail)>td:last-child{white-space:nowrap}
+.teacher-records>tbody>tr:not(.teacher-record-detail)>td:first-child{width:108px;white-space:nowrap}
+.teacher-detail-button{font-size:.82rem;padding:6px 9px}
 .teacher-record-detail>td{background:#f7faf6;padding:14px}
 .teacher-record-detail details{margin:8px 0}
 .teacher-goals{min-width:734px;table-layout:fixed}
