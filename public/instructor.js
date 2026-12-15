@@ -105,6 +105,14 @@ el('teacher-form').onsubmit = async event => {
           if (row.output.guidanceBasis) append(card,'p','AI가 설명한 적용 이유 · '+row.output.guidanceBasis)
         }
       }
+      if (row.output.ratings?.length) {
+        const section=append(card,'details','')
+        append(section,'summary','문장별 진단')
+        for (const item of row.output.ratings) {
+          append(section,'pre',`“${item.text}”\n객관도 ${item.objectivity ?? '보류'} · 관찰 수준 ${item.depth ?? '보류'} · 관찰 유형 ${item.types?.join(' / ') || '보류'}`)
+        }
+        if (row.output.assessment?.type?.detail) append(section,'p',row.output.assessment.type.detail)
+      }
       if (row.input.visualEvidence?.length) append(card,'p','AI가 참고한 자료 · '+row.input.visualEvidence.join(' / '))
       if (row.output.sceneChecks?.length) {
         const checks = append(card,'details','')

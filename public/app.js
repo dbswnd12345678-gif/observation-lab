@@ -8,7 +8,6 @@ const drafts = new Map()
 const attachments = new WeakMap()
 const firstType = Object.keys(observationTypes)[0]
 const partFields = ['whole','part']
-const goalNames = {objectivity:'객관도',depth:'관찰 수준'}
 const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
   const button = append(el('type-menu'),'button',type.label)
   button.type='button'
@@ -246,16 +245,16 @@ function formParts() {
 function renderGoalProgress(turn) {
   const panel=el('goal-progress')
   panel.replaceChildren()
-  for (const [axis,label] of Object.entries(goalNames)) {
-    const goal=turn?.goals?.[axis]
-    const status=goal?.achieved ? '달성' : goal?.baseline ? '진행 중' : '기준 확인 대기'
-    const row=append(panel,'li','')
-    append(row,'strong',label+' · '+status)
-    append(row,'span',goal?.baseline
-      ? `${goal.baseline.score}단계 → ${goal.target}단계${goal.baseline.score===goal.target ? ' 유지' : ''}`
-      : '관련 관찰 기록에서 출발 단계를 정합니다.')
-    if (goal?.baseline?.text) append(row,'small',`기준 기록 · “${goal.baseline.text}”`)
-  }
+  panel.hidden=!turn?.goalCount
+  if (!turn?.goalCount) return
+  const completed=turn.status==='met'
+  panel.classList.toggle('goal-complete',completed)
+  const icon=append(panel,'span',completed ? '✓' : '★')
+  icon.className='goal-icon'
+  icon.setAttribute('aria-hidden','true')
+  const copy=append(panel,'div','')
+  append(copy,'strong',completed ? '관찰 목표 달성' : '관찰 목표 1개 달성')
+  append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
 }
 
 function renderConversation() {
@@ -276,19 +275,10 @@ function renderConversation() {
     }
     const agent=append(panel,'section','')
     agent.className='coach-card'
-    append(agent,'h3',turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
+    const title=append(agent,'h3','')
+    append(title,'span',turn.status==='met' ? '🎉' : turn.notes ? '💬' : '🔎').setAttribute('aria-hidden','true')
+    title.append(turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     append(agent,'div',turn.text).className='turn-message'
-    if (turn.notes && turn.goals) {
-      const list=append(agent,'ul','')
-      list.className='turn-diagnosis'
-      for (const [axis,label] of Object.entries(goalNames)) {
-        const goal=turn.goals[axis]
-        const outcome=goal.current==null ? '이번 판정 보류' : `이번 ${goal.current}단계`
-        const achieved=goal.achieved ? ' · 목표 달성' : ''
-        append(list,'li',`${label} · ${outcome}${achieved}${goal.detail ? ' — '+goal.detail : ''}`)
-      }
-      if (turn.assessment?.type?.detail) append(list,'li','관찰 유형 · '+turn.assessment.type.detail)
-    }
     if (turn.sceneChecks?.length) {
       const details=append(agent,'details','')
       append(details,'summary','첨부 장면 확인')
@@ -300,15 +290,11 @@ function renderConversation() {
 function renderReport() {
   const panel=el('report-body')
   panel.replaceChildren()
-  if (typeof state.report==='string') {
-    append(panel,'pre',state.report)
-    return
-  }
   if (!state.report) return
   const {first,later,changes,next,limits}=state.report
   const tables=[
-    ['첫 관찰',first.map(row=>({label:'자유 관찰',...row}))],
-    ['이후 관찰',later.flatMap(({type,ratings},index)=>ratings.map(row=>({label:`${index+1}차 제출 · ${type}`,...row})))]
+    ['첫 관찰',first.map(text=>({label:'자유 관찰',text}))],
+    ['이후 관찰',later.flatMap(({label,notes},index)=>notes.map(text=>({label:`${index+1}차 제출 · ${label}`,text})))]
   ]
   for (const [title,rows] of tables) {
     append(panel,'h3',title)
@@ -320,33 +306,30 @@ function renderReport() {
     wrapper.className='report-table-scroll'
     wrapper.tabIndex=0
     wrapper.setAttribute('role','region')
-    wrapper.setAttribute('aria-label',title+' 진단표')
+    wrapper.setAttribute('aria-label',title+' 기록표')
     const table=append(wrapper,'table','')
     const head=append(append(table,'thead',''),'tr','')
-    for (const label of ['관찰 구분','관찰 문장','관찰 유형','객관도','관찰 수준']) {
-      append(head,'th',label).scope='col'
-    }
+    for (const label of ['관찰 구분','관찰 문장']) append(head,'th',label).scope='col'
     const body=append(table,'tbody','')
     for (const row of rows) {
       const tr=append(body,'tr','')
       append(tr,'th',row.label).scope='row'
-      for (const value of [row.text,row.types.join(' · ') || '—',row.objectivity ?? '보류',row.depth ?? '보류']) {
-        append(tr,'td',String(value))
-      }
+      append(tr,'td',row.text)
     }
   }
-  append(panel,'p','객관도 0–3단계 · 관찰 수준 1–2단계 · 각 점수는 제출한 문장에 대한 진단입니다.').className='muted'
   append(panel,'h3','개선된 점')
   if (changes.length) {
     const list=append(panel,'ul','')
     changes.forEach(({before,after,explanation})=>{
-      const item=append(list,'li',explanation)
+      const item=append(list,'li',explanation || '관찰 기록이 구체화된 부분')
       append(item,'p',`“${before}” → “${after}”`)
     })
   } else append(panel,'p','기록에서 확인된 개선이 아직 없습니다.')
   append(panel,'h3','앞으로 개선할 점')
-  const list=append(panel,'ul','')
-  next.forEach(text=>append(list,'li',text))
+  if (next.length) {
+    const list=append(panel,'ul','')
+    next.forEach(text=>append(list,'li',text))
+  } else append(panel,'p','다음 관찰에서 확인한 범위와 확인하기 어려웠던 점을 함께 기록해 보세요.')
   if (limits) append(panel,'p',limits).className='muted'
 }
 
@@ -369,7 +352,6 @@ function render() {
     else button.removeAttribute('aria-current')
   }
   el('type-title').textContent=observationTypes[state.type].label
-  el('type-goal').textContent='각 축의 출발 단계에서 한 단계 높입니다. 이미 가장 높은 단계라면 해당 수준의 관찰을 다시 확인합니다.'
   renderGoalProgress(turn)
   const isPart = state.type==='part'
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
@@ -631,18 +613,17 @@ el('coach').onclick=()=>{
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
-  state.report=report.report ?? report.text
+  state.report=report.report
   state.finished=true
 })
 el('download').onclick=()=>{
-  const legacy=typeof state.report==='string'
-  const report=legacy ? state.report : `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
+  const report=`<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.5rem;text-align:left}thead{background:#edf4ee}</style>
 <h1>AI 관찰 보고서</h1>${el('report-body').innerHTML}</html>`
-  const url=URL.createObjectURL(new Blob([report],{type:legacy ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8'}))
+  const url=URL.createObjectURL(new Blob([report],{type:'text/html;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url
-  a.download=organisms[organism].name+'-관찰-보고서.'+(legacy ? 'txt' : 'html')
+  a.download=organisms[organism].name+'-관찰-보고서.html'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }

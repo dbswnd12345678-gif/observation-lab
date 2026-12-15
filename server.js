@@ -116,10 +116,35 @@ async function checkAttachedScenes(organism,records) {
   }
   return findings
 }
+const diagnosisText = /객관도|관찰\s*수준|수준\s*[12]|관찰\s*유형\s*[·:：]|(?:정량|정성|비교|부분|전체|시간\s*의존적)\s*관찰(?:로|에\s*해당)|[0-3]\s*(?:점|단계)\s*(?:→|에서|로\s*판정)/
+function learnerSummary(text='') {
+  return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
+}
 function publicPractice(id,output,input) {
-  return {id,text:output.text,status:output.status,evidence:output.evidence,
-    goal:output.learningGoal,goals:output.goals,assessment:output.assessment,ratings:output.ratings,
-    notes:input.notes,parts:input.parts,scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
+  const goalCount=output.goals
+    ? Object.values(output.goals).filter(goal=>goal.achieved).length
+    : output.status==='met' ? 2 : 0
+  const [opening,...details]=(output.text ?? '').split(/\n+/)
+  const previousQuestion=[opening,...details].flatMap(line=>line.match(/[^.!?？]+[?？]/g) ?? [])
+    .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
+  const feedback=output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
+  const question=learnerSummary(output.question ?? previousQuestion ?? '')
+  const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),
+    output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
+      : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
+    .filter(Boolean).join('\n\n')
+  return {id,text,status:output.status,goalCount,notes:input.notes,parts:input.parts,
+    scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
+}
+function publicReport(report,first,later=[]) {
+  const recordTexts=rows=>rows.map(row=>row.text)
+  const entry=report?.report
+  if (!entry) return {first:rowsFor(undefined,first).map(row=>row.text),later,changes:[],next:[],limits:''}
+  return {
+    first:recordTexts(entry.first),later:entry.later.map(({type,ratings})=>({label:type,notes:recordTexts(ratings)})),
+    changes:entry.changes.map(({before,after,explanation})=>({before,after,explanation:learnerSummary(explanation)})),
+    next:entry.next.map(learnerSummary).filter(Boolean),limits:learnerSummary(entry.limits)
+  }
 }
 const readReport = db.prepare("SELECT output FROM records WHERE student = ? AND mode = 'report' AND json_extract(input,'$.activity') = ? ORDER BY date DESC LIMIT 1")
 const readTurn = db.prepare('SELECT input,output FROM records WHERE id = ? AND student = ?')
@@ -259,8 +284,9 @@ createServer(async (req,res) => {
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
       practices,practiceHistory,
-      ...(turn ? {turn:{id:row.latest_turn,text:turn.text,progress:turn.progress}, media:used.media,marks:used.marks || {a:null,b:null}} : {}),
-      ...(savedReport ? {report:savedReport.report ?? savedReport.text} : {})})
+      ...(turn ? {media:used.media,marks:used.marks || {a:null,b:null}} : {}),
+      ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
+        history.filter(turn=>turn.notes).map(turn=>({label:observationTypes[type].label,notes:rowsFor(turn.records,turn.notes).map(row=>row.text)}))))} : {})})
   }
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
     const student = studentId(req,res)
@@ -359,7 +385,7 @@ createServer(async (req,res) => {
           notes:practiceNotes,parts,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
-          previous:last ? {text:last.output.text,notes:last.input.notes,goals:last.output.goals} : null})
+          previous:last ? {text:last.output.text,notes:last.input.notes,goals:last.output.goals,questionRule:last.output.questionRule} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
@@ -412,7 +438,7 @@ createServer(async (req,res) => {
           db.exec('ROLLBACK')
           throw error
         }
-        return send(res,200,{id,text:output.text,report:output.report})
+        return send(res,200,{id,report:publicReport(output,session.first)})
       } catch (error) {
         console.error('Observation report failed:',error.message)
         return send(res,502,{error:'AI 보고서를 만들지 못했어요. 관찰 기록을 유지했으니 다시 시도해 주세요.'})
@@ -442,7 +468,7 @@ createServer(async (req,res) => {
         db.exec('ROLLBACK')
         throw error
       }
-      return send(res,200,{id,text:output.text,progress:output.progress})
+      return send(res,200,{id,text:learnerSummary(output.text),progress:output.progress})
     } catch (error) {
       console.error('Direct observation agent failed:',error.message)
       return send(res,502,{error:'AI 질문을 만들지 못했어요. 작성한 기록을 확인하고 다시 시도해 주세요.'})

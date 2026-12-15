@@ -43,8 +43,8 @@
 </ol>
 <div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
-<div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2><p id="type-goal"></p>
-<ul id="goal-progress" aria-label="객관도와 관찰 수준 목표"></ul><p id="media-scope"></p>
+<div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2>
+<div id="goal-progress" role="status" hidden></div><p id="media-scope"></p>
 <details id="first-record-details"><summary>첫 관찰 기록</summary><pre id="first-review"></pre><div id="first-scene-checks"></div></details>
 <section id="practice-history" aria-label="이 유형의 대화 기록"></section>
 <p id="coach-pending" class="muted" role="status" hidden></p>
@@ -59,7 +59,7 @@
 <button id="coach">목표 달성 확인하기</button>
 </div>
 <div data-panel="3" hidden><h2>AI 관찰 보고서</h2>
-<p id="report-intro">첫 관찰과 이어서 제출한 관찰 문장의 유형, 객관도, 수준을 비교합니다.</p>
+<p id="report-intro">첫 관찰과 이후 기록을 비교해 달라진 점과 다음 관찰에서 살펴볼 점을 정리합니다.</p>
 <div id="report-body" aria-live="polite"></div>
 <button id="report">AI 보고서 만들기</button> <button id="download" class="quiet" hidden>보고서 저장</button> <button id="restart" class="quiet" hidden>새 관찰 시작</button></div>
 <p id="mode" class="muted"></p><p id="activity-status" role="status"></p>
