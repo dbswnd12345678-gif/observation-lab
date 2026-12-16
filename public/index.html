@@ -2,21 +2,21 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=teacher-login">
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=login-labels">
 <script type="module" src="/app.js?v=teacher-login"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
-<a id="teacher-login-link" class="quiet" href="/instructor">선생님 로그인</a>
+<a id="teacher-login-link" class="quiet login-link" href="/instructor">선생님 로그인</a>
 <div id="student-profile" hidden><span id="current-student"></span> <button type="button" class="quiet" id="student-logout">로그아웃</button></div></header>
 <main>
 <section id="student-access" class="worksheet student-access" aria-labelledby="student-access-title">
-<h1 id="student-access-title">학생 접속</h1>
+<h1 id="student-access-title">학생 로그인</h1>
 <form id="student-login">
 <label for="student-id">학생 ID</label>
 <input id="student-id" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]{3,32}">
-<div class="student-access-actions"><button type="submit">학습 이어가기</button><button id="student-register" type="submit" class="quiet">새 학생 ID 만들기</button></div>
-<p class="muted">처음이라면 ID를 입력하고 ‘새 학생 ID 만들기’를 누르세요.</p>
+<div class="student-access-actions"><button type="submit">학습 이어가기</button><button id="student-register" type="submit" class="quiet">관찰 학습 시작하기</button></div>
+<p class="muted">처음이라면 사용할 ID를 입력하고 ‘관찰 학습 시작하기’를 누르세요.</p>
 <p class="muted">학습 기록을 여는 데 사용하는 ID이므로 다른 사람과 공유하지 마세요.</p>
 </form>
 <p id="student-access-status" role="status"></p>
