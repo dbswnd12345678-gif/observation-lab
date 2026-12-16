@@ -17,6 +17,7 @@ let organism = defaultOrganism
 let state
 let busy = false
 let connected = false
+let learner
 
 function append(parent,tag,text) {
   const node = document.createElement(tag)
@@ -33,7 +34,7 @@ async function api(path,data) {
   return result
 }
 function storage(action,key,value) {
-  try {return sessionStorage[action]('observation-activity-'+key,value)} catch {return null}
+  try {return sessionStorage[action]('observation-activity-'+learner?.login+'-'+key,value)} catch {return null}
 }
 const recordLimit = {first:1500,notes:2500}
 
@@ -285,7 +286,13 @@ function renderConversation() {
   let attempt=0
   const shownGoals=new Set()
   for (const turn of state.practiceHistory[state.type] ?? []) {
-    if (turn.notes) {
+    if (turn.help) {
+      const student=append(panel,'section','')
+      student.className='student-turn'
+      append(student,'h3','나의 질문')
+      append(student,'p',turn.help)
+      if (turn.scene?.videoSecond!=null) append(student,'small',sceneLabel(turn.scene.videoSecond))
+    } else if (turn.notes) {
       const student=append(panel,'section','')
       student.className='student-turn'
       append(student,'h3',`나의 관찰 · ${++attempt}번째 제출`)
@@ -296,19 +303,27 @@ function renderConversation() {
         if (row.seconds.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
       }
     }
+    const achieved=(turn.achievedGoals ?? []).filter(axis=>!shownGoals.has(axis) && goalNames[axis])
+    if (achieved.length) {
+      const milestone=append(panel,'section','')
+      milestone.className='goal-notice'
+      if (turn.id===state.animateTurn && !busy) milestone.setAttribute('role','status')
+      append(milestone,'h3','✓ '+achieved.map(axis=>goalNames[axis]).join('와 ')+' 목표 달성')
+      for (const axis of achieved) {
+        const evidence=turn.goalEvidence?.[axis]
+        if (evidence?.summary) append(milestone,'p',evidence.summary)
+        else if (evidence?.text) append(milestone,'p',`달성한 관찰 · “${evidence.text}”`)
+      }
+    }
+    for (const axis of achieved) {
+      shownGoals.add(axis)
+    }
     const agent=append(panel,'section','')
     agent.className='coach-card'
     const title=append(agent,'h3','')
-    append(title,'span',turn.status==='met' ? '🎉' : turn.notes ? '💬' : '🔎').setAttribute('aria-hidden','true')
-    title.append(turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
+    append(title,'span',turn.status==='met' ? '🎉' : turn.notes || turn.help ? '💬' : '🔎').setAttribute('aria-hidden','true')
+    title.append(turn.help ? '관찰 AI Agent · 질문 답변' : turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     renderAgentMessage(agent,turn)
-    for (const axis of turn.achievedGoals ?? []) {
-      if (shownGoals.has(axis) || !goalNames[axis]) continue
-      shownGoals.add(axis)
-      const milestone=append(agent,'p',`✓ ${goalNames[axis]} 목표 달성`)
-      milestone.className='turn-achievement'
-      if (turn.id===state.practices[state.type]?.id && !busy) milestone.setAttribute('role','status')
-    }
     const attachedChecks=turn.sceneChecks?.filter(check=>check.seconds.length)
     if (attachedChecks?.length) {
       const details=append(agent,'details','')
@@ -429,7 +444,7 @@ function remainingTopics(from=organism) {
   const ids=[...el('organism').options].map(option=>option.value)
   const index=ids.indexOf(from)
   return [...ids.slice(index+1),...ids.slice(0,index)].filter(id=>
-    !drafts.get(id)?.finished && storage('getItem',id+'-finished')!=='true')
+    !drafts.get(id)?.finished && !learner.activities[id]?.finished)
 }
 
 function render() {
@@ -467,6 +482,12 @@ function render() {
   renderReuseButton()
   el('coach').disabled=notesLocked || !connected
   el('coach').hidden=state.finished || turn?.status==='met'
+  el('student-logout').disabled=busy
+  el('ask-help').hidden=state.finished || !turn
+  el('ask-help').disabled=busy || !connected
+  el('send-help').disabled=busy || !connected
+  el('help-form').hidden=state.finished || !turn || !state.helpOpen
+  el('ask-help').setAttribute('aria-expanded',String(!el('help-form').hidden))
   el('notes-entries').hidden=state.finished || turn?.status==='met'
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
@@ -582,20 +603,24 @@ async function perform(action) {
   finally {busy=false;render()}
 }
 async function selectOrganism(id) {
+  if (id!==organism) {
+    if (state) state.helpOpen=false
+    el('help-question').value=''
+  }
   organism=id
   el('organism').value=id
   storage('setItem','selected-organism',id)
   const entry=organisms[id]
   state=drafts.get(id) || {step:0,unlocked:1,first:'',type:firstType,practices:{},practiceHistory:{},typeDrafts:{},media:entry.media,finished:false}
-  const saved=storage('getItem',id)
+  const saved=learner.activities[id]?.id
   if (!drafts.has(id) && saved) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
       state.step=state.finished || Object.hasOwn(state.checks ?? {},'pattern') ? 3 : 2
+      if (Object.hasOwn(observationTypes,state.practiceType)) state.type=state.practiceType
       state.unlocked=state.step===3 || Object.values(state.practiceHistory).some(history=>history.some(turn=>turn.notes)) ? 3 : 2
-    } catch {storage('removeItem',id)}
+    } catch (error) {drafts.delete(id);throw error}
   }
-  storage(state.finished ? 'setItem' : 'removeItem',id+'-finished','true')
   drafts.set(id,state)
   el('subject').textContent='생명 과학 · '+entry.name
   el('lesson-title').textContent=entry.title
@@ -619,7 +644,7 @@ el('next').onclick=()=> {
     if (!first) return
     return perform(async()=>{
       Object.assign(state,await api('/api/start',{first,organism,records:recordRows('first').filter(row=>row.text),sceneSecond:activeVideoSecond()}))
-      storage('setItem',organism,state.id)
+      learner.activities[organism]={id:state.id,finished:false}
       state.unlocked = 2
       el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))
       await enterPractice(firstType)
@@ -638,7 +663,7 @@ function formatTime(seconds) {
   return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`
 }
 function activeVideoSecond() {
-  if (!organisms[organism].chapters) return undefined
+  if (state.media!=='video' || organisms[organism].youtubeId) return undefined
   const video=el('video')
   video.pause()
   state.sceneSecond=Math.min(Math.floor(video.currentTime),organisms[organism].maxSecond)
@@ -647,13 +672,13 @@ function activeVideoSecond() {
 function currentInput() {
   return {activity:state.id,media:state.media,sceneSecond:activeVideoSecond()}
 }
-async function requestPractice(notes='',records) {
+async function requestPractice(notes='',records,help) {
   state.coachPending=true
   render()
   try {
     const previousId=state.practices[state.type]?.id
-    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,previousId})
-    state.practices[state.type]=result
+    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,help,previousId})
+    if (!help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {
       history.push(result)
@@ -669,6 +694,10 @@ async function requestPractice(notes='',records) {
   }
 }
 async function enterPractice(type) {
+  if (state.type!==type) {
+    state.helpOpen=false
+    el('help-question').value=''
+  }
   state.type=type
   if (observationTypes[type].media==='video' && state.media!=='video') return
   fillPracticeFields(type)
@@ -691,6 +720,22 @@ el('coach').onclick=()=>{
   const notes=validatedRecords('notes')
   if (!notes) return
   return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
+}
+el('ask-help').onclick=()=>{
+  state.helpOpen=!state.helpOpen
+  render()
+  if (state.helpOpen) el('help-question').focus()
+}
+el('help-form').onsubmit=event=>{
+  event.preventDefault()
+  const field=el('help-question')
+  const help=field.value.trim()
+  if (!help) return
+  return perform(async()=>{
+    await requestPractice('',undefined,help)
+    field.value=''
+    state.helpOpen=false
+  })
 }
 el('report-diagnosis').onclick=()=>{
   state.showReportDiagnosis=!state.showReportDiagnosis
@@ -720,7 +765,7 @@ el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
   state.report=report.report
   state.finished=true
-  storage('setItem',organism+'-finished','true')
+  learner.activities[organism].finished=true
 })
 el('download').onclick=()=>{
   const content=el('report-body').cloneNode(true)
@@ -754,18 +799,66 @@ el('next-topic').onclick=()=>perform(async()=>{
   }
   if (organism!==current) await selectOrganism(current)
 })
-busy=true
-const savedOrganism = storage('getItem','selected-organism')
-if ([...el('organism').options].some(option=>option.value===savedOrganism)) el('organism').value=savedOrganism
-await selectOrganism(el('organism').value || defaultOrganism)
-busy=false
-render()
 const coachAvailability = api('/api/status').then(status=>{
   connected=status.direct
   el('mode').textContent=connected ? '' : '기록은 저장할 수 있어요. AI 질문을 준비 중이에요.'
-  render()
+  if (state) render()
 }).catch(error=>{el('mode').textContent=error.message})
-await coachAvailability
-if (state.id && state.step===2 && !state.finished && !state.practices[state.type]) {
-  await perform(()=>enterPractice(state.type))
+async function openLearning() {
+  const saved=storage('getItem','selected-organism') || learner.recentOrganism
+  const topic=[...el('organism').options].some(option=>option.value===saved) ? saved : defaultOrganism
+  busy=true
+  try {
+    await selectOrganism(topic)
+    el('student-access').hidden=true
+    el('student-profile').hidden=false
+    el('current-student').textContent=learner.login
+    document.querySelector('.lesson-shell').hidden=false
+  } finally {busy=false}
+  render()
+  await coachAvailability
+  if (state.id && state.step===2 && !state.finished && !state.practices[state.type]) await perform(()=>enterPractice(state.type))
 }
+el('student-login').onsubmit=async event=>{
+  event.preventDefault()
+  const form=event.currentTarget
+  const submitters=[...form.querySelectorAll('button')]
+  const action=event.submitter?.id==='student-register' ? 'register' : 'login'
+  submitters.forEach(button=>{button.disabled=true})
+  el('student-access-status').textContent=''
+  try {
+    const result=await api('/api/learner',{action,login:el('student-id').value,code:el('student-code').value})
+    learner=result.learner
+    form.reset()
+    if (result.accessCode) {
+      form.hidden=true
+      el('new-access-code').hidden=false
+      el('issued-code').value=result.accessCode
+      el('issued-code').focus()
+    } else await openLearning()
+  } catch (error) {el('student-access-status').textContent=error.message}
+  finally {submitters.forEach(button=>{button.disabled=false})}
+}
+el('student-start').onclick=async ()=>{
+  el('student-start').disabled=true
+  try {
+    await openLearning()
+    el('issued-code').value=''
+  } catch (error) {el('student-access-status').textContent=error.message}
+  finally {el('student-start').disabled=false}
+}
+el('student-logout').onclick=async ()=>{
+  el('student-logout').disabled=true
+  try {
+    await api('/api/learner',{action:'logout'})
+    location.reload()
+  } catch (error) {
+    el('student-session-status').textContent=error.message
+    el('student-logout').disabled=false
+  }
+}
+try {
+  const result=await api('/api/learner')
+  learner=result.learner
+  if (learner) await openLearning()
+} catch (error) {el('student-access-status').textContent=error.message}

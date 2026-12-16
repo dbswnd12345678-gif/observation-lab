@@ -154,4 +154,16 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 .report-selected-row :is(th,td){background:#e0f0dc}
 
-.turn-achievement{width:fit-content;margin:10px 0 0;padding:4px 10px;border:1px solid #92bca0;border-radius:999px;background:#dff0e4;color:#174732;font-size:.86rem;font-weight:700}
+.goal-notice{margin:12px 0;padding:13px 16px;border:1px solid #8bb79a;border-left:5px solid #2a6448;border-radius:12px;background:#e0f0e5;color:#163e2f;overflow-wrap:anywhere}
+.goal-notice h3{margin:0;font-size:1.05rem}
+.goal-notice p{margin:6px 0 0}
+.practice-actions,.student-access-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#help-form{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#f7faf5}
+.student-access{max-width:480px;margin:28px auto}
+.student-access h1{font-size:2rem;margin:0 0 18px}
+.student-access label{display:block;margin:8px 0 4px}
+.student-access input{display:block;width:100%;padding:9px;border:1px solid #a9b8ad;border-radius:8px;background:#fbfcf8;color:inherit;font:inherit}
+.student-access p{margin:12px 0 0}
+#student-start{margin-top:12px}
+#student-profile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+#student-session-status:empty,#student-access-status:empty{display:none}

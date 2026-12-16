@@ -13,7 +13,7 @@ function append(parent,tag,text) {
 }
 const decisionLabels={pending:'판정 대기',deferred:'판정 보류',met:'이번에 달성',retained:'이전 달성 유지',unmet:'이번에는 미달성'}
 const stageLabels={ready:'첫 발문',partial:'진행 중',met:'목표 달성',deferred:'판정 보류'}
-const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',report:'보고서',initial:'첫 관찰'}
+const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',help:'질문·도움 요청',report:'보고서',initial:'첫 관찰'}
 const axisLabels={objectivity:'객관도',depth:'관찰 수준'}
 const unrecorded='저장된 정보 없음'
 
@@ -81,6 +81,8 @@ function renderDetails(card,{input,output,mode}) {
   const observationRows=[
     ['첫 관찰 기록',input.first],
     ['보강한 기록',input.notes],
+    ['학생 질문',input.help],
+    ['도움이 필요한 점',output.difficulty],
     ['앞 발문',input.previous?.question],
     ['발문에 보낸 관찰',input.response],
     ['Agent 답변',output.text],

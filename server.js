@@ -3,7 +3,7 @@ import { observationFrame, observationMedia } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -26,6 +26,13 @@ db.exec(`
     activity TEXT NOT NULL, kind TEXT NOT NULL, notes TEXT NOT NULL,
     PRIMARY KEY(activity,kind)
   );
+  CREATE TABLE IF NOT EXISTS learners (
+    student TEXT PRIMARY KEY, login TEXT UNIQUE NOT NULL, code_hash TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS learner_sessions (
+    token_hash TEXT PRIMARY KEY, student TEXT NOT NULL, expires INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS observation_sessions_student ON observation_sessions(student,organism);
 `)
 const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
@@ -48,12 +55,30 @@ const writeCheck = db.prepare(`INSERT INTO observation_checks (activity,kind,not
   ON CONFLICT(activity,kind) DO UPDATE SET notes=excluded.notes`)
 const clearDraft = db.prepare("DELETE FROM observation_checks WHERE activity = ? AND kind = 'draft'")
 const readChecks = db.prepare('SELECT kind,notes FROM observation_checks WHERE activity = ?')
-const readPracticeHistory = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
+const readPracticeHistory = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach','help')
   AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') IS NOT NULL ORDER BY date,rowid`)
 const readType = db.prepare(`SELECT id,input,output FROM records WHERE student = ? AND mode IN ('guide','coach')
   AND json_extract(input,'$.activity') = ? AND json_extract(input,'$.practiceType') = ? ORDER BY date DESC,rowid DESC LIMIT 1`)
 function parsedPractice(row) {
   return row ? {id:row.id,input:JSON.parse(row.input),output:JSON.parse(row.output)} : null
+}
+const recentLearning = db.prepare(`SELECT input,output FROM records WHERE student=? AND mode IN ('guide','coach','help')
+  AND json_extract(input,'$.practiceType') IS NOT NULL AND json_extract(input,'$.activity') = ?
+  ORDER BY date DESC,rowid DESC LIMIT 8`)
+const previousLearning = db.prepare(`SELECT input,output FROM records WHERE student=? AND mode IN ('coach','help')
+  AND json_extract(input,'$.practiceType') IS NOT NULL AND json_extract(input,'$.activity') <> ?
+  ORDER BY date DESC,rowid DESC LIMIT 5`)
+function learningContext(session) {
+  const summarize = ({input,output})=>({
+    subject:organisms[input.organism]?.name,type:observationTypes[input.practiceType]?.label,
+    observation:input.notes?.slice(0,350),studentQuestion:input.help?.slice(0,550),
+    reply:output.text?.slice(0,650),difficulty:output.difficulty,
+    achieved:Object.entries(output.goals ?? {}).filter(([,goal])=>goal.achieved).map(([axis])=>axis)
+  })
+  return {
+    recent:recentLearning.all(session.student,session.id).reverse().map(parsedPractice).map(summarize),
+    earlierTopics:previousLearning.all(session.student,session.id).reverse().map(parsedPractice).map(summarize)
+  }
 }
 function rowsFor(records,text) {
   return records ?? text.split(/\r?\n/).map(text=>text.trim()).filter(Boolean).map(text=>({text,seconds:[]}))
@@ -121,6 +146,7 @@ function learnerSummary(text='') {
   return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
 }
 function publicPractice(id,output,input) {
+  if (input.help) return {id,help:input.help,text:output.text,scene:input.scene}
   const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
   const legacyGoal=output.learningGoal?.dimension
   if (!output.goals && output.status==='met' && ['objectivity','depth'].includes(legacyGoal)) achievedGoals.push(legacyGoal)
@@ -136,7 +162,11 @@ function publicPractice(id,output,input) {
     output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
     .filter(Boolean).join('\n\n')
-  return {id,text,status:output.status,goalCount,achievedGoals,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
+  const goalEvidence=Object.fromEntries(achievedGoals.flatMap(axis=>{
+    const achieved=output.goals?.[axis]?.achieved
+    return achieved?.text ? [[axis,{text:achieved.text,summary:learnerSummary(achieved.summary)}]] : []
+  }))
+  return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
     scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 function publicReport(report,first,later=[]) {
@@ -174,9 +204,41 @@ function send(res, code, value) {
   res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
   res.end(JSON.stringify(value))
 }
+const hashSecret=value=>createHash('sha256').update(value).digest('hex')
+const readLearnerSession=db.prepare(`SELECT learners.student,login FROM learner_sessions JOIN learners USING(student)
+  WHERE token_hash=? AND expires>?`)
+const readLearner=db.prepare('SELECT student,login,code_hash FROM learners WHERE login=?')
+const readLearnerActivities=db.prepare(`SELECT id,organism,finished FROM observation_sessions
+  WHERE student=? ORDER BY rowid DESC`)
+function observerCookie(req) {
+  return req.headers.cookie?.match(/(?:^|;\s*)observer=([\da-f-]{36})(?:;|$)/)?.[1]
+}
+function learnerToken(req) {
+  return req.headers.cookie?.match(/(?:^|;\s*)learner=([\da-f]{64})(?:;|$)/)?.[1]
+}
+function currentLearner(req) {
+  const token=learnerToken(req)
+  return token ? readLearnerSession.get(hashSecret(token),Date.now()) : null
+}
+function setLearnerCookie(res,token,maxAge) {
+  const secure=process.env.RAILWAY_ENVIRONMENT ? '; Secure' : ''
+  res.setHeader('Set-Cookie',`learner=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`)
+}
+function learnerProfile(learner) {
+  if (!learner) return {learner:null}
+  const activities={}
+  for (const {id,organism,finished} of readLearnerActivities.all(learner.student)) {
+    activities[organism] ??= {id,finished:Boolean(finished)}
+  }
+  const recent=db.prepare(`SELECT json_extract(input,'$.organism') AS organism FROM records
+    WHERE student=? AND mode IN ('initial','guide','coach','help','report') ORDER BY date DESC,rowid DESC LIMIT 1`).get(learner.student)
+  return {learner:{login:learner.login,activities,recentOrganism:recent?.organism}}
+}
 function studentId(req, res) {
-  const token = req.headers.cookie?.match(/(?:^|; )observer=([\da-f-]{36})(?:;|$)/)?.[1]
-  if (token) return token
+  const learner=currentLearner(req)
+  if (learner) return learner.student
+  const token = observerCookie(req)
+  if (token && !db.prepare('SELECT 1 FROM learners WHERE student=?').get(token)) return token
   const id = randomUUID()
   const secure = process.env.RAILWAY_ENVIRONMENT ? '; Secure' : ''
   res.setHeader('Set-Cookie', `observer=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000${secure}`)
@@ -204,6 +266,55 @@ createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'")
   if (req.method === 'GET' && path === '/health') return send(res,200,{ok:true})
+  if (path==='/api/learner' && req.method==='GET') return send(res,200,learnerProfile(currentLearner(req)))
+  if (path==='/api/learner' && req.method==='POST') {
+    let raw
+    try {raw=await body(req)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
+    if (raw?.action==='logout') {
+      const token=learnerToken(req)
+      if (token) db.prepare('DELETE FROM learner_sessions WHERE token_hash=?').run(hashSecret(token))
+      setLearnerCookie(res,'',0)
+      return send(res,200,{ok:true})
+    }
+    const login=typeof raw?.login==='string' ? raw.login.trim().toLowerCase() : ''
+    if (!/^[a-z0-9_-]{3,32}$/.test(login)) {
+      return send(res,400,{error:'학생 ID는 영문, 숫자, 밑줄, 하이픈으로 3~32자 입력해 주세요.'})
+    }
+    let learner=readLearner.get(login)
+    let accessCode
+    if (raw.action==='register') {
+      if (currentLearner(req)) return send(res,409,{error:'새 계정을 만들려면 먼저 로그아웃해 주세요.'})
+      if (learner) return send(res,409,{error:'이미 사용 중인 학생 ID입니다.'})
+      const student=randomUUID()
+      const observer=observerCookie(req)
+      accessCode=randomBytes(16).toString('hex').match(/.{8}/g).join('-')
+      db.exec('BEGIN')
+      try {
+        db.prepare('INSERT INTO learners VALUES (?,?,?)').run(student,login,hashSecret(accessCode))
+        if (observer && !db.prepare('SELECT 1 FROM learners WHERE student=?').get(observer)) {
+          db.prepare('UPDATE records SET student=? WHERE student=?').run(student,observer)
+          db.prepare('UPDATE observation_sessions SET student=? WHERE student=?').run(student,observer)
+        }
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+      learner={student,login}
+    } else {
+      const code=typeof raw.code==='string' ? raw.code.trim().toLowerCase() : ''
+      if (raw.action!=='login' || !learner || !/^(?:[a-f0-9]{8}-){3}[a-f0-9]{8}$/.test(code) ||
+        !timingSafeEqual(Buffer.from(hashSecret(code)),Buffer.from(learner.code_hash))) {
+        return send(res,401,{error:'학생 ID와 접속 코드를 확인해 주세요.'})
+      }
+    }
+    const token=randomBytes(32).toString('hex')
+    const maxAge=60*60*24*30
+    db.prepare('DELETE FROM learner_sessions WHERE expires<=?').run(Date.now())
+    db.prepare('INSERT INTO learner_sessions VALUES (?,?,?)').run(hashSecret(token),learner.student,Date.now()+maxAge*1000)
+    setLearnerCookie(res,token,maxAge)
+    return send(res,200,{...learnerProfile(learner),accessCode})
+  }
   if (req.method === 'GET' && Object.hasOwn(files,path)) {
     try {
       const [file, type] = files[path]
@@ -276,16 +387,18 @@ createServer(async (req,res) => {
     const scene = used?.scene ?? initialInput.scene
     const practiceHistory = {}
     const practices = {}
+    let practiceType
     for (const item of readPracticeHistory.all(student,row.id).map(parsedPractice)) {
       const {id,input,output}=item
       const turn=publicPractice(id,output,input)
       const history=practiceHistory[input.practiceType] ??= []
       history.push(turn)
-      if (row.finished || output.guideVersion===practiceGuideVersion) practices[input.practiceType]=turn
+      if (input.help || row.finished || output.guideVersion===practiceGuideVersion) practiceType=input.practiceType
+      if (!input.help && (row.finished || output.guideVersion===practiceGuideVersion)) practices[input.practiceType]=turn
     }
     const savedReport = report ? JSON.parse(report.output) : null
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
-      checks,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
+      checks,practiceType,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
       practices,practiceHistory,
       ...(turn ? {media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
@@ -337,8 +450,8 @@ createServer(async (req,res) => {
     const entry = organisms[session.organism]
     const media = entry.media ?? (raw.media === 'video' ? 'video' : 'photo')
     let marks = media === 'video' ? {a:videoStamp(entry,raw.marks?.a),b:videoStamp(entry,raw.marks?.b)} : null
-    const sceneSecond = entry.chapters ? videoStamp(entry,raw.sceneSecond) : null
-    const scene = videoMoment(entry,sceneSecond)
+    const sceneSecond = media==='video' ? videoStamp(entry,raw.sceneSecond) : null
+    const scene = sceneSecond===null ? undefined : videoMoment(entry,sceneSecond) ?? {videoSecond:sceneSecond}
     let markedScenes = entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
     const notes = typeof raw.notes === 'string' ? raw.notes.trim() : ''
     if (path === '/api/practice') {
@@ -348,6 +461,10 @@ createServer(async (req,res) => {
         part: typeof raw.parts.part==='string' ? raw.parts.part.trim() : ''
       } : undefined
       const practiceNotes = notes || (parts ? [parts.whole,parts.part].filter(Boolean).join('\n') : '')
+      const help=typeof raw.help==='string' ? raw.help.trim() : ''
+      if (Object.hasOwn(raw,'help') && (!help || help.length>1000 || practiceNotes || raw.records!==undefined)) {
+        return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
+      }
       if (!Object.hasOwn(observationTypes,type) || practiceNotes.length > 2500 ||
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
@@ -363,14 +480,25 @@ createServer(async (req,res) => {
       }
       const latest = parsedPractice(readType.get(student,session.id,type))
       const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
-      if (!practiceNotes && last) return send(res,200,publicPractice(last.id,last.output,last.input))
+      if (!practiceNotes && !help && last) return send(res,200,publicPractice(last.id,last.output,last.input))
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
-      if ((raw.previousId ?? null) !== (last?.id ?? null) || (practiceNotes && !last)) {
+      if ((raw.previousId ?? null) !== (last?.id ?? null) || ((practiceNotes || help) && !last)) {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
       }
       const id = randomUUID()
       active.add(session.id)
       try {
+        const learning=learningContext(session)
+        if (help) {
+          const selected=sceneSecond===null ? null : {a:sceneSecond}
+          const visuals=await observationMedia(session.organism,media,selected,sceneSecond)
+          const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene,visuals,learning,
+            goals:last.output.goals,previousQuestion:last.output.question})
+          const input={activity:session.id,organism:session.organism,first:session.first,notes:'',help,
+            practiceType:type,media,scene,visualEvidence:visuals.map(item=>item.label)}
+          addRecord.run(id,student,new Date().toISOString(),'help',JSON.stringify(input),JSON.stringify(output))
+          return send(res,200,publicPractice(id,output,input))
+        }
         const firstRecord = readTurn.get(session.id,student)
         const firstInput = firstRecord ? JSON.parse(firstRecord.input) : null
         const firstScene = firstInput?.scene
@@ -400,7 +528,7 @@ createServer(async (req,res) => {
           }))
         }
         const output = await agent.practice({type,subject:entry.title,first:session.first,
-          notes:practiceNotes,spatialCoverage,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,
+          notes:practiceNotes,spatialCoverage,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
