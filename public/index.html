@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=student-coaching">
-<script type="module" src="/app.js?v=student-coaching"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=student-id">
+<script type="module" src="/app.js?v=student-id"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -14,17 +14,10 @@
 <form id="student-login">
 <label for="student-id">학생 ID</label>
 <input id="student-id" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]{3,32}">
-<label for="student-code">접속 코드</label>
-<input id="student-code" name="password" type="password" autocomplete="current-password" maxlength="35">
 <div class="student-access-actions"><button type="submit">학습 이어가기</button><button id="student-register" type="submit" class="quiet">새 학생 ID 만들기</button></div>
 <p class="muted">처음이라면 ID를 입력하고 ‘새 학생 ID 만들기’를 누르세요.</p>
+<p class="muted">학습 기록을 여는 데 사용하는 ID이므로 다른 사람과 공유하지 마세요.</p>
 </form>
-<div id="new-access-code" hidden>
-<p>다른 기기에서 학습을 이어가려면 아래 접속 코드를 저장해 두세요. 이 화면에서 한 번 보여드립니다.</p>
-<label for="issued-code">내 접속 코드</label>
-<input id="issued-code" readonly>
-<button type="button" id="student-start">학습 시작</button>
-</div>
 <p id="student-access-status" role="status"></p>
 </section>
 <p id="student-session-status" role="status"></p>

@@ -207,7 +207,7 @@ function send(res, code, value) {
 const hashSecret=value=>createHash('sha256').update(value).digest('hex')
 const readLearnerSession=db.prepare(`SELECT learners.student,login FROM learner_sessions JOIN learners USING(student)
   WHERE token_hash=? AND expires>?`)
-const readLearner=db.prepare('SELECT student,login,code_hash FROM learners WHERE login=?')
+const readLearner=db.prepare('SELECT student,login FROM learners WHERE login=?')
 const readLearnerActivities=db.prepare(`SELECT id,organism,finished FROM observation_sessions
   WHERE student=? ORDER BY rowid DESC`)
 function observerCookie(req) {
@@ -281,16 +281,15 @@ createServer(async (req,res) => {
       return send(res,400,{error:'학생 ID는 영문, 숫자, 밑줄, 하이픈으로 3~32자 입력해 주세요.'})
     }
     let learner=readLearner.get(login)
-    let accessCode
     if (raw.action==='register') {
       if (currentLearner(req)) return send(res,409,{error:'새 계정을 만들려면 먼저 로그아웃해 주세요.'})
       if (learner) return send(res,409,{error:'이미 사용 중인 학생 ID입니다.'})
       const student=randomUUID()
       const observer=observerCookie(req)
-      accessCode=randomBytes(16).toString('hex').match(/.{8}/g).join('-')
       db.exec('BEGIN')
       try {
-        db.prepare('INSERT INTO learners VALUES (?,?,?)').run(student,login,hashSecret(accessCode))
+        // Keep the legacy column compatible with existing SQLite databases.
+        db.prepare("INSERT INTO learners (student,login,code_hash) VALUES (?,?,'')").run(student,login)
         if (observer && !db.prepare('SELECT 1 FROM learners WHERE student=?').get(observer)) {
           db.prepare('UPDATE records SET student=? WHERE student=?').run(student,observer)
           db.prepare('UPDATE observation_sessions SET student=? WHERE student=?').run(student,observer)
@@ -301,19 +300,13 @@ createServer(async (req,res) => {
         throw error
       }
       learner={student,login}
-    } else {
-      const code=typeof raw.code==='string' ? raw.code.trim().toLowerCase() : ''
-      if (raw.action!=='login' || !learner || !/^(?:[a-f0-9]{8}-){3}[a-f0-9]{8}$/.test(code) ||
-        !timingSafeEqual(Buffer.from(hashSecret(code)),Buffer.from(learner.code_hash))) {
-        return send(res,401,{error:'학생 ID와 접속 코드를 확인해 주세요.'})
-      }
-    }
+    } else if (raw.action!=='login' || !learner) return send(res,401,{error:'등록된 학생 ID를 입력해 주세요.'})
     const token=randomBytes(32).toString('hex')
     const maxAge=60*60*24*30
     db.prepare('DELETE FROM learner_sessions WHERE expires<=?').run(Date.now())
     db.prepare('INSERT INTO learner_sessions VALUES (?,?,?)').run(hashSecret(token),learner.student,Date.now()+maxAge*1000)
     setLearnerCookie(res,token,maxAge)
-    return send(res,200,{...learnerProfile(learner),accessCode})
+    return send(res,200,learnerProfile(learner))
   }
   if (req.method === 'GET' && Object.hasOwn(files,path)) {
     try {

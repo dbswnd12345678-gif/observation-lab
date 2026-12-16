@@ -164,6 +164,5 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .student-access label{display:block;margin:8px 0 4px}
 .student-access input{display:block;width:100%;padding:9px;border:1px solid #a9b8ad;border-radius:8px;background:#fbfcf8;color:inherit;font:inherit}
 .student-access p{margin:12px 0 0}
-#student-start{margin-top:12px}
 #student-profile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
 #student-session-status:empty,#student-access-status:empty{display:none}

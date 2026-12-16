@@ -827,25 +827,12 @@ el('student-login').onsubmit=async event=>{
   submitters.forEach(button=>{button.disabled=true})
   el('student-access-status').textContent=''
   try {
-    const result=await api('/api/learner',{action,login:el('student-id').value,code:el('student-code').value})
+    const result=await api('/api/learner',{action,login:el('student-id').value})
     learner=result.learner
+    await openLearning()
     form.reset()
-    if (result.accessCode) {
-      form.hidden=true
-      el('new-access-code').hidden=false
-      el('issued-code').value=result.accessCode
-      el('issued-code').focus()
-    } else await openLearning()
   } catch (error) {el('student-access-status').textContent=error.message}
   finally {submitters.forEach(button=>{button.disabled=false})}
-}
-el('student-start').onclick=async ()=>{
-  el('student-start').disabled=true
-  try {
-    await openLearning()
-    el('issued-code').value=''
-  } catch (error) {el('student-access-status').textContent=error.message}
-  finally {el('student-start').disabled=false}
 }
 el('student-logout').onclick=async ()=>{
   el('student-logout').disabled=true
