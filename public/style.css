@@ -6,6 +6,9 @@ header{display:flex;align-items:center;justify-content:space-between;padding:16p
 .brand{display:flex;align-items:center;gap:10px;font-size:1.2rem;font-weight:800;color:var(--green)}
 .brand-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#e9f1e2;font-size:1.28rem;line-height:1}
 .instructor-back{color:var(--green);font-size:.88rem}
+#teacher-login-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:9px;font-size:.9rem;font-weight:700;text-decoration:none;white-space:nowrap}
+#teacher-login-link:hover{background:#e9f1e2}
+#teacher-login-link:focus-visible{outline:3px solid #997124;outline-offset:2px}
 main{max-width:1500px;margin:auto;padding:35px max(4vw,16px) 45px}
 .intro{margin-bottom:30px}.subject{font-size:.86rem;color:#467252;font-weight:750}
 h1{font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.06em;line-height:1.1;margin:8px 0 14px}

@@ -811,6 +811,7 @@ async function openLearning() {
   try {
     await selectOrganism(topic)
     el('student-access').hidden=true
+    el('teacher-login-link').hidden=true
     el('student-profile').hidden=false
     el('current-student').textContent=learner.login
     document.querySelector('.lesson-shell').hidden=false
