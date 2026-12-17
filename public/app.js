@@ -1,4 +1,4 @@
-import { observationTypes, typeStepLabel } from './observation-types.js?v=goal-progress'
+import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -6,9 +6,9 @@ const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const attachments = new WeakMap()
-const firstType = Object.keys(observationTypes)[0]
-const typeButtons = Object.entries(observationTypes).map(([id,type])=>{
-  const button = append(el('type-menu'),'button',type.label)
+const firstType=practiceTypeIds[0]
+const typeButtons = practiceTypeIds.map(id=>{
+  const button = append(el('type-menu'),'button',observationTypes[id].label)
   button.type='button'
   button.onclick=()=>perform(()=>enterPractice(id))
   return [id,button]
@@ -217,7 +217,7 @@ function validatedRecords(kind) {
 }
 
 function nextPracticeType() {
-  const ids = Object.keys(observationTypes).filter(id=>observationTypes[id].media!=='video' || state.media==='video')
+  const ids=practiceTypeIds
   const index = ids.indexOf(state.type)
   return [...ids.slice(index+1),...ids.slice(0,index)].find(id=>{
     const turn=state.practices[id]
@@ -253,9 +253,11 @@ function renderGoalProgress(turn) {
     append(content,'small',done ? '완료' : current ? '진행 중' : '대기')
     if (goal==='type') {
       const steps=append(content,'ul','')
+      const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
       for (const label of observationTypes[state.type].steps) {
         const confirmed=done || Boolean(turn?.typeProgress?.[label])
-        append(steps,'li',`${typeStepLabel(label)}${confirmed ? ' ✓' : ''}`)
+        const status=!available.includes(label) ? ' · 자료 없음' : confirmed ? ' ✓' : ''
+        append(steps,'li',typeStepLabel(label)+status)
       }
     }
   }
@@ -478,7 +480,6 @@ function render() {
   const turn = state.practices[state.type]
   el('type-menu').hidden=!state.id
   for (const [id,button] of typeButtons) {
-    button.hidden=observationTypes[id].media==='video' && state.media!=='video'
     button.disabled=busy || (state.finished && !state.practices[id])
     button.textContent=observationTypes[id].label + (state.practices[id]?.status==='met' ? ' ✓' : '')
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
@@ -491,7 +492,9 @@ function render() {
   lockEntries('notes',notesLocked)
   if (isPart) el('notes-add').hidden=true
   const embedded = Boolean(organisms[organism].youtubeId)
-  el('media-scope').textContent=embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
+  el('media-scope').textContent=state.type==='manipulation' ? '이 주제는 사진 또는 영상으로 제공되어 단순 관찰을 진행합니다.'
+    : state.type==='temporal' && (state.media!=='video' || embedded) ? '이 자료에서는 한 장면에서 볼 수 있는 시간 독립 관찰을 진행합니다.'
+    : embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
     : state.media==='video' ? '영상의 해당 시점에서 ‘현재 장면 붙이기’를 누르면 AI가 그 문장과 장면을 함께 확인합니다.'
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
   el('first-review').textContent=state.first
@@ -636,7 +639,7 @@ async function selectOrganism(id) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
       state.step=state.finished || Object.hasOwn(state.checks ?? {},'pattern') ? 3 : 2
-      if (Object.hasOwn(observationTypes,state.practiceType)) state.type=state.practiceType
+      if (practiceTypeIds.includes(state.practiceType)) state.type=state.practiceType
       state.unlocked=state.step===3 || Object.values(state.practiceHistory).some(history=>history.some(turn=>turn.notes)) ? 3 : 2
     } catch (error) {drafts.delete(id);throw error}
   }
@@ -718,7 +721,6 @@ async function enterPractice(type) {
     el('help-question').value=''
   }
   state.type=type
-  if (observationTypes[type].media==='video' && state.media!=='video') return
   fillPracticeFields(type)
   changeStep(2)
   await coachAvailability

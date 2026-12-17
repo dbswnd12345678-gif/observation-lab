@@ -467,9 +467,10 @@ createServer(async (req,res) => {
       }
       const records = observationRows(entry,raw.records,practiceNotes)
       if (raw.records!==undefined && !records) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
-      const pairedRecords = records && type==='time' ? records.filter(row=>row.seconds.length===2) : undefined
+      const usesTime = type==='time' || type==='temporal'
+      const pairedRecords = records && usesTime ? records.filter(row=>row.seconds.length===2) : undefined
       if (records && entry.media==='video' && !entry.youtubeId) {
-        const seconds = pairedRecords?.[0]?.seconds ?? (type==='time' ? records.find(row=>row.seconds.length)?.seconds ?? []
+        const seconds = pairedRecords?.[0]?.seconds ?? (usesTime ? records.find(row=>row.seconds.length)?.seconds ?? []
           : [...new Set(records.flatMap(row=>row.seconds))].slice(0,2))
         marks={a:seconds[0] ?? null,b:seconds[1] ?? null}
         markedScenes=entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
@@ -505,7 +506,7 @@ createServer(async (req,res) => {
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
           checkAttachedScenes(session.organism,records),
-          observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:type==='time'}),
+          observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:usesTime}),
           initialRatings(session,entry,firstRecord)
         ])
         const otherFocuses = practiceNotes ? [] : Object.entries(observationTypes).flatMap(([otherType,{label}])=>{
@@ -524,7 +525,7 @@ createServer(async (req,res) => {
           }))
         }
         const output = await agent.practice({type,subject:entry.title,first:session.first,
-          notes:practiceNotes,spatialCoverage,media,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
+          notes:practiceNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,

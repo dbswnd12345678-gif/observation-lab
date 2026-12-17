@@ -1,4 +1,4 @@
-import { goalLabels, observationTypes, typeStepLabel } from './observation-types.js?v=goal-progress'
+import { availableTypeSteps, goalLabels, observationTypes, typeStepLabel } from './observation-types.js?v=observation-pairs'
 import { organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -31,19 +31,23 @@ function table(parent,label,columns,style) {
   return append(grid,'tbody','')
 }
 
-function goalTable(parent,output,type) {
+function goalTable(parent,output,input) {
+  const type=input.practiceType
   const goals=Object.entries(output.goals ?? {})
   const legacy=output.learningGoal
   if (!goals.length && !legacy) return
   append(parent,'h2','목표별 판정')
   const body=table(parent,'목표별 판정',['목표','이번 판정','채택한 문장','목표 달성 이유','목표 미달성·보류 이유'],'teacher-goals')
   if (output.typeProgress && observationTypes[type]) {
+    const entry=organisms[input.organism]
+    const available=availableTypeSteps(type,input.media ?? entry?.media,!entry?.youtubeId)
     for (const step of observationTypes[type].steps) {
       const tr=append(body,'tr','')
       const evidence=output.typeProgress[step]
       const decision=output.typeDecision?.step===step ? output.typeDecision : null
       append(tr,'th',typeStepLabel(step)).scope='row'
-      append(tr,'td',decision ? decisionLabels[decision.status] : evidence ? '이전 완료' : '—')
+      append(tr,'td',decision ? decisionLabels[decision.status] : evidence ? '이전 완료'
+        : available.includes(step) ? '—' : '자료 없음')
       append(tr,'td',decision?.evidence ?? evidence?.text ?? '—')
       append(tr,'td',decision?.status==='met' ? decision.reason : '—')
       append(tr,'td',decision?.status==='unmet' ? decision.reason : '—')
@@ -105,7 +109,7 @@ function detailTable(parent,title,columns,entries,style='teacher-detail-table') 
 }
 
 function renderDetails(card,{input,output,mode}) {
-  goalTable(card,output,input.practiceType)
+  goalTable(card,output,input)
   const observationRows=[
     ['첫 관찰 기록',input.first],
     ['보강한 기록',input.notes],
