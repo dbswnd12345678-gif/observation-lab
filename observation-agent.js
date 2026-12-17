@@ -72,6 +72,10 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
   const support = section(docs['03'],'## 4.')
   const promptRules = section(docs['02'],'## 6.')
   const typePrompts = section(docs['02'],'## 2.')
+  const typeQuestionTable=new Map(typePrompts.split('\n').filter(line=>line.startsWith('| ')).slice(1).map(line=>{
+    const [,label,,examples]=line.split('|').map(cell=>cell.trim())
+    return [label,examples.split('<br>').map(question=>question.trim())]
+  }))
   const promptSections = {S01:section(docs['02'],'### 3.1.'),S02:section(docs['02'],'### 3.2.'),
     S04:typePrompts,S06:section(docs['02'],'### 4.1.'),S08:typePrompts}
   const teachingSections = new Map()
@@ -325,7 +329,14 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
     }
     const activeType=typeSteps.find(step=>!typeProgress[step]) ?? null
     const activeGoal=activeType ? 'type' : previous?.goals?.objectivity?.achieved ? 'depth' : 'objectivity'
+    const recentReplies=(learning?.recent ?? []).map(turn=>turn.reply ?? '')
+    const questionOptions=step=>{
+      const examples=typeQuestionTable.get(typeStepLabel(step)) ?? []
+      const unused=examples.filter(question=>question!==previous?.question && !recentReplies.some(reply=>reply.includes(question)))
+      return unused.length ? unused : examples.filter(question=>question!==previous?.question)
+    }
     const input=requestInput({type,subject,first,notes,media,marks,previous,activeGoal,activeType,typeSteps,spatialCoverage,scene,markedScenes,firstScene,
+      typeQuestionOptions:activeType ? questionOptions(activeType) : [],
       otherFocuses,sceneEvidence,firstSceneEvidence,firstComparison,initialRatings,learning,rows:rows.map((row,index)=>({index,...row})),
       target:{label:target.label,goal:timeGoal?.title ?? target.goal,criterion:timeGoal?.criterion ?? target.criterion,initialEvidence:initialEvidence[type]}},visuals)
     const lookup=await readTeachingSections(input,media,null,true)
@@ -335,6 +346,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
       openObservationGuidance,
       'typeSteps에 제시된 유형만 현재 자료에서 목표로 삼는다. 정성·정량은 표현 방식, 단순·조작은 대상에 물리적 변화를 주었는지, 단일·다수는 살핀 대상의 수, 시간 독립·시간 의존은 한 시점으로 확인할 수 있는지에 따라 구분한다. 다수 관찰에서 서로 다른 대상에서 본 내용을 각자 기술해도 된다. 시간 독립 관찰에는 두 시점 기록을 요구하지 않는다.',
       'OBS-04.4의 순서로 한 목표씩 지도한다. 유형을 처음 시도하거나 아직 확인하지 못했으면 OBS-02.2의 현재 유형 전략을 적용한다. 발문에는 목표에 필요한 관찰 행동 하나만 담고 관찰할 위치나 속성, 적용할 기준과 기록할 사실은 학생이 선택하게 한다. 학생용 표현에는 짚다, 경계가 구별되는 대상, 어느 범위를 사용할지, 내부 구조, 경계, 배치, 관계 같은 말을 쓰지 않는다.',
+      'typeQuestionOptions가 있으면 그중 학생의 기록과 상황에 가장 잘 맞는 질문을 문구 그대로 question에 넣는다. 첫 시도, 새로 관찰하기, 이전 기록 다시 보기 중 학생에게 적절한 하나를 고른다. 사진 자료에서는 영상을 멈추거나 두 장면을 고르라는 예시를 선택하지 않는다.',
       '한 차례에는 activeType 또는 activeGoal에 해당하는 목표 하나만 판정한다. 유형 단계에서는 제출 문장의 유형만 분류하며 객관도·수준은 null로 둔다. 객관도 단계에는 수준을, 수준 단계에는 객관도를 null로 둔다. 해당 차례에 모델이 판정하지 않는 축은 detail과 achievementSummary를 빈 문자열로 반환한다. 처음 탭을 열 때에만 자유 관찰의 출발 기록을 선정한다.',
       type==='comparison' ? '두 대상 또는 부분을 서로 대비해 각각에서 직접 본 특징을 적었으면 비교 관찰 유형으로 인정한다. 같은 속성을 사용해야만 유형이 성립하는 것은 아니다. “왼쪽 고치는 녹색이고, 오른쪽 고치는 투명하다”는 색과 투명함을 나란히 살핀 비교 관찰이므로 typeEvidence와 해당 기록의 비교 분류에 포함한다. 대상만 나열하거나 한쪽 특징만 적으면 비교 완료 근거가 부족하다. 같은 기준을 더 명확히 적용하는 것은 필요할 때 다음 목표의 관찰 행동으로 권할 수 있다.' : '',
       '관찰 제출이 최근 도움 답변에서 제안한 방법을 따른 경우 그 맥락을 피드백에 반영한다. 도움 요청 자체나 교사가 제시한 문장은 관찰 증거로 채택하지 않는다.',
@@ -472,34 +484,15 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
       }
     }
     let question=oneQuestion(result.question,fallback[type])
-    if ((type==='descriptive' || type==='measurement' || type==='manipulation') && !notes) {
-      question=`${chooseObservation(media)} 어디에서 무엇이 보이는지 한 문장으로 적어 보시겠어요?`
-    }
-    if (type==='measurement' && nextTypeStep==='정량') question=fallback.count
-    if (type==='quantity' && nextTypeStep==='단일') question=fallback.quantity
-    if (type==='quantity' && nextTypeStep==='다수') {
-      question='이번에는 둘 이상을 골라 각각에서 무엇을 봤는지 적어 볼까요?'
-    }
-    if (type==='temporal' && nextTypeStep==='시간독립적') question=fallback.temporal
-    if (type==='temporal' && nextTypeStep==='시간의존적') question=fallback.time
-    if (spatial && nextTypeStep==='전체') {
-      question='전체 모습을 살펴보면 어떤 점이 눈에 띄나요?'
-    } else if (spatial && nextTypeStep==='부분') {
-      question='더 자세히 보고 싶은 부분 하나를 골라, 새로 확인한 점을 기록해 볼까요?'
-    }
-    if (type==='descriptive' && submittedType && nextTypeStep==='정성') {
-      question='앞서 살펴본 대상에서 눈에 띄는 특징 하나를 골라 말로 설명해 볼까요?'
+    let appliedTypeQuestion
+    if (nextTypeStep) {
+      const options=questionOptions(nextTypeStep)
+      appliedTypeQuestion=options.includes(question) ? question : options[0]
+      question=appliedTypeQuestion ?? question
     }
     if (type==='comparison' && typeDecision?.status==='unmet') {
       feedback='비교 관찰은 두 대상이나 부분에서 각각 무엇을 봤는지 나란히 기록하는 것부터 시작할 수 있어요.'
       question='두 대상이나 부분에서 각각 어떤 특징이 보이나요?'
-    }
-    if (type==='time' && !notes) {
-      question=fallback.time
-    }
-    if (type==='time' && notes && !typeAchievement) {
-      question=fallback.time
-      questionRule=null
     }
     const priorQuantitativeTurn=previous?.questionRule==='3.3' || Boolean(previous?.quantitativeFallback)
     const quantitativeTurn=notes && !goals.objectivity.achieved &&
@@ -575,7 +568,8 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
       evidence:typeRow?.text ?? '',spatialCoverage:coverage,observationFocus:result.observationFocus,guideVersion:practiceGuideVersion,
       documentReferences:references,questionRule,questionEvidence,quantitativeFallback,
       canContinue:quantitativeFallback==='limit',
-      guidanceBasis:type==='descriptive' && !notes ? '학생이 볼 부분과 그 특징을 직접 고른 뒤 위치와 함께 기록하도록 안내했습니다.'
+      guidanceBasis:appliedTypeQuestion===question && nextTypeStep
+        ? `OBS-02.2의 ${typeStepLabel(nextTypeStep)} 예시에서 해당 차례에 해 볼 관찰 행동을 안내했습니다.`
         : quantitativeFallback==='limit'
         ? '확인 가능한 관찰과 수치의 한계를 한 문장으로 남기도록 안내했습니다. 객관도 목표를 보류하고 다음 유형으로 이어갈 수 있도록 했습니다.'
         : result.guidanceBasis.trim().slice(0,600)}
