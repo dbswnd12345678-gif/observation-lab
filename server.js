@@ -158,11 +158,11 @@ function publicPractice(id,output,input) {
     .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
   const feedback=output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
   const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage && !output.typeProgress
-    ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라, 어떤 특징이 보이는지 기록해 볼까요?'
+    ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
   const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
     output.status==='met' ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.'
-      : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
+      : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
     .filter(Boolean).join('\n\n')
   const goalEvidence=Object.fromEntries(achievedGoals.flatMap(axis=>{
     const achieved=axis==='type' ? output.typeAchievement : output.goals?.[axis]?.achieved
