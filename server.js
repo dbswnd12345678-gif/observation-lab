@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia } from './observation-media.js'
-import { createAgent, practiceGuideVersion } from './observation-agent.js'
+import { createAgent, observationDocumentIds, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
@@ -39,12 +39,15 @@ const files = {
   '/instructor':['instructor.html','text/html; charset=utf-8'], '/instructor.js':['instructor.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
+  ...Object.fromEntries(observationDocumentIds.map(id=>[
+    `/docs/OBS-${id}.md`,[`../research/OBS-${id}.md`,'text/markdown; charset=utf-8',`OBS-${id}.md`]
+  ])),
   ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
     ...(entry.media !== 'video' ? [[`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']]] : []),
     ...(entry.media !== 'photo' && !entry.youtubeId ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
   ]))
 }
-const agent = createAgent({key:process.env.OPENAI_API_KEY,bundle:process.env.OBSERVATION_DOCUMENTS,model:process.env.OPENAI_MODEL})
+const agent = createAgent({key:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL})
 const teacherKey = process.env.TEACHER_KEY
 const active = new Set()
 const newSession = db.prepare('INSERT INTO observation_sessions (id,student,organism,first,latest) VALUES (?,?,?,?,?)')
@@ -73,7 +76,8 @@ function learningContext(session) {
     subject:organisms[input.organism]?.name,type:observationTypes[input.practiceType]?.label,
     observation:input.notes?.slice(0,350),studentQuestion:input.help?.slice(0,550),
     reply:output.text?.slice(0,650),difficulty:output.difficulty,
-    achieved:Object.entries(output.goals ?? {}).filter(([,goal])=>goal.achieved).map(([axis])=>axis)
+    achieved:[...(output.typeAchievement ? ['type'] : []),
+      ...Object.entries(output.goals ?? {}).filter(([,goal])=>goal.achieved).map(([axis])=>axis)]
   })
   return {
     recent:recentLearning.all(session.student,session.id).reverse().map(parsedPractice).map(summarize),
@@ -148,6 +152,7 @@ function learnerSummary(text='') {
 function publicPractice(id,output,input) {
   if (input.help) return {id,help:input.help,text:output.text,scene:input.scene}
   const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
+  if (output.typeAchievement) achievedGoals.unshift('type')
   const legacyGoal=output.learningGoal?.dimension
   if (!output.goals && output.status==='met' && ['objectivity','depth'].includes(legacyGoal)) achievedGoals.push(legacyGoal)
   const goalCount=achievedGoals.length || (!output.goals && output.status==='met' ? 1 : 0)
@@ -159,11 +164,11 @@ function publicPractice(id,output,input) {
     ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라, 어떤 특징이 보이는지 기록해 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
   const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),
-    output.status==='met' ? '두 목표에 모두 도달했습니다. 다음 관찰 유형을 시도해 보세요.'
+    output.status==='met' ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
     .filter(Boolean).join('\n\n')
   const goalEvidence=Object.fromEntries(achievedGoals.flatMap(axis=>{
-    const achieved=output.goals?.[axis]?.achieved
+    const achieved=axis==='type' ? output.typeAchievement : output.goals?.[axis]?.achieved
     return achieved?.text ? [[axis,{text:achieved.text,summary:learnerSummary(achieved.summary)}]] : []
   }))
   return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
@@ -310,7 +315,7 @@ createServer(async (req,res) => {
   }
   if (req.method === 'GET' && Object.hasOwn(files,path)) {
     try {
-      const [file, type] = files[path]
+      const [file,type,download] = files[path]
       const url = new URL(`./public/${file}`,import.meta.url)
       if (type === 'video/mp4') {
         const size = statSync(url).size
@@ -329,8 +334,9 @@ createServer(async (req,res) => {
         return createReadStream(url,{start,end}).pipe(res)
       }
       const data = readFileSync(url)
+      if (download) res.setHeader('Content-Disposition',`attachment; filename="${download}"`)
       if (path === '/') studentId(req,res)
-      if (['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
+      if (download || ['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
       res.writeHead(200,{'Content-Type':type,'Content-Length':data.length})
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }
@@ -486,7 +492,7 @@ createServer(async (req,res) => {
           const selected=sceneSecond===null ? null : {a:sceneSecond}
           const visuals=await observationMedia(session.organism,media,selected,sceneSecond)
           const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene,visuals,learning,
-            goals:last.output.goals,previousQuestion:last.output.question})
+            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question})
           const input={activity:session.id,organism:session.organism,first:session.first,notes:'',help,
             practiceType:type,media,scene,visualEvidence:visuals.map(item=>item.label)}
           addRecord.run(id,student,new Date().toISOString(),'help',JSON.stringify(input),JSON.stringify(output))
@@ -525,6 +531,7 @@ createServer(async (req,res) => {
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
+            typeAchievement:last.output.typeAchievement,assessment:last.output.assessment,
             questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}

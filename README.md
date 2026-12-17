@@ -8,7 +8,7 @@ Node.js 24 이상에서 `npm start`로 실행한다. 관찰 기록은 기본적�
 
 - `OPENAI_API_KEY`는 웹 서비스의 서버 환경 변수로 설정한다.
 - `OPENAI_MODEL`을 생략하면 `gpt-6.2-sol`를 사용한다.
-- `OBSERVATION_DOCUMENTS`에는 OBS-01부터 OBS-05까지의 Markdown 내용을 `01`부터 `05`까지의 키로 담은 JSON을 gzip한 뒤 base64로 인코딩한 문자열을 넣는다. 이 변수는 웹 서비스에만 설정한다.
+- Agent는 배포판의 `research/OBS-01.md`~`research/OBS-04.md`를 읽는다. 내려받기 주소는 `/docs/OBS-01.md`~`/docs/OBS-04.md`다.
 - AI 설정이 없으면 기록 제출과 보고서는 사용할 수 있고 AI 질문 버튼은 비활성화된다.
 - 교수자 기록 화면은 `/instructor`에서 열고 `TEACHER_KEY`로 인증한다. 학생의 원문·진단 근거·전략·지원 강도와 문서 버전을 확인하고 답변의 적절성을 검토할 수 있다.
 

@@ -37,6 +37,15 @@ function goalTable(parent,output) {
   if (!goals.length && !legacy) return
   append(parent,'h2','목표별 판정')
   const body=table(parent,'목표별 판정',['목표','이번 판정','채택한 문장','목표 달성 이유','목표 미달성·보류 이유'],'teacher-goals')
+  if (Object.hasOwn(output,'typeAchievement')) {
+    const tr=append(body,'tr','')
+    const achieved=output.typeAchievement
+    append(tr,'th','관찰 유형 시도').scope='row'
+    append(tr,'td',achieved ? '유형 확인' : '유형 시도 대기')
+    append(tr,'td',achieved?.text ?? '—')
+    append(tr,'td',achieved ? achieved.summary || '학생 기록에서 해당 관찰 유형이 확인됐습니다.' : '—')
+    append(tr,'td',achieved ? '—' : output.assessment?.type?.detail || '학생의 관찰을 기다립니다.')
+  }
   if (!goals.length) {
     const tr=append(body,'tr','')
     append(tr,'th',[goalLabels[legacy.dimension],legacy.title,legacy.criterion].filter(Boolean).join('\n')).scope='row'

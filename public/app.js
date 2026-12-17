@@ -233,7 +233,7 @@ function renderReuseButton() {
   el('reuse-record').hidden=state.finished || turn?.status==='met' || !turn?.notes || Boolean(drafts?.some(row=>row.text || row.seconds.length))
   el('reuse-record').disabled=busy
 }
-const goalNames={objectivity:'객관도',depth:'관찰 수준'}
+const goalNames={type:'관찰 유형',objectivity:'객관도',depth:'관찰 수준'}
 
 function renderGoalProgress(turn) {
   const panel=el('goal-progress')
@@ -247,7 +247,7 @@ function renderGoalProgress(turn) {
   icon.setAttribute('aria-hidden','true')
   const copy=append(panel,'div','')
   const goals=(turn.achievedGoals ?? []).map(axis=>goalNames[axis]).filter(Boolean)
-  append(copy,'strong',goals.length ? goals.join('와 ')+' 목표 달성' : '관찰 목표 달성')
+  append(copy,'strong',goals.length ? goals.join(' · ')+' 목표 달성' : '관찰 목표 달성')
   append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
 }
 
@@ -308,7 +308,7 @@ function renderConversation() {
       const milestone=append(panel,'section','')
       milestone.className='goal-notice'
       if (turn.id===state.animateTurn && !busy) milestone.setAttribute('role','status')
-      append(milestone,'h3','✓ '+achieved.map(axis=>goalNames[axis]).join('와 ')+' 목표 달성')
+      append(milestone,'h3','✓ '+achieved.map(axis=>goalNames[axis]).join(' · ')+' 목표 달성')
       for (const axis of achieved) {
         const evidence=turn.goalEvidence?.[axis]
         if (evidence?.summary) append(milestone,'p',evidence.summary)
