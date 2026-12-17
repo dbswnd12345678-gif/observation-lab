@@ -6,6 +6,8 @@ const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const attachments = new WeakMap()
+const attachSceneLabel = '현재 장면 첨부하기'
+const sceneAttachmentGuide = `‘${attachSceneLabel}’ 버튼으로 첨부가 가능합니다. 관찰 문장마다 최대 2장 첨부할 수 있습니다.`
 const firstType=practiceTypeIds[0]
 const typeButtons = practiceTypeIds.map(id=>{
   const button = append(el('type-menu'),'button',observationTypes[id].label)
@@ -64,7 +66,7 @@ function showSceneTools(field,kind,seconds=[]) {
   if (!tools) {
     tools=append(parent,'div','')
     tools.className='scene-tools'
-    const add=append(tools,'button','현재 장면 붙이기')
+    const add=append(tools,'button',attachSceneLabel)
     add.type='button'
     add.className='quiet scene-add'
     const status=append(tools,'span','')
@@ -493,11 +495,15 @@ function render() {
   lockEntries('notes',notesLocked)
   if (isPart) el('notes-add').hidden=true
   const embedded = Boolean(organisms[organism].youtubeId)
-  el('media-scope').textContent=state.type==='manipulation' ? '이 주제는 사진 또는 영상으로 제공되어 단순 관찰을 진행합니다.'
+  const canAttach = state.media==='video' && !embedded
+  el('first-scene-guide').hidden=!canAttach
+  el('first-scene-guide').textContent=canAttach ? sceneAttachmentGuide : ''
+  const mediaScope=state.type==='manipulation' ? '이 주제는 사진 또는 영상으로 제공되어 단순 관찰을 진행합니다.'
     : state.type==='temporal' && (state.media!=='video' || embedded) ? '이 자료에서는 한 장면에서 볼 수 있는 시간 독립 관찰을 진행합니다.'
     : embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
-    : state.media==='video' ? '영상의 해당 시점에서 ‘현재 장면 붙이기’를 누르면 AI가 그 문장과 장면을 함께 확인합니다.'
+    : state.media==='video' ? 'AI가 관찰 문장과 첨부한 영상 장면을 함께 확인합니다.'
     : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
+  el('media-scope').textContent=canAttach ? `${mediaScope} ${sceneAttachmentGuide}` : mediaScope
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===3)
   el('activity-layout').classList.toggle('report-with-media',state.step===3 && Boolean(state.showReportMaterial))
