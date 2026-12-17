@@ -95,13 +95,26 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #first-scene-checks li,#practice-scene-checks li{margin-bottom:10px}
 #first-scene-checks p,#practice-scene-checks p{margin:0}
 
-#goal-progress{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:13px 15px;border:1px solid #8eb99c;border-radius:12px;background:#eaf5ec;color:#174732}
-#goal-progress.goal-complete{border-color:#196446;background:#196446;color:#fff}
-#goal-progress strong{display:block;font-size:1.08rem}
-#goal-progress p{margin:2px 0 0;font-size:.88rem}
-.goal-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:50%;background:#fff;color:#196446;font-size:1.12rem;font-weight:800}
+.practice-layout{display:grid;gap:14px;margin:14px 0;align-items:start}
+.practice-progress{padding:12px;border:1px solid var(--border);border-radius:12px;background:#f6f8f4}
+.practice-progress h3{margin:0 0 9px;font-size:1rem}
+#goal-progress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#goal-progress>li{display:flex;flex-wrap:wrap;align-items:start;gap:6px;padding:6px;border-top:3px solid #ccd4cd;font-size:.85rem}
+#goal-progress>li[data-state=done]{border-color:#28744d;color:#174732}
+#goal-progress>li[data-state=current]{border-color:#9b6a1f;background:#fff4d9;color:#553600}
+#goal-progress small{display:block}
+#goal-progress ul{list-style:none;margin:4px 0 0;padding:0;font-size:.76rem}
+.progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
+[data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
+@media(min-width:1300px){
+  .practice-layout{grid-template-columns:minmax(0,1fr) 138px}
+  .practice-progress{grid-column:2;grid-row:1}
+  #practice-history{grid-column:1;grid-row:1}
+  #goal-progress{grid-template-columns:1fr}
+  #goal-progress>li{border:0;border-left:3px solid #ccd4cd}
+}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
-#practice-history{display:grid;gap:12px;margin:14px 0}
+#practice-history{display:grid;gap:12px;min-width:0}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
 .student-turn p{margin:4px 0;white-space:pre-wrap}

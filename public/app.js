@@ -1,4 +1,4 @@
-import { observationTypes } from './observation-types.js'
+import { observationTypes, typeStepLabel } from './observation-types.js?v=goal-progress'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -236,19 +236,29 @@ function renderReuseButton() {
 const goalNames={type:'관찰 유형',objectivity:'객관도',depth:'관찰 수준'}
 
 function renderGoalProgress(turn) {
-  const panel=el('goal-progress')
-  panel.replaceChildren()
-  panel.hidden=!turn?.goalCount
-  if (!turn?.goalCount) return
-  const completed=turn.status==='met'
-  panel.classList.toggle('goal-complete',completed)
-  const icon=append(panel,'span',completed ? '✓' : '★')
-  icon.className='goal-icon'
-  icon.setAttribute('aria-hidden','true')
-  const copy=append(panel,'div','')
-  const goals=(turn.achievedGoals ?? []).map(axis=>goalNames[axis]).filter(Boolean)
-  append(copy,'strong',goals.length ? goals.join(' · ')+' 목표 달성' : '관찰 목표 달성')
-  append(copy,'p',completed ? '다음 관찰 유형으로 넘어갈 수 있어요.' : '다음 질문을 따라 관찰을 이어가 보세요.')
+  const list=el('goal-progress')
+  list.replaceChildren()
+  const achieved=turn?.achievedGoals ?? []
+  const goals=['type','objectivity','depth']
+  const active=turn?.nextGoal ?? (turn?.status==='met' ? null : goals.find(goal=>!achieved.includes(goal)))
+  for (const [index,goal] of goals.entries()) {
+    const done=achieved.includes(goal)
+    const current=active===goal
+    const step=append(list,'li','')
+    step.dataset.state=done ? 'done' : current ? 'current' : 'pending'
+    if (current) step.setAttribute('aria-current','step')
+    append(step,'span',done ? '✓' : String(index+1)).className='progress-marker'
+    const content=append(step,'div','')
+    append(content,'strong',goalNames[goal])
+    append(content,'small',done ? '완료' : current ? '진행 중' : '대기')
+    if (goal==='type') {
+      const steps=append(content,'ul','')
+      for (const label of observationTypes[state.type].steps) {
+        const confirmed=done || Boolean(turn?.typeProgress?.[label])
+        append(steps,'li',`${typeStepLabel(label)}${confirmed ? ' ✓' : ''}`)
+      }
+    }
+  }
 }
 
 function renderAgentMessage(agent,turn) {
@@ -285,6 +295,7 @@ function renderConversation() {
   panel.replaceChildren()
   let attempt=0
   const shownGoals=new Set()
+  const shownTypes=new Set()
   for (const turn of state.practiceHistory[state.type] ?? []) {
     if (turn.help) {
       const student=append(panel,'section','')
@@ -303,18 +314,26 @@ function renderConversation() {
         if (row.seconds.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
       }
     }
+    const newTypes=Object.keys(turn.typeProgress ?? {}).filter(step=>!shownTypes.has(step))
     const achieved=(turn.achievedGoals ?? []).filter(axis=>!shownGoals.has(axis) && goalNames[axis])
-    if (achieved.length) {
+    const titles=newTypes.map(step=>`${typeStepLabel(step)} 완료`)
+    titles.push(...achieved.filter(axis=>axis!=='type').map(axis=>`${goalNames[axis]} 목표 달성`))
+    if (achieved.includes('type') && !newTypes.length && !shownTypes.size) {
+      titles.push(observationTypes[state.type].label+' 완료')
+    }
+    if (titles.length) {
       const milestone=append(panel,'section','')
       milestone.className='goal-notice'
       if (turn.id===state.animateTurn && !busy) milestone.setAttribute('role','status')
-      append(milestone,'h3','✓ '+achieved.map(axis=>goalNames[axis]).join(' · ')+' 목표 달성')
-      for (const axis of achieved) {
-        const evidence=turn.goalEvidence?.[axis]
+      append(milestone,'h3','✓ '+titles.join(' · '))
+      const evidenceRows=newTypes.map(step=>turn.typeProgress[step])
+      evidenceRows.push(...achieved.filter(axis=>axis!=='type' || !shownTypes.size && !newTypes.length).map(axis=>turn.goalEvidence?.[axis]))
+      for (const evidence of evidenceRows) {
         if (evidence?.summary) append(milestone,'p',evidence.summary)
         else if (evidence?.text) append(milestone,'p',`달성한 관찰 · “${evidence.text}”`)
       }
     }
+    for (const step of newTypes) shownTypes.add(step)
     for (const axis of achieved) {
       shownGoals.add(axis)
     }

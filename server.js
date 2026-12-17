@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia } from './observation-media.js'
-import { createAgent, observationDocumentIds, practiceGuideVersion } from './observation-agent.js'
+import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
@@ -39,9 +39,6 @@ const files = {
   '/instructor':['instructor.html','text/html; charset=utf-8'], '/instructor.js':['instructor.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
-  ...Object.fromEntries(observationDocumentIds.map(id=>[
-    `/docs/OBS-${id}.md`,[`../research/OBS-${id}.md`,'text/markdown; charset=utf-8',`OBS-${id}.md`]
-  ])),
   ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
     ...(entry.media !== 'video' ? [[`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']]] : []),
     ...(entry.media !== 'photo' && !entry.youtubeId ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
@@ -160,10 +157,10 @@ function publicPractice(id,output,input) {
   const previousQuestion=[opening,...details].flatMap(line=>line.match(/[^.!?？]+[?？]/g) ?? [])
     .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
   const feedback=output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
-  const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage
+  const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage && !output.typeProgress
     ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라, 어떤 특징이 보이는지 기록해 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
-  const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),
+  const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
     output.status==='met' ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고, 지금 직접 확인한 내용을 기록해 볼까요?']
     .filter(Boolean).join('\n\n')
@@ -171,7 +168,8 @@ function publicPractice(id,output,input) {
     const achieved=axis==='type' ? output.typeAchievement : output.goals?.[axis]?.achieved
     return achieved?.text ? [[axis,{text:achieved.text,summary:learnerSummary(achieved.summary)}]] : []
   }))
-  return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
+  return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
+    nextGoal:output.nextGoal,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
     scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
 }
 function publicReport(report,first,later=[]) {
@@ -315,7 +313,7 @@ createServer(async (req,res) => {
   }
   if (req.method === 'GET' && Object.hasOwn(files,path)) {
     try {
-      const [file,type,download] = files[path]
+      const [file,type] = files[path]
       const url = new URL(`./public/${file}`,import.meta.url)
       if (type === 'video/mp4') {
         const size = statSync(url).size
@@ -334,9 +332,8 @@ createServer(async (req,res) => {
         return createReadStream(url,{start,end}).pipe(res)
       }
       const data = readFileSync(url)
-      if (download) res.setHeader('Content-Disposition',`attachment; filename="${download}"`)
       if (path === '/') studentId(req,res)
-      if (download || ['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
+      if (['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
       res.writeHead(200,{'Content-Type':type,'Content-Length':data.length})
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }
@@ -531,7 +528,7 @@ createServer(async (req,res) => {
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
-            typeAchievement:last.output.typeAchievement,assessment:last.output.assessment,
+            typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,
             questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
         const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
           practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}

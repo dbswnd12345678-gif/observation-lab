@@ -1,4 +1,4 @@
-import { goalLabels, observationTypes } from './observation-types.js'
+import { goalLabels, observationTypes, typeStepLabel } from './observation-types.js?v=goal-progress'
 import { organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -31,13 +31,24 @@ function table(parent,label,columns,style) {
   return append(grid,'tbody','')
 }
 
-function goalTable(parent,output) {
+function goalTable(parent,output,type) {
   const goals=Object.entries(output.goals ?? {})
   const legacy=output.learningGoal
   if (!goals.length && !legacy) return
   append(parent,'h2','목표별 판정')
   const body=table(parent,'목표별 판정',['목표','이번 판정','채택한 문장','목표 달성 이유','목표 미달성·보류 이유'],'teacher-goals')
-  if (Object.hasOwn(output,'typeAchievement')) {
+  if (output.typeProgress && observationTypes[type]) {
+    for (const step of observationTypes[type].steps) {
+      const tr=append(body,'tr','')
+      const evidence=output.typeProgress[step]
+      const decision=output.typeDecision?.step===step ? output.typeDecision : null
+      append(tr,'th',typeStepLabel(step)).scope='row'
+      append(tr,'td',decision ? decisionLabels[decision.status] : evidence ? '이전 완료' : '—')
+      append(tr,'td',decision?.evidence ?? evidence?.text ?? '—')
+      append(tr,'td',decision?.status==='met' ? decision.reason : '—')
+      append(tr,'td',decision?.status==='unmet' ? decision.reason : '—')
+    }
+  } else if (Object.hasOwn(output,'typeAchievement')) {
     const tr=append(body,'tr','')
     const achieved=output.typeAchievement
     append(tr,'th','관찰 유형 시도').scope='row'
@@ -58,6 +69,14 @@ function goalTable(parent,output) {
   for (const [axis,progress] of goals) {
     const tr=append(body,'tr','')
     const {baseline,target,current,decision,achieved,detail}=progress
+    if (!decision || decision.status==='pending' && decision.reason?.includes('앞 목표')) {
+      append(tr,'th',axisLabels[axis] ?? axis).scope='row'
+      append(tr,'td',achieved ? '이전 완료' : '—')
+      append(tr,'td',achieved?.text ?? '—')
+      append(tr,'td','—')
+      append(tr,'td','—')
+      continue
+    }
     const targetText=baseline
       ? `${baseline.score} → ${target}단계${baseline.score===target ? ' 유지' : ''}\n기준 기록 · “${baseline.text}”`
       : '출발 단계 확인 대기'
@@ -86,7 +105,7 @@ function detailTable(parent,title,columns,entries,style='teacher-detail-table') 
 }
 
 function renderDetails(card,{input,output,mode}) {
-  goalTable(card,output)
+  goalTable(card,output,input.practiceType)
   const observationRows=[
     ['첫 관찰 기록',input.first],
     ['보강한 기록',input.notes],
