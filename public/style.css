@@ -41,7 +41,7 @@ nav button:disabled{cursor:default}
 blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px solid #467252;border-radius:0 8px 8px 0}
 #first-review{padding:8px 10px;background:#f3f7f0}
 #time-marks{margin-top:10px}
-@media(min-width:761px){.media-card{position:sticky;top:16px}}
+@media(min-width:1001px){.media-column{position:sticky;top:16px}}
 
 .lesson-shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 .lesson-sidebar{padding:16px;border:1px solid var(--border);border-radius:16px;background:#fafbf6}
@@ -50,7 +50,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .lesson-sidebar h2{font-size:1rem;margin:20px 0 8px}
 .lesson-content,.layout>*{min-width:0}
 @media(min-width:901px){.lesson-sidebar{position:sticky;top:16px}}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}.media-card{position:static}}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}}
 @media(max-width:640px){
   .lesson-shell{grid-template-columns:minmax(0,1fr)}
   nav{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -95,7 +95,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #first-scene-checks li,#practice-scene-checks li{margin-bottom:10px}
 #first-scene-checks p,#practice-scene-checks p{margin:0}
 
-.practice-layout{display:grid;gap:14px;margin:14px 0;align-items:start}
+.media-column{display:grid;gap:14px}
 .practice-progress{padding:12px;border:1px solid var(--border);border-radius:12px;background:#f6f8f4}
 .practice-progress h3{margin:0 0 9px;font-size:1rem}
 #goal-progress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -106,22 +106,15 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #goal-progress ul{list-style:none;margin:4px 0 0;padding:0;font-size:.76rem}
 .progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
-@media(min-width:1300px){
-  .practice-layout{grid-template-columns:minmax(0,1fr) 138px}
-  .practice-progress{grid-column:2;grid-row:1}
-  #practice-history{grid-column:1;grid-row:1}
-  #goal-progress{grid-template-columns:1fr}
-  #goal-progress>li{border:0;border-left:3px solid #ccd4cd}
-}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
-#practice-history{display:grid;gap:12px;min-width:0}
+#practice-history{display:grid;gap:12px;min-width:0;margin:14px 0}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
 .student-turn p{margin:4px 0;white-space:pre-wrap}
 .student-turn small{color:#52615a}
 .turn-message{white-space:pre-wrap;overflow-wrap:anywhere}
 .report-layout{grid-template-columns:minmax(0,1fr)}
-.report-layout .media-card{display:none}
+.report-layout .media-column{display:none}
 #report-body h3{font-size:1.1rem;margin:20px 0 8px}
 #report-body li p{margin-top:4px}
 .report-table-scroll{overflow-x:auto;margin-bottom:16px}
@@ -154,7 +147,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .teacher-goals th:nth-child(2){width:13%}
 .teacher-goals th:nth-child(4),.teacher-goals th:nth-child(5){width:23%}
 
-.report-layout.report-with-media .media-card{display:block;position:static}
+.report-layout.report-with-media .media-column{display:grid;position:static}
 .report-reflection{margin:14px 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:#f1f7ef}
 .report-reflection h3{margin:0 0 6px}
 .report-reflection select{display:block;width:100%;margin:4px 0 10px}

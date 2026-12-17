@@ -486,7 +486,8 @@ function render() {
     else button.removeAttribute('aria-current')
   }
   el('type-title').textContent=observationTypes[state.type].label
-  renderGoalProgress(turn)
+  el('practice-progress').hidden=state.step!==2
+  if (state.step===2) renderGoalProgress(turn)
   const isPart = state.type==='part'
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
   lockEntries('notes',notesLocked)
