@@ -649,6 +649,7 @@ async function selectOrganism(id) {
   el('lesson-title').textContent=entry.title
   el('lesson-description').textContent=entry.description
   el('lesson-opening').textContent=entry.opening
+  el('current-topic').textContent=entry.title
   el('media-credit').textContent=entry.credit
   el('media-credit').href=entry.source
   el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))

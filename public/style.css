@@ -43,7 +43,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #time-marks{margin-top:10px}
 @media(min-width:1001px){.media-column{position:sticky;top:16px}}
 
-.lesson-shell{display:grid;grid-template-columns:200px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.lesson-shell{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 .lesson-sidebar{padding:16px;border:1px solid var(--border);border-radius:16px;background:#fafbf6}
 .lesson-sidebar label{display:block;margin-bottom:6px}
 .lesson-sidebar select{width:100%}
