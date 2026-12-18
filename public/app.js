@@ -7,7 +7,7 @@ const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const attachments = new WeakMap()
 const attachSceneLabel = '현재 장면 첨부하기'
-const sceneAttachmentGuide = `‘${attachSceneLabel}’ 버튼으로 첨부가 가능합니다. 관찰 문장마다 최대 2장 첨부할 수 있습니다.`
+const sceneAttachmentGuide = `‘${attachSceneLabel}’ 버튼으로 첨부가 가능합니다. 관찰 문장마다 최대 2장 첨부할 수 있습니다. 첨부하지 않으면 제출할 때 보이는 장면 한 장을 자동으로 확인합니다.`
 const firstType=practiceTypeIds[0]
 const typeButtons = practiceTypeIds.map(id=>{
   const button = append(el('type-menu'),'button',observationTypes[id].label)
@@ -148,7 +148,7 @@ function renderSceneChecks(panel,checks) {
     const row=append(list,'li','')
     append(row,'strong',statuses[item.status])
     append(row,'p',item.text)
-    if (item.seconds.length) append(row,'small',item.seconds.map(sceneLabel).join(' · '))
+    if (item.seconds.length) append(row,'small',(item.automaticScene ? '제출 시점 자동 첨부 · ' : '')+item.seconds.map(sceneLabel).join(' · '))
     if (item.detail) append(row,'p',item.detail)
   }
 }

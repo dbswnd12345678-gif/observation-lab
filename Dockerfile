@@ -1,5 +1,5 @@
 FROM node:24-alpine
-RUN apk add --no-cache ffmpeg
+RUN apk add --no-cache ffmpeg font-dejavu
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev

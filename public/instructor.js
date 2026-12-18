@@ -50,7 +50,7 @@ function goalTable(parent,output,input) {
         : available.includes(step) ? '—' : '자료 없음')
       append(tr,'td',decision?.evidence ?? evidence?.text ?? '—')
       append(tr,'td',decision?.status==='met' ? decision.reason : '—')
-      append(tr,'td',decision?.status==='unmet' ? decision.reason : '—')
+      append(tr,'td',decision && decision.status!=='met' ? decision.reason : '—')
     }
   } else if (Object.hasOwn(output,'typeAchievement')) {
     const tr=append(body,'tr','')
@@ -149,7 +149,7 @@ function renderDetails(card,{input,output,mode}) {
   const sceneLabels={supported:'장면에서 확인됨',unclear:'확인하기 어려움','needs-scenes':'추가 장면 필요',
     unavailable:'AI 확인 결과 없음',unattached:'첨부한 장면 없음'}
   detailTable(card,'문장별 장면 확인',['관찰 문장','영상 시점','판정','확인 내용'],(output.sceneChecks ?? []).map(check=>[
-    check.text,(check.seconds ?? []).map(second=>second+'초').join(', ') || '미표시',sceneLabels[check.status] ?? '—',check.detail || '—'
+    check.text,check.seconds?.length ? (check.automaticScene ? '자동 첨부 · ' : '')+check.seconds.map(second=>second+'초').join(', ') : '미표시',sceneLabels[check.status] ?? '—',check.detail || '—'
   ]))
 
   detailTable(card,'참고 자료와 발문 근거',['항목','내용'],[

@@ -1,5 +1,5 @@
 import { observationTypes } from './public/observation-types.js'
-import { observationFrame, observationMedia } from './observation-media.js'
+import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
 import { createAgent, practiceGuideVersion } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
@@ -96,6 +96,10 @@ function observationRows(entry,raw,text) {
   })
   return rows.every(row=>row?.text) && rows.map(row=>row.text).join('\n')===text ? rows : null
 }
+function attachCurrentScene(entry,records,text,second) {
+  if (entry.media!=='video' || entry.youtubeId || second===null || !text) return records
+  return rowsFor(records,text).map(row=>row.seconds.length ? row : {...row,seconds:[second],automaticScene:true})
+}
 function firstComparisonScenes(entry,records,first) {
   const attached = records?.find(row=>row.seconds.length===2)
   if (attached) return {text:attached.text,seconds:attached.seconds,source:'attached'}
@@ -112,20 +116,20 @@ async function checkAttachedScenes(organism,records) {
   if (!records) return undefined
   const entry = organisms[organism]
   if (entry.media!=='video' || entry.youtubeId) return undefined
-  const findings = records.map(({text,seconds},index)=>({index,text,seconds,status:seconds.length ? 'unavailable' : 'unattached',detail:''}))
+  const findings = records.map(({text,seconds,automaticScene},index)=>({index,text,seconds,automaticScene,status:seconds.length ? 'unavailable' : 'unattached',detail:''}))
   if (!agent) return findings
   const groups = []
   for (const row of findings.filter(row=>row.seconds.length)) {
-    const last = groups.at(-1)
-    if (last && last.rows.length<6 && new Set([...last.seconds,...row.seconds]).size<=3) {
-      row.seconds.forEach(second=>last.seconds.add(second))
-      last.rows.push(row)
-    } else groups.push({rows:[row],seconds:new Set(row.seconds)})
+    const seconds=[...row.seconds].sort((a,b)=>a-b)
+    const key=seconds.join(',')
+    const existing=groups.find(group=>group.key===key && group.rows.length<6)
+    if (existing) existing.rows.push(row)
+    else groups.push({key,rows:[row],seconds})
   }
   for (let offset=0;offset<groups.length;offset+=3) {
     await Promise.all(groups.slice(offset,offset+3).map(async group=>{
       try {
-        const images = await Promise.all([...group.seconds].map(second=>observationFrame(organism,second)))
+        const images = await observationTimeline(organism,group.seconds)
         const items = group.rows.map(({index,text,seconds})=>({index,text,seconds}))
         const reviewed = await agent.reviewScenes(entry.title,items,images)
         for (const row of group.rows) {
@@ -413,8 +417,9 @@ createServer(async (req,res) => {
       const id = randomUUID()
       const entry = organisms[raw.organism]
       const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
-      const records = observationRows(entry,raw.records,first)
-      if (raw.records!==undefined && !records) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const suppliedRecords = observationRows(entry,raw.records,first)
+      if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const records = attachCurrentScene(entry,suppliedRecords,first,videoStamp(entry,raw.sceneSecond))
       const sceneChecks = await checkAttachedScenes(raw.organism,records)
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
@@ -465,13 +470,14 @@ createServer(async (req,res) => {
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
       }
-      const records = observationRows(entry,raw.records,practiceNotes)
-      if (raw.records!==undefined && !records) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const suppliedRecords = observationRows(entry,raw.records,practiceNotes)
+      if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const records = attachCurrentScene(entry,suppliedRecords,practiceNotes,sceneSecond)
       const usesTime = type==='time' || type==='temporal'
       const pairedRecords = records && usesTime ? records.filter(row=>row.seconds.length===2) : undefined
       if (records && entry.media==='video' && !entry.youtubeId) {
-        const seconds = pairedRecords?.[0]?.seconds ?? (usesTime ? records.find(row=>row.seconds.length)?.seconds ?? []
-          : [...new Set(records.flatMap(row=>row.seconds))].slice(0,2))
+        const seconds = records.find(row=>row.seconds.length===2)?.seconds ??
+          records.find(row=>row.seconds.length)?.seconds ?? []
         marks={a:seconds[0] ?? null,b:seconds[1] ?? null}
         markedScenes=entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
       }
@@ -506,7 +512,7 @@ createServer(async (req,res) => {
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
           checkAttachedScenes(session.organism,records),
-          observationMedia(session.organism,media,previewMarks,sceneSecond,{onlyPair:usesTime}),
+          observationMedia(session.organism,media,previewMarks,sceneSecond),
           initialRatings(session,entry,firstRecord)
         ])
         const otherFocuses = practiceNotes ? [] : Object.entries(observationTypes).flatMap(([otherType,{label}])=>{
