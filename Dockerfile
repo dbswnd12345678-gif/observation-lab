@@ -11,4 +11,4 @@ COPY research ./research
 COPY public ./public
 ENV PORT=3000 DATA_DIR=/data PYTHONDONTWRITEBYTECODE=1
 EXPOSE 3000
-CMD ["sh", "-c", "exec uvicorn backend.app:app --host :: --port \"$PORT\""]
+CMD ["sh", "-c", "exec uvicorn backend.app:app --host 0.0.0.0 --port \"$PORT\""]
