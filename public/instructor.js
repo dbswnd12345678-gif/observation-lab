@@ -108,15 +108,18 @@ function detailTable(parent,title,columns,entries,style='teacher-detail-table') 
   }
 }
 
+function submittedObservation(input) {
+  return input.notes?.trim() || input.records?.map(row=>row.text).filter(Boolean).join('\n') || input.response || ''
+}
+
 function renderDetails(card,{input,output,mode}) {
   goalTable(card,output,input)
   const observationRows=[
     ['첫 관찰 기록',input.first],
-    ['보강한 기록',input.notes],
+    ['학생 관찰 제출',mode==='coach' ? submittedObservation(input) : null],
     ['학생 질문',input.help],
     ['도움이 필요한 점',output.difficulty],
     ['앞 발문',input.previous?.question],
-    ['발문에 보낸 관찰',input.response],
     ['Agent 답변',output.text],
     ['근거 확인',input.checks?.evidence],
     ['공통점과 변화',input.checks?.pattern]
@@ -193,7 +196,7 @@ el('teacher-form').onsubmit = async event => {
     const rows = await teacherRequest(authorization)
     status.textContent = `${rows.length}건`
     if (!rows.length) return
-    const columns=['상세','일시','학생','관찰 대상·활동','진행 상태']
+    const columns=['상세','일시','학생','관찰 대상·활동','학생 입력','진행 상태']
     const list=table(records,'관찰 기록 목록',columns,'teacher-records')
     for (const row of rows) {
       const type=observationTypes[row.input.practiceType]?.label
@@ -206,6 +209,9 @@ el('teacher-form').onsubmit = async event => {
       append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
       append(tr,'td',row.student.slice(0,8))
       append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
+      const studentInput=row.mode==='initial' ? row.input.first
+        : row.mode==='help' ? row.input.help : row.mode==='coach' ? submittedObservation(row.input) : ''
+      append(tr,'td',studentInput || '—')
       append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
       const detailRow=append(list,'tr','')
       detailRow.className='teacher-record-detail'
