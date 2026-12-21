@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { createAgent, practiceGuideVersion } from './observation-agent.js'
+import { createAgent, practiceGuideVersion, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { createServer } from 'node:http'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
@@ -484,22 +484,34 @@ createServer(async (req,res) => {
       const latest = parsedPractice(readType.get(student,session.id,type))
       const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
       if (!practiceNotes && !help && last) return send(res,200,publicPractice(last.id,last.output,last.input))
-      if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       if ((raw.previousId ?? null) !== (last?.id ?? null) || ((practiceNotes || help) && !last)) {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
       }
       const id = randomUUID()
+      const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
+      const debugTrace={version:1,requestType:mode,previousId:last?.id ?? null,
+        build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,steps:[]}
+      const input={activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,
+        help:help || undefined,parts,practiceType:type,media,scene,records}
+      const trace=debugTrace.steps
+      const saveFailure=()=>addRecord.run(id,student,new Date().toISOString(),'error',JSON.stringify(input),
+        JSON.stringify({origin:'error',text:'',debugTrace}))
+      if (!agent) {
+        trace.push({stage:'setup',operation:'createAgent',status:'failed',error:'agent_unavailable'})
+        saveFailure()
+        return send(res,503,{error:'AI 코치를 준비 중이에요.'})
+      }
       active.add(session.id)
       try {
         const learning=learningContext(session)
         if (help) {
           const selected=sceneSecond===null ? null : {a:sceneSecond}
-          const visuals=await observationMedia(session.organism,media,selected,sceneSecond)
+          const visuals=await traceStep(trace,'media','observationMedia',
+            ()=>observationMedia(session.organism,media,selected,sceneSecond), images=>({imageCount:images.length}))
+          input.visualEvidence=visuals.map(item=>item.label)
           const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene,visuals,learning,
-            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question})
-          const input={activity:session.id,organism:session.organism,first:session.first,notes:'',help,
-            practiceType:type,media,scene,visualEvidence:visuals.map(item=>item.label)}
-          addRecord.run(id,student,new Date().toISOString(),'help',JSON.stringify(input),JSON.stringify(output))
+            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,trace})
+          addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,debugTrace}))
           return send(res,200,publicPractice(id,output,input))
         }
         const firstRecord = readTurn.get(session.id,student)
@@ -511,9 +523,12 @@ createServer(async (req,res) => {
         const previewMarks = firstComparison
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
-          checkAttachedScenes(session.organism,records),
-          observationMedia(session.organism,media,previewMarks,sceneSecond),
-          initialRatings(session,entry,firstRecord)
+          traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records),
+            checks=>({scenes:checks?.map(({index,seconds,automaticScene,status})=>({index,seconds,automaticScene,status}))})),
+          traceStep(trace,'media','observationMedia',()=>observationMedia(session.organism,media,previewMarks,sceneSecond),
+            images=>({imageCount:images.length})),
+          traceStep(trace,'baseline','initialRatings',()=>initialRatings(session,entry,firstRecord),
+            ratings=>({recordCount:ratings.length,cached:Boolean(firstRecord && JSON.parse(firstRecord.output).ratings)}))
         ])
         const otherFocuses = practiceNotes ? [] : Object.entries(observationTypes).flatMap(([otherType,{label}])=>{
           if (otherType===type) return []
@@ -530,18 +545,17 @@ createServer(async (req,res) => {
             return evidence ? [[scope,evidence.text]] : []
           }))
         }
-        const output = await agent.practice({type,subject:entry.title,first:session.first,
+        Object.assign(input,{marks,markedScenes,visualEvidence:visuals.map(item=>item.label)})
+        const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
           notes:practiceNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,
             questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
-        const input = {activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,parts,media,marks,scene,markedScenes,
-          practiceType:type,records,visualEvidence:visuals.map(item=>item.label)}
         db.exec('BEGIN')
         try {
-          addRecord.run(id,student,new Date().toISOString(),practiceNotes ? 'coach' : 'guide',JSON.stringify(input),JSON.stringify({...output,sceneChecks}))
+          addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,sceneChecks,debugTrace}))
           if (practiceNotes) advanceSession.run(practiceNotes,id,session.id,student)
           db.exec('COMMIT')
         } catch (error) {
@@ -551,6 +565,12 @@ createServer(async (req,res) => {
         return send(res,200,publicPractice(id,{...output,sceneChecks},input))
       } catch (error) {
         console.error('Observation type practice failed:',error.message)
+        if (!trace.some(step=>step.status==='failed')) {
+          trace.push({stage:'request',operation:'POST /api/practice',status:'failed',error:'processing_error'})
+        }
+        try {saveFailure()} catch (saveError) {
+          console.error('Observation failure record could not be saved:',saveError.message)
+        }
         return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})
       } finally {active.delete(session.id)}
     }

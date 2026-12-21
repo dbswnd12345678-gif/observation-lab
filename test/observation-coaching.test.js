@@ -31,7 +31,7 @@ test('separates video count classification, verification and the next coaching g
   }})
   const base = {subject:'리마콩',type:'measurement',media:'video',visuals:[],
     first:text,initialRatings:[],learning:{recent:[]}}
-  const submit = (notes,previous,status) => agent.practice({...base,notes,previous,
+  const submit = (notes,previous,status,trace=[]) => agent.practice({...base,notes,previous,trace,
     rows:notes ? [{text:notes,seconds:status==='supported' ? [75] : []}] : [],
     sceneEvidence:notes ? [{index:0,text:notes,status}] : []})
 
@@ -41,7 +41,11 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')
 
-  const unverified = await submit(text,qualitative,'unattached')
+  const trace=[]
+  const unverified = await submit(text,qualitative,'unattached',trace)
+  assert.deepEqual(trace.map(step=>step.stage),['goal_selection','evaluation','goal_decision','response_selection'])
+  assert.equal(trace.at(-1).source,'server_fallback')
+  assert.equal(trace.at(-1).reason,'quantity_not_verified')
   assert.ok(unverified.ratings[0].types.includes('정량'))
   assert.equal(unverified.typeDecision.status,'deferred')
   assert.match(unverified.question,/장면.*첨부/)
@@ -59,5 +63,10 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(baseline.goals.objectivity.baseline.score,3)
   assert.equal(baseline.goals.objectivity.decision.status,'pending')
   assert.equal(baseline.goals.objectivity.achieved,null)
+  const achieved = await submit(text,baseline,'supported')
+  assert.equal(achieved.nextGoal,'depth')
+  assert.match(achieved.transition,/객관도 목표를 달성했어요.*관찰 수준을 높여/)
+  const followUp = await submit(text,achieved,'supported')
+  assert.equal(followUp.transition,'')
   assert.ok(requests.every(call=>['observation_evaluation','observation_coaching'].includes(call.name)))
 })

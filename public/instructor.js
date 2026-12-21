@@ -13,7 +13,7 @@ function append(parent,tag,text) {
 }
 const decisionLabels={pending:'판정 대기',deferred:'판정 보류',met:'이번에 달성',retained:'이전 달성 유지',unmet:'이번에는 미달성'}
 const stageLabels={ready:'첫 발문',partial:'진행 중',met:'목표 달성',deferred:'판정 보류'}
-const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',help:'질문·도움 요청',report:'보고서',initial:'첫 관찰'}
+const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',help:'질문·도움 요청',report:'보고서',initial:'첫 관찰',error:'처리 실패'}
 const axisLabels={objectivity:'객관도',depth:'관찰 수준'}
 const unrecorded='저장된 정보 없음'
 
@@ -116,7 +116,7 @@ function renderDetails(card,{input,output,mode}) {
   goalTable(card,output,input)
   const observationRows=[
     ['첫 관찰 기록',input.first],
-    ['학생 관찰 제출',mode==='coach' ? submittedObservation(input) : null],
+    ['학생 관찰 제출',['coach','error'].includes(mode) ? submittedObservation(input) : null],
     ['학생 질문',input.help],
     ['도움이 필요한 점',output.difficulty],
     ['앞 발문',input.previous?.question],
@@ -168,6 +168,23 @@ function renderDetails(card,{input,output,mode}) {
     ['MCP 학생 이력 조회',typeof output.historyUsed==='boolean' ? (output.historyUsed ? '조회함' : '조회하지 않음') : null]
   ].filter(([,value])=>value!=null && value!==false && value!==''))
 
+  const trace=output.debugTrace
+  if (trace?.steps?.length) {
+    detailTable(card,'실행 기록 정보',['항목','내용'],[
+      ['요청 종류',modeLabels[trace.requestType] ?? trace.requestType],
+      ['직전 응답 ID',trace.previousId],['배포 커밋',trace.build]
+    ])
+    const stepLabels={goal_selection:'목표 선택',scene_check:'장면 검토',media:'자료 준비',baseline:'출발 기록',
+      document_selection:'문서 선택',evaluation:'관찰 진단',goal_decision:'목표 판정',coaching:'후속 발문 생성',
+      help_response:'도움 답변 생성',response_selection:'최종 응답 선택',setup:'Agent 준비',request:'요청 처리'}
+    const stepStatuses={started:'시작',completed:'완료',failed:'실패'}
+    detailTable(card,'Agent 실행 순서',['단계','코드 경로','상태','시간(ms)','분기와 근거'],
+      trace.steps.map(({stage,operation,status,durationMs,...details},index)=>[
+        `${index+1}. ${stepLabels[stage] ?? stage}`,operation,stepStatuses[status] ?? status,
+        durationMs,JSON.stringify(details,null,2)
+      ]))
+  }
+
   const documents=(output.documentReferences ?? []).map(({id,title,version})=>[id,title,version])
   if (legacy?.versions && !documents.length) {
     documents.push(...Object.entries(legacy.versions).map(([id,version])=>[id,null,version]))
@@ -210,7 +227,8 @@ el('teacher-form').onsubmit = async event => {
       append(tr,'td',row.student.slice(0,8))
       append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
       const studentInput=row.mode==='initial' ? row.input.first
-        : row.mode==='help' ? row.input.help : row.mode==='coach' ? submittedObservation(row.input) : ''
+        : ['help','error'].includes(row.mode) && row.input.help ? row.input.help
+          : ['coach','error'].includes(row.mode) ? submittedObservation(row.input) : ''
       append(tr,'td',studentInput || '—')
       append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
       const detailRow=append(list,'tr','')
