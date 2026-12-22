@@ -166,7 +166,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .goal-notice h3{margin:0;font-size:1.05rem}
 .goal-notice p{margin:6px 0 0}
 .practice-actions,.student-access-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-#help-form{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#f7faf5}
+#practice-composer{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;background:#f7faf5}
 .student-access{max-width:480px;margin:28px auto}
 .student-access h1{font-size:2rem;margin:0 0 18px}
 .student-access label{display:block;margin:8px 0 4px}
@@ -174,3 +174,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .student-access p{margin:12px 0 0}
 #student-profile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
 #student-session-status:empty,#student-access-status:empty{display:none}
+
+#practice-composer .practice-actions{margin:0 0 12px}
+#practice-composer [aria-pressed=true]{background:var(--green);color:white}
+#practice-composer > button[type=submit]{margin-top:12px}

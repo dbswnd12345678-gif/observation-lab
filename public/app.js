@@ -53,7 +53,6 @@ function saveRecordDraft(kind) {
     state.first=recordText(kind)
     state.firstRecords=rows
   } else state.typeDrafts[state.type]=rows
-  if (kind!=='first') renderReuseButton()
 }
 function sceneLabel(second) {
   const chapter=chapterAt(organisms[organism],second)
@@ -136,22 +135,6 @@ function renderSceneTools(field,kind) {
     }
   }
 }
-function renderSceneChecks(panel,checks) {
-  panel.replaceChildren()
-  panel.hidden=!checks?.length
-  if (!checks?.length) return
-  append(panel,'h3','문장별 장면 확인')
-  const statuses={supported:'장면에서 확인됨',unclear:'확인하기 어려움','needs-scenes':'추가 장면 필요',
-    unavailable:'AI 확인 결과 없음',unattached:'첨부한 장면 없음'}
-  const list=append(panel,'ol','')
-  for (const item of checks) {
-    const row=append(list,'li','')
-    append(row,'strong',statuses[item.status])
-    append(row,'p',item.text)
-    if (item.seconds.length) append(row,'small',(item.automaticScene ? '제출 시점 자동 첨부 · ' : '')+item.seconds.map(sceneLabel).join(' · '))
-    if (item.detail) append(row,'p',item.detail)
-  }
-}
 function updateEntryLabels(kind) {
   const rows = [...el(kind+'-entries').children]
   rows.forEach((row,index)=>{
@@ -228,12 +211,6 @@ function nextPracticeType() {
 }
 function fillPracticeFields(type) {
   loadEntries('notes',state.typeDrafts[type] ?? '')
-}
-function renderReuseButton() {
-  const turn=state.practices[state.type]
-  const drafts=state.typeDrafts[state.type]
-  el('reuse-record').hidden=state.finished || turn?.status==='met' || !turn?.notes || Boolean(drafts?.some(row=>row.text || row.seconds.length))
-  el('reuse-record').disabled=busy
 }
 const goalNames={type:'관찰 유형',objectivity:'객관도',depth:'관찰 수준'}
 
@@ -347,12 +324,6 @@ function renderConversation() {
     append(title,'span',turn.status==='met' ? '🎉' : turn.notes || turn.help ? '💬' : '🔎').setAttribute('aria-hidden','true')
     title.append(turn.help ? '관찰 AI Agent · 질문 답변' : turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     renderAgentMessage(agent,turn)
-    const attachedChecks=turn.sceneChecks?.filter(check=>check.seconds.length)
-    if (attachedChecks?.length) {
-      const details=append(agent,'details','')
-      append(details,'summary','첨부 장면 확인')
-      renderSceneChecks(append(details,'div',''),attachedChecks)
-    }
   }
 }
 
@@ -508,16 +479,18 @@ function render() {
   el('activity-layout').classList.toggle('report-layout',state.step===3)
   el('activity-layout').classList.toggle('report-with-media',state.step===3 && Boolean(state.showReportMaterial))
   if (state.step===3) renderReport()
-  renderReuseButton()
-  el('coach').disabled=notesLocked || !connected
-  el('coach').hidden=state.finished || turn?.status==='met'
-  el('student-logout').disabled=busy
-  el('ask-help').hidden=state.finished || !turn
+  const questionMode=Boolean(state.helpOpen || turn?.status==='met')
+  el('practice-composer').hidden=state.finished || !turn
+  el('observation-fields').hidden=questionMode
+  el('question-fields').hidden=!questionMode
+  el('choose-observation').disabled=notesLocked
+  el('choose-observation').setAttribute('aria-pressed',String(!questionMode))
   el('ask-help').disabled=busy || !connected
-  el('send-help').disabled=busy || !connected
-  el('help-form').hidden=state.finished || !turn || !state.helpOpen
-  el('ask-help').setAttribute('aria-expanded',String(!el('help-form').hidden))
-  el('notes-entries').hidden=state.finished || turn?.status==='met'
+  el('ask-help').setAttribute('aria-pressed',String(questionMode))
+  el('coach').textContent=questionMode ? '질문 보내기' : '관찰 보내기'
+  el('coach').disabled=busy || !connected || (!questionMode && notesLocked)
+  el('help-question').disabled=busy
+  el('student-logout').disabled=busy
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
@@ -537,7 +510,6 @@ function render() {
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
   el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
-  renderSceneChecks(el('first-scene-checks'),state.firstSceneChecks)
   el('activity-status').textContent=state.status || ''
 
 }
@@ -735,35 +707,33 @@ async function enterPractice(type) {
   if (connected && !state.finished && !state.practices[type]) await requestPractice()
 }
 el('retry-guide').onclick=()=>perform(()=>requestPractice())
-el('reuse-record').onclick=()=>{
-  const turn=state.practices[state.type]
-  const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
-  state.typeDrafts[state.type]=state.type==='part'
-    ? [{text:rows.map(row=>row.text).join(' '),seconds:[...new Set(rows.flatMap(row=>row.seconds))].slice(0,2)}]
-    : rows
-  fillPracticeFields(state.type)
-  renderReuseButton()
-  el('notes-entries').querySelector('textarea').focus()
-}
-el('coach').onclick=()=>{
-  const notes=validatedRecords('notes')
-  if (!notes) return
-  return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
+el('choose-observation').onclick=()=>{
+  state.helpOpen=false
+  render()
+  el('notes-entries').querySelector('textarea')?.focus()
 }
 el('ask-help').onclick=()=>{
-  state.helpOpen=!state.helpOpen
+  state.helpOpen=true
   render()
-  if (state.helpOpen) el('help-question').focus()
+  el('help-question').focus()
 }
-el('help-form').onsubmit=event=>{
+el('practice-composer').onsubmit=event=>{
   event.preventDefault()
+  if (el('coach').disabled) return
+  if (el('question-fields').hidden) {
+    const notes=validatedRecords('notes')
+    if (!notes) return
+    return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
+  }
   const field=el('help-question')
   const help=field.value.trim()
-  if (!help) return
+  if (!help) {
+    field.focus()
+    return
+  }
   return perform(async()=>{
     await requestPractice('',undefined,help)
     field.value=''
-    state.helpOpen=false
   })
 }
 el('report-diagnosis').onclick=()=>{

@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=observation-intro">
-<script type="module" src="/app.js?v=contextual-coaching"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=practice-composer">
+<script type="module" src="/app.js?v=practice-composer"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -65,21 +65,24 @@
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
 <div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2>
 <p id="media-scope"></p>
-<details id="first-record-details"><summary>첫 관찰 기록</summary><pre id="first-review"></pre><div id="first-scene-checks"></div></details>
+<details id="first-record-details"><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <section id="practice-history" aria-label="이 유형의 대화 기록"></section>
 <p id="coach-pending" class="muted" role="status" hidden></p>
 <button id="retry-guide" class="quiet" hidden>AI 발문 다시 받기</button>
+<form id="practice-composer" hidden>
+<div class="practice-actions" role="group" aria-label="입력 종류">
+<button id="choose-observation" type="button" class="quiet" aria-pressed="true">관찰 제출</button>
+<button id="ask-help" type="button" class="quiet" aria-pressed="false">질문·도움 요청</button>
+</div>
+<div id="observation-fields">
 <div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
 <button id="notes-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button>
-<button id="reuse-record" type="button" class="quiet" hidden>직전 기록 불러오기</button>
-<div class="practice-actions">
-<button id="coach" type="button">관찰 제출</button>
-<button id="ask-help" type="button" class="quiet" aria-controls="help-form" aria-expanded="false">질문·도움 요청</button>
 </div>
-<form id="help-form" hidden>
+<div id="question-fields" hidden>
 <label for="help-question">무엇이 궁금하거나 어려운가요?</label>
-<textarea id="help-question" required maxlength="1000" rows="3" placeholder="예: 화면이 흐려서 세기 어려워요. 어떻게 관찰하면 될까요?"></textarea>
-<button id="send-help" type="submit">질문 보내기</button>
+<textarea id="help-question" maxlength="1000" rows="3"></textarea>
+</div>
+<button id="coach" type="submit">관찰 보내기</button>
 </form>
 </div>
 <div data-panel="3" hidden><h2>AI 관찰 보고서</h2>
