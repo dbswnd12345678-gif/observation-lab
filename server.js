@@ -38,6 +38,7 @@ const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
   '/instructor':['instructor.html','text/html; charset=utf-8'], '/instructor.js':['instructor.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
+  '/measurement-tool.js':['measurement-tool.js','text/javascript; charset=utf-8'],
   '/style.css':['style.css','text/css; charset=utf-8'], '/organisms.js':['organisms.js','text/javascript; charset=utf-8'],
   ...Object.fromEntries(Object.entries(organisms).flatMap(([id,entry])=>[
     ...(entry.media !== 'video' ? [[`/${id}.jpg`,[`${id}.jpg`,'image/jpeg']]] : []),
@@ -174,7 +175,7 @@ function publicPractice(id,output,input) {
   }))
   return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
     nextGoal:output.nextGoal,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
-    scene:input.scene,records:input.records,sceneChecks:output.sceneChecks}
+    scene:input.scene,records:input.records}
 }
 function publicReport(report,first,later=[]) {
   const publicRating=({text,objectivity,depth,types})=>({text,objectivity:objectivity ?? null,depth:depth ?? null,types:types ?? []})
@@ -399,7 +400,6 @@ createServer(async (req,res) => {
     const {draft,...checks} = Object.fromEntries(readChecks.all(row.id).map(c=>[c.kind,c.notes]))
     const initial = readTurn.get(row.id,student)
     const initialInput = initial ? JSON.parse(initial.input) : {}
-    const initialOutput = initial ? JSON.parse(initial.output) : {}
     const scene = used?.scene ?? initialInput.scene
     const practiceHistory = {}
     const practices = {}
@@ -414,7 +414,7 @@ createServer(async (req,res) => {
     }
     const savedReport = report ? JSON.parse(report.output) : null
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
-      checks,practiceType,firstRecords:initialInput.records,firstSceneChecks:initialOutput.sceneChecks,
+      checks,practiceType,firstRecords:initialInput.records,
       practices,practiceHistory,
       ...(turn ? {media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
@@ -431,10 +431,10 @@ createServer(async (req,res) => {
         return send(res,400,{error:'관찰 대상과 첫 기록을 확인해 주세요.'})
       }
       const id = randomUUID()
+      const entry = organisms[raw.organism]
       if (raw.measurement!==undefined && !measurementVisual(raw.measurement,entry)) {
         return send(res,400,{error:'측정 장면을 확인해 주세요.'})
       }
-      const entry = organisms[raw.organism]
       const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
       const suppliedRecords = observationRows(entry,raw.records,first)
       if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
@@ -444,7 +444,7 @@ createServer(async (req,res) => {
       addRecord.run(id,student,new Date().toISOString(),'initial',
         JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records,measurement:raw.measurement}),
         JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[],sceneChecks}))
-      return send(res,201,{id,first,latest:first,firstRecords:records,firstSceneChecks:sceneChecks})
+      return send(res,201,{id,first,latest:first,firstRecords:records})
     }
     const session = typeof raw.activity === 'string' ? readSession.get(raw.activity,student) : null
     if (!session) return send(res,404,{error:'처음 관찰 기록을 먼저 제출해 주세요.'})
@@ -507,11 +507,11 @@ createServer(async (req,res) => {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
       }
       const id = randomUUID()
+      const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
       const measured=measurementVisual(raw.measurement,entry)
       if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
         return send(res,400,{error:'측정 장면을 확인해 주세요.'})
       }
-      const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
       const debugTrace={version:1,requestType:mode,previousId:last?.id ?? null,
         build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,steps:[]}
       const input={activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,
@@ -578,7 +578,7 @@ createServer(async (req,res) => {
           rows:rowsFor(records,practiceNotes),
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,
-            questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
+            sceneChecks:last.output.sceneChecks,questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
         db.exec('BEGIN')
         try {
           addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,sceneChecks,debugTrace}))
@@ -620,7 +620,7 @@ createServer(async (req,res) => {
             const type=observationTypes[input.practiceType]?.label ?? '다시 관찰'
             const ratings=output.ratings ?? await agent.diagnoseRecords({subject:entry.title,media,
               rows:rowsFor(input.records,input.notes),sceneEvidence:output.sceneChecks})
-            return {type,notes:input.notes,ratings,goals:output.goals,sceneChecks:output.sceneChecks}
+            return {type,notes:input.notes,ratings,goals:output.goals}
           }))
           later.push(...batch)
         }
