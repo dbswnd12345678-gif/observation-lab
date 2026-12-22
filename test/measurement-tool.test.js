@@ -10,8 +10,9 @@ test('previews and attaches measurements from two frozen frames', t=>{
     getBoundingClientRect:()=>({left:0,top:0,width:200,height:100}),
     toDataURL:()=> 'data:image/jpeg;base64,test'
   }
+  const secondCanvas={...canvas}
   const video={videoWidth:400,videoHeight:200,readyState:2,currentTime:12.345,pause:t.mock.fn()}
-  const elements={'angle-canvas':canvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{},'measurement-scene-guide':{},
+  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{},'measurement-scene-guide':{},
     'measurement-confirm-scene':{},'measurement-cancel-scene':{},video}
   const previousDocument=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
@@ -43,7 +44,7 @@ test('previews and attaches measurements from two frozen frames', t=>{
   canvas.onpointermove(event(50,20))
   assert.equal(fillText.mock.calls.at(-1).arguments[0],'20 px')
   elements['angle-attach'].onclick()
-  const first={jpeg:'test',second:12.345,measurements:[
+  const first={jpeg:'test',second:12,measurements:[
     {kind:'angle',value:90},{kind:'length',value:150},{kind:'length',value:40}
   ]}
   assert.deepEqual(tool.attachments,[first])
@@ -54,8 +55,11 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.equal(video.pause.mock.callCount(),1)
   elements['measurement-confirm-scene'].onclick()
   assert.equal(video.pause.mock.callCount(),2)
-  canvas.onclick(event(10,20))
-  canvas.onclick(event(50,20))
+  assert.equal(canvas.hidden,false)
+  assert.equal(secondCanvas.hidden,false)
+  canvas.onclick(event(25,40))
+  secondCanvas.onclick(event(10,20))
+  secondCanvas.onclick(event(50,20))
   elements['angle-attach'].onclick()
   const second={jpeg:'test',second:25,measurements:[{kind:'length',value:80}]}
   assert.deepEqual(tool.attachments,[first,second])
@@ -67,4 +71,6 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.deepEqual(tool.attachments,[second])
   tool.clear()
   assert.deepEqual(tool.attachments,[])
+  assert.equal(canvas.hidden,true)
+  assert.equal(secondCanvas.hidden,true)
 })

@@ -5,9 +5,11 @@ const prompts={
 const maxMeasurements=32
 
 export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
-  const canvas=el('angle-canvas')
+  const firstCanvas=el('angle-canvas')
+  const secondCanvas=el('second-measurement-canvas')
+  let canvas=firstCanvas
   const frame=document.createElement('canvas')
-  const context=canvas.getContext('2d')
+  let context=canvas.getContext('2d')
   const status=el('angle-status')
   const attach=el('angle-attach')
   const clearButton=el('angle-clear')
@@ -24,7 +26,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   let sourceWidth
   let sourceHeight
   const attachedScenes=new Map()
-  const attachments=()=>[...attachedScenes.values()].sort((a,b)=>a.second-b.second)
+  const attachments=()=>[...attachedScenes.values()]
 
   function resetScene() {
     points.length=0
@@ -35,6 +37,9 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
 
   function clear() {
     resetScene()
+    firstCanvas.hidden=secondCanvas.hidden=true
+    canvas=firstCanvas
+    context=canvas.getContext('2d')
     picker.hidden=true
     firstScene=undefined
     attachedScenes.clear()
@@ -56,7 +61,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
         return
       }
       if (source===video) video.pause()
-      second=source===video ? Math.round(video.currentTime*1000)/1000 : null
+      second=source===video ? Math.floor(video.currentTime) : null
       sourceWidth=width
       sourceHeight=height
       const scale=Math.min(1,1024/Math.max(width,height))
@@ -188,20 +193,22 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   }
   el('measurement-confirm-scene').onclick=()=>{
     const video=el('video')
-    if (video.seeking || video.readyState<2 || Math.round(video.currentTime*1000)/1000===firstScene.second) {
+    if (video.seeking || video.readyState<2 || Math.floor(video.currentTime)===firstScene.second) {
       pickerGuide.textContent='영상 재생 막대를 움직여 첫 장면과 다른 시점을 고른 뒤 다시 눌러 주세요.'
       return
     }
     picker.hidden=true
+    points.length=0
+    redraw()
+    canvas=secondCanvas
+    context=canvas.getContext('2d')
     resetScene()
     attach.textContent='두 장면을 관찰 기록에 넣기'
     start(mode)
   }
   el('ruler-start').onclick=()=>start('length')
   el('angle-start').onclick=()=>start('angle')
-  canvas.onpointermove=event=>redraw(pointAt(event))
-  canvas.onpointerleave=()=>redraw()
-  canvas.onclick=event=>{
+  function selectPoint(event) {
     if (!picker.hidden || measurements.length===maxMeasurements) return
     const point=pointAt(event)
     if (!point) return
@@ -221,6 +228,12 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
       status.textContent=`${valueLabel(result)}를 기록했어요.${next}`
     } else status.textContent=prompts[mode][points.length]
     redraw()
+  }
+
+  for (const surface of [firstCanvas,secondCanvas]) {
+    surface.onpointermove=event=>{if (surface===canvas && picker.hidden) redraw(pointAt(event))}
+    surface.onpointerleave=()=>{if (surface===canvas && picker.hidden) redraw()}
+    surface.onclick=event=>{if (surface===canvas) selectPoint(event)}
   }
 
   attach.onclick=()=>{
