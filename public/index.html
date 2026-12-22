@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=measurement-preview">
-<script type="module" src="/app.js?v=measurement-preview"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=two-measurement-scenes">
+<script type="module" src="/app.js?v=two-measurement-scenes"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -48,6 +48,7 @@
 <button id="ruler-start" type="button">자</button>
 <button id="angle-start" type="button">각도기</button>
 <button id="angle-attach" type="button" hidden disabled>측정 장면 첨부하기</button>
+<button id="measurement-new-scene" type="button" hidden>다른 영상 장면 재기</button>
 <button id="angle-clear" type="button" hidden>측정 지우기</button>
 </div>
 <canvas id="angle-canvas" hidden aria-label="측정 장면"></canvas>
@@ -70,10 +71,7 @@
 </ol>
 <p id="first-scene-guide" hidden></p>
 <div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
-<figure id="first-measurement" class="measurement-attachment" hidden>
-<img alt="확정한 길이와 각도가 표시된 관찰 장면">
-<figcaption>첨부한 측정 장면</figcaption>
-</figure>
+<div id="first-measurement" aria-label="첨부한 측정 장면" hidden></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
 <div data-panel="2" hidden><h2 id="type-title">유형별 관찰</h2>
 <p id="media-scope"></p>
@@ -88,10 +86,7 @@
 </div>
 <div id="observation-fields">
 <div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
-<figure id="notes-measurement" class="measurement-attachment" hidden>
-<img alt="확정한 길이와 각도가 표시된 관찰 장면">
-<figcaption>첨부한 측정 장면</figcaption>
-</figure>
+<div id="notes-measurement" aria-label="첨부한 측정 장면" hidden></div>
 </div>
 <div id="question-fields" hidden>
 <label for="help-question">무엇이 궁금하거나 어려운가요?</label>

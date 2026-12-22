@@ -11,6 +11,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   const status=el('angle-status')
   const attach=el('angle-attach')
   const clearButton=el('angle-clear')
+  const newScene=el('measurement-new-scene')
   const points=[]
   const measurements=[]
   const labelBoxes=[]
@@ -18,15 +19,20 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   let mode='angle'
   let sourceWidth
   let sourceHeight
-  let attachment
+  const attachedScenes=new Map()
+  const attachments=()=>[...attachedScenes.values()].sort((a,b)=>a.second-b.second)
 
-  function clear() {
+  function resetScene() {
     points.length=0
     measurements.length=0
-    attachment=undefined
-    onAttachmentChange()
-    canvas.hidden=attach.hidden=clearButton.hidden=status.hidden=true
+    canvas.hidden=attach.hidden=clearButton.hidden=newScene.hidden=status.hidden=true
     attach.disabled=true
+  }
+
+  function clear() {
+    resetScene()
+    attachedScenes.clear()
+    onAttachmentChange([])
   }
 
   function start(tool) {
@@ -51,6 +57,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
       canvas.height=frame.height=Math.max(1,Math.round(height*scale))
       frame.getContext('2d').drawImage(source,0,0,frame.width,frame.height)
       canvas.hidden=attach.hidden=clearButton.hidden=false
+      newScene.hidden=source!==video
     }
     redraw()
     status.textContent=measurements.length===maxMeasurements
@@ -138,14 +145,23 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   function redraw(hover,showDraft=true) {
     context.drawImage(frame,0,0)
     labelBoxes.length=0
-    measurements.forEach((result,index)=>drawMeasurement(result,`${index+1}. ${valueLabel(result)}`))
+    measurements.forEach(result=>drawMeasurement(result,valueLabel(result)))
     if (!showDraft) return
     if (hover && points.length===prompts[mode].length-1 && distinct(hover)) {
       const preview=measure(mode,[...points,hover])
-      drawMeasurement(preview,`예상 ${valueLabel(preview)}`,true)
+      drawMeasurement(preview,valueLabel(preview),true)
     } else if (points.length) drawLine(points,'#fff')
   }
 
+  newScene.onclick=()=>{
+    const video=el('video')
+    if (video.seeking || video.readyState<2 || Math.round(video.currentTime*1000)/1000===second) {
+      status.textContent='영상에서 다른 재생 시점을 선택한 뒤 다시 눌러 주세요.'
+      return
+    }
+    resetScene()
+    start(mode)
+  }
   el('ruler-start').onclick=()=>start('length')
   el('angle-start').onclick=()=>start('angle')
   canvas.onpointermove=event=>redraw(pointAt(event))
@@ -163,17 +179,19 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
       const result=measure(mode,[...points])
       measurements.push(result)
       points.length=0
-      attachment=undefined
-      onAttachmentChange()
       attach.disabled=false
       const next=measurements.length<maxMeasurements ? ' 계속 측정하려면 다음 첫 점을 선택하세요.' : ''
-      status.textContent=`${measurements.length}번 측정은 ${valueLabel(result)}입니다.${next}`
+      status.textContent=`${valueLabel(result)}를 기록했어요.${next}`
     } else status.textContent=prompts[mode][points.length]
     redraw()
   }
 
   attach.onclick=()=>{
     if (!measurements.length) return
+    if (attachedScenes.size===2 && !attachedScenes.has(second)) {
+      status.textContent='측정 장면은 두 장까지 첨부할 수 있어요. 관찰 기록 아래에서 기존 장면을 삭제할 수 있습니다.'
+      return
+    }
     redraw(undefined,false)
     const jpeg=canvas.toDataURL('image/jpeg',.75).split(',')[1]
     redraw()
@@ -181,11 +199,19 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
       status.textContent='측정 장면을 첨부할 수 없습니다.'
       return
     }
-    attachment={jpeg,second,measurements:measurements.map(({kind,value})=>({kind,value}))}
-    onAttachmentChange(attachment)
+    attachedScenes.set(second,{jpeg,second,measurements:measurements.map(({kind,value})=>({kind,value}))})
+    onAttachmentChange(attachments())
     status.textContent=`측정값 ${measurements.length}개가 표시된 장면을 첨부했어요.`
     attach.disabled=true
   }
-  clearButton.onclick=clear
-  return {clear,get attachment() {return attachment}}
+  clearButton.onclick=resetScene
+  return {
+    clear,
+    removeAttachment(second) {
+      attachedScenes.delete(second)
+      if (!canvas.hidden && measurements.length) attach.disabled=false
+      onAttachmentChange(attachments())
+    },
+    get attachments() {return attachments()}
+  }
 }

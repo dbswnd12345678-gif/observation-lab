@@ -1,24 +1,36 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool } from './measurement-tool.js?v=measurement-preview'
+import { createMeasurementTool } from './measurement-tool.js?v=two-measurement-scenes'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const measurementTool = createMeasurementTool(el,renderMeasurementAttachment)
-let measurementPreviewUrl
+const measurementPreviewUrls=[]
 
-function renderMeasurementAttachment(attachment) {
-  if (measurementPreviewUrl) URL.revokeObjectURL(measurementPreviewUrl)
-  measurementPreviewUrl=undefined
+function renderMeasurementAttachment(attachments) {
+  measurementPreviewUrls.splice(0).forEach(url=>URL.revokeObjectURL(url))
   for (const kind of ['first','notes']) {
     const preview=el(kind+'-measurement')
     preview.hidden=true
-    preview.querySelector('img').removeAttribute('src')
+    preview.replaceChildren()
   }
-  if (!attachment) return
-  const bytes=Uint8Array.from(atob(attachment.jpeg),character=>character.charCodeAt(0))
-  measurementPreviewUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+  if (!attachments.length) return
   const preview=el(state.step===1 ? 'first-measurement' : 'notes-measurement')
-  preview.querySelector('img').src=measurementPreviewUrl
+  for (const attachment of attachments) {
+    const figure=append(preview,'figure','')
+    figure.className='measurement-attachment'
+    const image=append(figure,'img','')
+    image.alt='확정한 측정값이 표시된 관찰 장면'
+    const bytes=Uint8Array.from(atob(attachment.jpeg),character=>character.charCodeAt(0))
+    image.src=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+    measurementPreviewUrls.push(image.src)
+    const caption=append(figure,'figcaption',attachment.second===null
+      ? '첨부한 측정 사진' : `첨부한 측정 장면 · ${attachment.second}초`)
+    const remove=append(caption,'button','삭제')
+    remove.type='button'
+    remove.className='quiet'
+    remove.setAttribute('aria-label',caption.firstChild.textContent+' 삭제')
+    remove.onclick=()=>measurementTool.removeAttachment(attachment.second)
+  }
   preview.hidden=false
 }
 const steps = [...document.querySelectorAll('[data-step]')]
@@ -62,6 +74,15 @@ const recordLimit = {first:1500,notes:2500}
 function recordRows(kind) {
   const fields = [...el(kind+'-entries').querySelectorAll('textarea')]
   return fields.map(field=>({text:field.value.trim().replace(/\s*\r?\n\s*/g,' '),seconds:[...(attachments.get(field) ?? [])]}))
+}
+function observationSubmission(kind) {
+  const records=recordRows(kind).filter(row=>row.text)
+  const measurement=measurementTool.attachments
+  if (records.length===1 && !records[0].seconds.length) {
+    records[0].seconds=[...new Set(measurement.filter(scene=>scene.second!==null)
+      .map(scene=>Math.min(Math.floor(scene.second),organisms[organism].maxSecond)))]
+  }
+  return {records,measurement}
 }
 function recordText(kind) {
   return recordRows(kind).map(row=>row.text).filter(Boolean).join('\n')
@@ -668,7 +689,7 @@ el('next').onclick=()=> {
     const first=validatedRecords('first')
     if (!first) return
     return perform(async()=>{
-      Object.assign(state,await api('/api/start',{first,organism,measurement:measurementTool.attachment,records:recordRows('first').filter(row=>row.text),sceneSecond:activeVideoSecond()}))
+      Object.assign(state,await api('/api/start',{first,organism,...observationSubmission('first'),sceneSecond:activeVideoSecond()}))
       learner.activities[organism]={id:state.id,finished:false}
       state.unlocked = 2
       el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))
@@ -697,12 +718,12 @@ function activeVideoSecond() {
 function currentInput() {
   return {activity:state.id,media:state.media,sceneSecond:activeVideoSecond()}
 }
-async function requestPractice(notes='',records,help) {
+async function requestPractice(notes='',submission,help) {
   state.coachPending=true
   render()
   try {
     const previousId=state.practices[state.type]?.id
-    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,help,previousId,measurement:notes ? measurementTool.attachment : undefined})
+    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,...submission,help,previousId})
     if (!help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {
@@ -748,7 +769,7 @@ el('practice-composer').onsubmit=event=>{
   if (el('question-fields').hidden) {
     const notes=validatedRecords('notes')
     if (!notes) return
-    return perform(()=>requestPractice(notes,recordRows('notes').filter(row=>row.text)))
+    return perform(()=>requestPractice(notes,observationSubmission('notes')))
   }
   const field=el('help-question')
   const help=field.value.trim()
