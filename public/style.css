@@ -181,3 +181,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 #angle-tools{justify-content:flex-start;flex-wrap:wrap}
 #angle-canvas{display:block;width:100%;max-height:530px;object-fit:contain;cursor:crosshair;background:#15211c}
+
+.measurement-attachment{max-width:360px;margin:12px 0}
+.measurement-attachment img{border-radius:8px}
+.measurement-attachment figcaption{margin-top:4px;font-size:.85rem}

@@ -262,16 +262,19 @@ function authorized(req) {
 function measurementVisual(measurement,entry) {
   if (!measurement || entry.youtubeId) return null
   const {jpeg,kind,value,second}=measurement
+  const measurements=measurement.measurements ?? [{kind,value}]
   if (typeof jpeg!=='string' || jpeg.length>480000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg) ||
-      !Number.isFinite(value) || value<0 ||
-      (kind==='angle' ? value>180 : kind!=='length' || !Number.isInteger(value) || value>16384)) return null
+      !Array.isArray(measurements) || !measurements.length || measurements.length>32 ||
+      measurements.some(item=>!item || !Number.isFinite(item.value) || item.value<0 ||
+        (item.kind==='angle' ? item.value>180 : item.kind!=='length' || !Number.isInteger(item.value) || item.value>16384))) return null
   if (entry.media==='video' ? (!Number.isFinite(second) || second<0 || second>=entry.maxSecond+1) : second!==null) return null
   const bytes=Buffer.from(jpeg,'base64')
   if (bytes[0]!==255 || bytes[1]!==216 || bytes.at(-2)!==255 || bytes.at(-1)!==217) return null
   const time=second===null ? '' : ` · 영상 ${second}초`
-  const label=kind==='angle' ? `화면상 각도 ${value}° · 두 번째 점이 꼭짓점`
-    : `원본 이미지에서 두 점 사이 길이 ${value} px`
-  return {bytes,detail:'high',label:`학생이 표시한 측정 · ${label}${time}`}
+  const labels=measurements.map(({kind,value},index)=>kind==='angle'
+    ? `${index+1}번 화면상 각도 ${value}° (두 번째 점이 꼭짓점)`
+    : `${index+1}번 원본 이미지에서 두 점 사이 길이 ${value} px`)
+  return {bytes,detail:'high',label:`학생이 표시한 측정 · ${labels.join(' / ')}${time}`}
 }
 async function body(req,maxLength=25000) {
   const chunks = []
@@ -288,7 +291,7 @@ createServer(async (req,res) => {
   const url = new URL(req.url,'http://localhost')
   const {pathname:path} = url
   res.setHeader('X-Content-Type-Options','nosniff')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; object-src 'none'; frame-src https://www.youtube.com; frame-ancestors 'none'; base-uri 'none'")
   if (req.method === 'GET' && path === '/health') return send(res,200,{ok:true})
   if (path==='/api/learner' && req.method==='GET') return send(res,200,learnerProfile(currentLearner(req)))
   if (path==='/api/learner' && req.method==='POST') {

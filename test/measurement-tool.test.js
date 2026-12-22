@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createMeasurementTool } from '../public/measurement-tool.js'
 
-test('measures at the second point and attaches the frozen video frame', t=>{
-  const context=new Proxy({}, {get:(object,key)=>object[key] ?? (()=>{})})
-  const canvas={
+test('previews and attaches multiple angles and lengths from one frozen frame', t=>{
+  const fillText=t.mock.fn()
+  const context=new Proxy({fillText,measureText:()=>({width:70})}, {get:(object,key)=>object[key] ?? (()=>{})})
+  const canvas={hidden:true,
     getContext:()=>context,
     getBoundingClientRect:()=>({left:0,top:0,width:200,height:100}),
     toDataURL:()=> 'data:image/jpeg;base64,test'
@@ -17,19 +18,38 @@ test('measures at the second point and attaches the frozen video frame', t=>{
     if (previousDocument===undefined) delete globalThis.document
     else globalThis.document=previousDocument
   })
-  const tool=createMeasurementTool(id=>elements[id])
+  const onAttachmentChange=t.mock.fn()
+  const tool=createMeasurementTool(id=>elements[id],onAttachmentChange)
   elements['angle-start'].onclick()
   assert.equal(video.pause.mock.callCount(),1)
-  for (const [clientX,clientY] of [[25,50],[100,50],[100,75]]) {
-    canvas.onclick({clientX,clientY})
-  }
+  const event=(clientX,clientY)=>({clientX,clientY})
+  canvas.onclick(event(25,50))
+  canvas.onclick(event(100,50))
+  canvas.onpointermove(event(100,75))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'예상 90°')
+  canvas.onclick(event(100,75))
   video.currentTime=25
-  elements['angle-attach'].onclick()
-  assert.deepEqual(tool.attachment,{jpeg:'test',kind:'angle',value:90,second:12.345})
   elements['ruler-start'].onclick()
-  for (const clientX of [25,100]) canvas.onclick({clientX,clientY:50})
+  canvas.onclick(event(25,50))
+  canvas.onpointermove(event(100,50))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'예상 150 px')
+  canvas.onpointermove(event(110,50))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'예상 170 px')
+  canvas.onclick(event(100,50))
+  canvas.onclick(event(10,20))
+  canvas.onclick(event(30,20))
+  canvas.onclick(event(40,20))
+  canvas.onpointermove(event(50,20))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'예상 20 px')
   elements['angle-attach'].onclick()
-  assert.deepEqual(tool.attachment,{jpeg:'test',kind:'length',value:150,second:25})
+  assert.deepEqual(tool.attachment,{jpeg:'test',second:12.345,measurements:[
+    {kind:'angle',value:90},{kind:'length',value:150},{kind:'length',value:40}
+  ]})
+  assert.equal(video.pause.mock.callCount(),1)
+  assert.equal(onAttachmentChange.mock.calls.at(-1).arguments[0],tool.attachment)
+  canvas.onclick(event(50,20))
+  assert.equal(tool.attachment,undefined)
+  assert.deepEqual(onAttachmentChange.mock.calls.at(-1).arguments,[])
   tool.clear()
   assert.equal(tool.attachment,undefined)
 })

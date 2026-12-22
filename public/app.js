@@ -1,9 +1,26 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool } from './measurement-tool.js'
+import { createMeasurementTool } from './measurement-tool.js?v=measurement-preview'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
-const measurementTool = createMeasurementTool(el)
+const measurementTool = createMeasurementTool(el,renderMeasurementAttachment)
+let measurementPreviewUrl
+
+function renderMeasurementAttachment(attachment) {
+  if (measurementPreviewUrl) URL.revokeObjectURL(measurementPreviewUrl)
+  measurementPreviewUrl=undefined
+  for (const kind of ['first','notes']) {
+    const preview=el(kind+'-measurement')
+    preview.hidden=true
+    preview.querySelector('img').removeAttribute('src')
+  }
+  if (!attachment) return
+  const bytes=Uint8Array.from(atob(attachment.jpeg),character=>character.charCodeAt(0))
+  measurementPreviewUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+  const preview=el(state.step===1 ? 'first-measurement' : 'notes-measurement')
+  preview.querySelector('img').src=measurementPreviewUrl
+  preview.hidden=false
+}
 const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
