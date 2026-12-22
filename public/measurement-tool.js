@@ -5,77 +5,86 @@ const prompts={
 const maxMeasurements=32
 
 export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
-  const firstCanvas=el('angle-canvas')
-  const secondCanvas=el('second-measurement-canvas')
-  let canvas=firstCanvas
-  const frame=document.createElement('canvas')
-  let context=canvas.getContext('2d')
+  const surfaces=[el('angle-canvas'),el('second-measurement-canvas')]
   const status=el('angle-status')
   const attach=el('angle-attach')
-  const clearButton=el('angle-clear')
   const newScene=el('measurement-new-scene')
   const picker=el('measurement-scene-picker')
   const pickerGuide=el('measurement-scene-guide')
-  picker.hidden=true
-  let firstScene
-  const points=[]
-  const measurements=[]
+  const scenes=[]
   const labelBoxes=[]
-  let second=null
+  let active
   let mode='angle'
-  let sourceWidth
-  let sourceHeight
   const attachedScenes=new Map()
   const attachments=()=>[...attachedScenes.values()]
 
-  function resetScene() {
-    points.length=0
-    measurements.length=0
-    canvas.hidden=attach.hidden=clearButton.hidden=newScene.hidden=status.hidden=true
-    attach.disabled=true
+  function updateControls() {
+    for (const [index,scene] of scenes.entries()) {
+      const number=index===0 ? '첫 번째' : '두 번째'
+      el(scene.canvas.id+'-title').textContent=`${number} 장면${scene.second===null ? '' : ` · ${scene.second}초`}`
+      scene.canvas.setAttribute('aria-label',`${number} 측정 장면`)
+    }
+    const completed=scenes.filter(scene=>scene.measurements.length)
+    attach.hidden=!picker.hidden || !completed.length
+    attach.disabled=attach.hidden || completed.every(scene=>attachedScenes.has(scene.second))
+    attach.textContent=completed.length===2 ? '두 장면을 관찰 기록에 넣기' : '이 장면을 관찰 기록에 넣기'
+    newScene.hidden=!picker.hidden || scenes.length!==1 || scenes[0].second===null || !completed.length
   }
 
   function clear() {
-    resetScene()
-    firstCanvas.hidden=secondCanvas.hidden=true
-    canvas=firstCanvas
-    context=canvas.getContext('2d')
-    picker.hidden=true
-    firstScene=undefined
+    for (const scene of scenes) scene.canvas.parentElement.hidden=true
+    scenes.length=0
+    active=undefined
+    picker.hidden=status.hidden=true
     attachedScenes.clear()
     onAttachmentChange([])
+    updateControls()
+  }
+
+  function capture() {
+    const video=el('video')
+    const source=video.hidden ? el('photo') : video
+    const width=source.videoWidth ?? source.naturalWidth
+    const height=source.videoHeight ?? source.naturalHeight
+    if (!width || !height || (source===video && (video.seeking || video.readyState<2))) {
+      status.hidden=false
+      status.textContent='장면이 준비되면 다시 눌러 주세요.'
+      return
+    }
+    if (source===video) video.pause()
+    const canvas=surfaces.find(surface=>!scenes.some(scene=>scene.canvas===surface))
+    const frame=document.createElement('canvas')
+    const scale=Math.min(1,1024/Math.max(width,height))
+    canvas.width=frame.width=Math.max(1,Math.round(width*scale))
+    canvas.height=frame.height=Math.max(1,Math.round(height*scale))
+    frame.getContext('2d').drawImage(source,0,0,frame.width,frame.height)
+    const card=canvas.parentElement
+    card.parentElement.append(card)
+    card.hidden=false
+    const scene={canvas,frame,context:canvas.getContext('2d'),points:[],measurements:[],
+      second:source===video ? Math.floor(video.currentTime) : null,sourceWidth:width,sourceHeight:height}
+    scenes.push(scene)
+    updateControls()
+    return scene
+  }
+
+  function activate(scene) {
+    if (active && active!==scene) redraw(active,undefined,false)
+    active=scene
+    status.hidden=false
+    status.textContent=prompts[mode][scene.points.length]
+    redraw(scene)
   }
 
   function start(tool) {
     if (!picker.hidden) return
     mode=tool
-    points.length=0
-    status.hidden=false
-    if (canvas.hidden) {
-      const video=el('video')
-      const source=video.hidden ? el('photo') : video
-      const width=source.videoWidth ?? source.naturalWidth
-      const height=source.videoHeight ?? source.naturalHeight
-      if (!width || !height || (source===video && (video.seeking || video.readyState<2))) {
-        status.textContent='장면이 준비되면 다시 눌러 주세요.'
-        return
-      }
-      if (source===video) video.pause()
-      second=source===video ? Math.floor(video.currentTime) : null
-      sourceWidth=width
-      sourceHeight=height
-      const scale=Math.min(1,1024/Math.max(width,height))
-      canvas.width=frame.width=Math.max(1,Math.round(width*scale))
-      canvas.height=frame.height=Math.max(1,Math.round(height*scale))
-      frame.getContext('2d').drawImage(source,0,0,frame.width,frame.height)
-      canvas.hidden=clearButton.hidden=false
-    }
-    redraw()
-    status.textContent=measurements.length===maxMeasurements
-      ? '이 장면에서 측정 32개를 완료했어요.' : prompts[mode][0]
+    for (const scene of scenes) scene.points.length=0
+    const scene=active ?? capture()
+    if (scene) activate(scene)
   }
 
-  function pointAt(event) {
+  function pointAt(canvas,event) {
     const rect=canvas.getBoundingClientRect()
     const scale=Math.min(rect.width/canvas.width,rect.height/canvas.height)
     const x=(event.clientX-rect.left-(rect.width-canvas.width*scale)/2)/scale
@@ -83,12 +92,12 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     if (x>=0 && x<=canvas.width && y>=0 && y<=canvas.height) return {x,y}
   }
 
-  function distinct(point) {
+  function distinct(points,point) {
     const previous=points.at(-1)
     return !previous || Math.hypot(point.x-previous.x,point.y-previous.y)>=4
   }
 
-  function measure(kind,selected) {
+  function measure({sourceWidth,sourceHeight,canvas},kind,selected) {
     const [a,b,c]=selected
     if (kind==='length') {
       const value=Math.round(Math.hypot((a.x-b.x)*sourceWidth/canvas.width,(a.y-b.y)*sourceHeight/canvas.height))
@@ -104,7 +113,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     return kind==='length' ? `${value} px` : `${value}°`
   }
 
-  function drawLine(selected,color,dashed=false) {
+  function drawLine(context,selected,color,dashed=false) {
     context.lineWidth=3
     context.strokeStyle=color
     context.fillStyle=color
@@ -120,10 +129,10 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     }
   }
 
-  function drawMeasurement(result,label,preview=false) {
+  function drawMeasurement({context,canvas},result,label,preview=false) {
     const [a,b,c]=result.points
     const color=preview ? '#fff' : result.kind==='angle' ? '#79e7ff' : '#ffdd57'
-    drawLine(result.points,color,preview)
+    drawLine(context,result.points,color,preview)
     let anchor={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
     if (c) {
       const radius=Math.min(42,Math.hypot(a.x-b.x,a.y-b.y)/2,Math.hypot(c.x-b.x,c.y-b.y)/2)
@@ -153,113 +162,126 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     context.fillText(label,x,y)
   }
 
-  function redraw(hover,showDraft=true) {
+  function redraw(scene,hover,showDraft=true) {
+    const {context,frame,points,measurements}=scene
     context.drawImage(frame,0,0)
     labelBoxes.length=0
-    measurements.forEach(result=>drawMeasurement(result,valueLabel(result)))
+    measurements.forEach(result=>drawMeasurement(scene,result,valueLabel(result)))
     if (!showDraft) return
-    if (hover && points.length===prompts[mode].length-1 && distinct(hover)) {
-      const preview=measure(mode,[...points,hover])
-      drawMeasurement(preview,valueLabel(preview),true)
-    } else if (points.length) drawLine(points,'#fff')
+    if (hover && points.length===prompts[mode].length-1 && distinct(points,hover)) {
+      const preview=measure(scene,mode,[...points,hover])
+      drawMeasurement(scene,preview,valueLabel(preview),true)
+    } else if (points.length) drawLine(context,points,'#fff')
   }
 
-  function captureScene() {
-    if (!measurements.length) return
-    redraw(undefined,false)
-    const jpeg=canvas.toDataURL('image/jpeg',.75).split(',')[1]
-    redraw()
-    if (!jpeg || jpeg.length>480000) {
-      status.textContent='측정 장면을 기록에 넣을 수 없습니다.'
-      return
-    }
-    return {jpeg,second,measurements:measurements.map(({kind,value})=>({kind,value}))}
+  function captureAttachment(scene) {
+    redraw(scene,undefined,false)
+    const jpeg=scene.canvas.toDataURL('image/jpeg',.75).split(',')[1]
+    redraw(scene,undefined,scene===active)
+    if (!jpeg || jpeg.length>480000) return null
+    return {jpeg,second:scene.second,measurements:scene.measurements.map(({kind,value})=>({kind,value}))}
   }
 
   newScene.onclick=()=>{
-    firstScene=captureScene()
-    if (!firstScene) return
     pickerGuide.textContent='첫 장면의 측정값을 보관했어요. 영상 재생 막대를 움직여 비교할 장면을 고른 뒤 아래 버튼을 누르세요.'
     picker.hidden=false
-    attach.hidden=newScene.hidden=clearButton.hidden=true
+    updateControls()
     picker.scrollIntoView?.({block:'nearest'})
     el('measurement-confirm-scene').focus?.()
   }
   el('measurement-cancel-scene').onclick=()=>{
     picker.hidden=true
-    firstScene=undefined
-    attach.hidden=newScene.hidden=clearButton.hidden=false
+    updateControls()
     newScene.focus?.()
   }
   el('measurement-confirm-scene').onclick=()=>{
     const video=el('video')
-    if (video.seeking || video.readyState<2 || Math.floor(video.currentTime)===firstScene.second) {
+    if (scenes.length!==1 || video.seeking || video.readyState<2 || Math.floor(video.currentTime)===scenes[0].second) {
       pickerGuide.textContent='영상 재생 막대를 움직여 첫 장면과 다른 시점을 고른 뒤 다시 눌러 주세요.'
       return
     }
+    const scene=capture()
+    if (!scene) return
     picker.hidden=true
-    points.length=0
-    redraw()
-    canvas=secondCanvas
-    context=canvas.getContext('2d')
-    resetScene()
-    attach.textContent='두 장면을 관찰 기록에 넣기'
-    start(mode)
+    activate(scene)
+    updateControls()
   }
   el('ruler-start').onclick=()=>start('length')
   el('angle-start').onclick=()=>start('angle')
-  function selectPoint(event) {
-    if (!picker.hidden || measurements.length===maxMeasurements) return
-    const point=pointAt(event)
+
+  function selectPoint(scene,event) {
+    if (!picker.hidden || scene.measurements.length===maxMeasurements) return
+    const point=pointAt(scene.canvas,event)
     if (!point) return
-    if (!distinct(point)) {
+    if (scene!==active) activate(scene)
+    const {points,measurements}=scene
+    if (!distinct(points,point)) {
       status.textContent='바로 앞에 선택한 점과 조금 떨어진 곳을 선택하세요.'
       return
     }
     points.push(point)
     if (points.length===prompts[mode].length) {
-      const result=measure(mode,[...points])
+      const result=measure(scene,mode,[...points])
       measurements.push(result)
       points.length=0
-      attach.hidden=attach.disabled=false
-      attach.textContent=firstScene ? '두 장면을 관찰 기록에 넣기' : '이 장면을 관찰 기록에 넣기'
-      newScene.hidden=Boolean(firstScene) || second===null
+      removeAttachment(scene.second)
       const next=measurements.length<maxMeasurements ? ' 계속 측정하려면 다음 첫 점을 선택하세요.' : ''
       status.textContent=`${valueLabel(result)}를 기록했어요.${next}`
     } else status.textContent=prompts[mode][points.length]
-    redraw()
+    redraw(scene)
   }
 
-  for (const surface of [firstCanvas,secondCanvas]) {
-    surface.onpointermove=event=>{if (surface===canvas && picker.hidden) redraw(pointAt(event))}
-    surface.onpointerleave=()=>{if (surface===canvas && picker.hidden) redraw()}
-    surface.onclick=event=>{if (surface===canvas) selectPoint(event)}
+  for (const surface of surfaces) {
+    surface.onpointermove=event=>{
+      if (active?.canvas===surface && picker.hidden) redraw(active,pointAt(surface,event))
+    }
+    surface.onpointerleave=()=>{
+      if (active?.canvas===surface && picker.hidden) redraw(active)
+    }
+    surface.onclick=event=>{
+      const scene=scenes.find(item=>item.canvas===surface)
+      if (scene) selectPoint(scene,event)
+    }
+    el(surface.id+'-reset').onclick=()=>{
+      const scene=scenes.find(item=>item.canvas===surface)
+      if (!scene) return
+      picker.hidden=true
+      scene.points.length=scene.measurements.length=0
+      activate(scene)
+      removeAttachment(scene.second)
+    }
+    el(surface.id+'-remove').onclick=()=>{
+      const index=scenes.findIndex(item=>item.canvas===surface)
+      if (index<0) return
+      const [scene]=scenes.splice(index,1)
+      surface.parentElement.hidden=true
+      picker.hidden=true
+      if (active===scene) {
+        active=scenes[0]
+        if (active) activate(active)
+        else status.hidden=true
+      }
+      removeAttachment(scene.second)
+    }
   }
 
   attach.onclick=()=>{
-    const scene=captureScene()
-    if (!scene) return
+    const captured=scenes.filter(scene=>scene.measurements.length).map(captureAttachment)
+    if (!captured.length || captured.includes(null)) {
+      status.textContent='측정 장면을 기록에 넣을 수 없습니다.'
+      return
+    }
     attachedScenes.clear()
-    if (firstScene) attachedScenes.set(firstScene.second,firstScene)
-    attachedScenes.set(scene.second,scene)
+    for (const scene of captured) attachedScenes.set(scene.second,scene)
     onAttachmentChange(attachments())
-    status.textContent=firstScene ? '두 장면을 관찰 기록에 넣었어요.' : '이 장면을 관찰 기록에 넣었어요.'
-    attach.disabled=true
+    status.textContent=captured.length===2 ? '두 장면을 관찰 기록에 넣었어요.' : '이 장면을 관찰 기록에 넣었어요.'
+    updateControls()
   }
-  clearButton.onclick=()=>{
-    points.length=measurements.length=0
-    attach.hidden=newScene.hidden=true
-    attach.disabled=true
-    redraw()
-    status.textContent=prompts[mode][0]
+
+  function removeAttachment(second) {
+    if (attachedScenes.delete(second)) onAttachmentChange(attachments())
+    updateControls()
   }
-  return {
-    clear,
-    removeAttachment(second) {
-      attachedScenes.delete(second)
-      if (!canvas.hidden && measurements.length) attach.disabled=false
-      onAttachmentChange(attachments())
-    },
-    get attachments() {return attachments()}
-  }
+
+  return {clear,removeAttachment,get attachments() {return attachments()}}
 }

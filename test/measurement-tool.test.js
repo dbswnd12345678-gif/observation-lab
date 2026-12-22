@@ -5,15 +5,20 @@ import { createMeasurementTool } from '../public/measurement-tool.js'
 test('previews and attaches measurements from two frozen frames', t=>{
   const fillText=t.mock.fn()
   const context=new Proxy({fillText,measureText:()=>({width:70})}, {get:(object,key)=>object[key] ?? (()=>{})})
-  const canvas={hidden:true,
+  const container={append() {}}
+  const canvas={id:'angle-canvas',parentElement:{hidden:true,parentElement:container},
+    setAttribute() {},
     getContext:()=>context,
     getBoundingClientRect:()=>({left:0,top:0,width:200,height:100}),
     toDataURL:()=> 'data:image/jpeg;base64,test'
   }
-  const secondCanvas={...canvas}
+  const secondCanvas={...canvas,id:'second-measurement-canvas',parentElement:{hidden:true,parentElement:container}}
   const video={videoWidth:400,videoHeight:200,readyState:2,currentTime:12.345,pause:t.mock.fn()}
-  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{},'measurement-scene-guide':{},
+  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{hidden:true},'measurement-scene-guide':{},
     'measurement-confirm-scene':{},'measurement-cancel-scene':{},video}
+  for (const surface of [canvas,secondCanvas]) {
+    for (const suffix of ['title','reset','remove']) elements[surface.id+'-'+suffix]={}
+  }
   const previousDocument=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
   t.after(()=>{
@@ -55,9 +60,8 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.equal(video.pause.mock.callCount(),1)
   elements['measurement-confirm-scene'].onclick()
   assert.equal(video.pause.mock.callCount(),2)
-  assert.equal(canvas.hidden,false)
-  assert.equal(secondCanvas.hidden,false)
-  canvas.onclick(event(25,40))
+  assert.equal(canvas.parentElement.hidden,false)
+  assert.equal(secondCanvas.parentElement.hidden,false)
   secondCanvas.onclick(event(10,20))
   secondCanvas.onclick(event(50,20))
   elements['angle-attach'].onclick()
@@ -67,10 +71,19 @@ test('previews and attaches measurements from two frozen frames', t=>{
   const labels=fillText.mock.calls.map(call=>call.arguments[0])
   assert.ok(labels.includes('80 px'))
   assert.ok(labels.every(label=>!/^\d+\. |예상/.test(label)))
-  tool.removeAttachment(first.second)
+  elements['angle-canvas-reset'].onclick()
   assert.deepEqual(tool.attachments,[second])
+  assert.equal(canvas.parentElement.hidden,false)
+  canvas.onclick(event(10,20))
+  canvas.onclick(event(20,20))
+  elements['angle-attach'].onclick()
+  assert.deepEqual(tool.attachments,[{...first,measurements:[{kind:'length',value:20}]},second])
+  elements['angle-canvas-remove'].onclick()
+  assert.deepEqual(tool.attachments,[second])
+  assert.equal(canvas.parentElement.hidden,true)
+  assert.match(elements['second-measurement-canvas-title'].textContent,/첫 번째 장면/)
   tool.clear()
   assert.deepEqual(tool.attachments,[])
-  assert.equal(canvas.hidden,true)
-  assert.equal(secondCanvas.hidden,true)
+  assert.equal(canvas.parentElement.hidden,true)
+  assert.equal(secondCanvas.parentElement.hidden,true)
 })

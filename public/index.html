@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=stacked-measurements">
-<script type="module" src="/app.js?v=stacked-measurements"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=editable-measurement-scenes">
+<script type="module" src="/app.js?v=editable-measurement-scenes"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -54,10 +54,23 @@
 <button id="angle-start" type="button">각도기</button>
 <button id="angle-attach" type="button" hidden disabled>이 장면을 관찰 기록에 넣기</button>
 <button id="measurement-new-scene" type="button" hidden>두 번째 장면에서 측정하기</button>
-<button id="angle-clear" type="button" hidden>이 장면의 측정 지우기</button>
 </div>
-<canvas id="angle-canvas" class="measurement-canvas" hidden aria-label="첫 번째 측정 장면"></canvas>
-<canvas id="second-measurement-canvas" class="measurement-canvas" hidden aria-label="두 번째 측정 장면"></canvas>
+<section class="measurement-scene" hidden>
+<div class="media-tools">
+<strong id="angle-canvas-title">첫 번째 장면</strong>
+<button id="angle-canvas-reset" type="button" class="quiet">측정 지우고 다시 재기</button>
+<button id="angle-canvas-remove" type="button" class="quiet">장면 삭제</button>
+</div>
+<canvas id="angle-canvas" class="measurement-canvas" aria-label="첫 번째 측정 장면"></canvas>
+</section>
+<section class="measurement-scene" hidden>
+<div class="media-tools">
+<strong id="second-measurement-canvas-title">두 번째 장면</strong>
+<button id="second-measurement-canvas-reset" type="button" class="quiet">측정 지우고 다시 재기</button>
+<button id="second-measurement-canvas-remove" type="button" class="quiet">장면 삭제</button>
+</div>
+<canvas id="second-measurement-canvas" class="measurement-canvas" aria-label="두 번째 측정 장면"></canvas>
+</section>
 <p id="angle-status" class="credit" role="status" hidden></p>
 <div id="video-chapters" class="video-chapters" role="group" aria-label="영상 챕터" hidden></div>
 <ul id="chapter-sources" class="credit" aria-label="챕터별 영상 출처" hidden></ul>
