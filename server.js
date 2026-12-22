@@ -196,6 +196,8 @@ async function initialRatings(session,entry,initial=readTurn.get(session.id,sess
   const output=JSON.parse(initial?.output ?? '{}')
   if (output.ratings) return output.ratings
   const visuals=entry.media==='photo' ? await observationMedia(session.organism,entry.media) : []
+  const measured=measurementVisual(input.measurement,entry)
+  if (measured) visuals.push(measured)
   const ratings=await agent.diagnoseRecords({subject:entry.title,media:entry.media,
     rows:rowsFor(input.records,session.first),sceneEvidence:output.sceneChecks,visuals})
   if (initial) updateRecordOutput.run(JSON.stringify({...output,ratings}),session.id,session.student)
@@ -256,12 +258,26 @@ function authorized(req) {
   const expected = Buffer.from(`Bearer ${teacherKey}`)
   return Boolean(teacherKey && supplied.length === expected.length && timingSafeEqual(supplied, expected))
 }
-async function body(req) {
+function measurementVisual(measurement,entry) {
+  if (!measurement || entry.youtubeId) return null
+  const {jpeg,kind,value,second}=measurement
+  if (typeof jpeg!=='string' || jpeg.length>480000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg) ||
+      !Number.isFinite(value) || value<0 ||
+      (kind==='angle' ? value>180 : kind!=='length' || !Number.isInteger(value) || value>16384)) return null
+  if (entry.media==='video' ? (!Number.isFinite(second) || second<0 || second>=entry.maxSecond+1) : second!==null) return null
+  const bytes=Buffer.from(jpeg,'base64')
+  if (bytes[0]!==255 || bytes[1]!==216 || bytes.at(-2)!==255 || bytes.at(-1)!==217) return null
+  const time=second===null ? '' : ` · 영상 ${second}초`
+  const label=kind==='angle' ? `화면상 각도 ${value}° · 두 번째 점이 꼭짓점`
+    : `원본 이미지에서 두 점 사이 길이 ${value} px`
+  return {bytes,detail:'high',label:`학생이 표시한 측정 · ${label}${time}`}
+}
+async function body(req,maxLength=25000) {
   const chunks = []
   let length = 0
   for await (const chunk of req) {
     length += chunk.length
-    if (length > 25000) throw new Error('입력이 너무 깁니다.')
+    if (length > maxLength) throw new Error('입력이 너무 깁니다.')
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString())
@@ -407,7 +423,7 @@ createServer(async (req,res) => {
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
     const student = studentId(req,res)
     let raw
-    try {raw = await body(req)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
+    try {raw = await body(req,['/api/start','/api/practice'].includes(path) ? 510000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
     if (!raw || typeof raw !== 'object') return send(res,400,{error:'입력 형식을 확인해 주세요.'})
     if (path === '/api/start') {
       const first = typeof raw.first === 'string' ? raw.first.trim() : ''
@@ -415,6 +431,9 @@ createServer(async (req,res) => {
         return send(res,400,{error:'관찰 대상과 첫 기록을 확인해 주세요.'})
       }
       const id = randomUUID()
+      if (raw.measurement!==undefined && !measurementVisual(raw.measurement,entry)) {
+        return send(res,400,{error:'측정 장면을 확인해 주세요.'})
+      }
       const entry = organisms[raw.organism]
       const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
       const suppliedRecords = observationRows(entry,raw.records,first)
@@ -423,7 +442,7 @@ createServer(async (req,res) => {
       const sceneChecks = await checkAttachedScenes(raw.organism,records)
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
-        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records}),
+        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records,measurement:raw.measurement}),
         JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[],sceneChecks}))
       return send(res,201,{id,first,latest:first,firstRecords:records,firstSceneChecks:sceneChecks})
     }
@@ -488,6 +507,10 @@ createServer(async (req,res) => {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
       }
       const id = randomUUID()
+      const measured=measurementVisual(raw.measurement,entry)
+      if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
+        return send(res,400,{error:'측정 장면을 확인해 주세요.'})
+      }
       const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
       const debugTrace={version:1,requestType:mode,previousId:last?.id ?? null,
         build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,steps:[]}
@@ -525,7 +548,10 @@ createServer(async (req,res) => {
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
           traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records),
             checks=>({scenes:checks?.map(({index,seconds,automaticScene,status})=>({index,seconds,automaticScene,status}))})),
-          traceStep(trace,'media','observationMedia',()=>observationMedia(session.organism,media,previewMarks,sceneSecond),
+          traceStep(trace,'media','observationMedia',async ()=>{
+            const images=await observationMedia(session.organism,media,previewMarks,sceneSecond)
+            return measured ? [...images,measured] : images
+          },
             images=>({imageCount:images.length})),
           traceStep(trace,'baseline','initialRatings',()=>initialRatings(session,entry,firstRecord),
             ratings=>({recordCount:ratings.length,cached:Boolean(firstRecord && JSON.parse(firstRecord.output).ratings)}))

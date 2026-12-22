@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=practice-composer">
-<script type="module" src="/app.js?v=practice-composer"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=measurement-tools">
+<script type="module" src="/app.js?v=measurement-tools"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -44,6 +44,14 @@
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
 <video id="video" preload="metadata" controls playsinline hidden></video>
 <iframe id="youtube-video" title="제왕나비의 변태 관찰 영상" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+<div id="angle-tools" class="media-tools" hidden>
+<button id="ruler-start" type="button">자</button>
+<button id="angle-start" type="button">각도기</button>
+<button id="angle-attach" type="button" hidden disabled>측정 장면 첨부하기</button>
+<button id="angle-clear" type="button" hidden>지우기</button>
+</div>
+<canvas id="angle-canvas" hidden aria-label="측정 장면"></canvas>
+<p id="angle-status" class="credit" role="status" hidden></p>
 <div id="video-chapters" class="video-chapters" role="group" aria-label="영상 챕터" hidden></div>
 <ul id="chapter-sources" class="credit" aria-label="챕터별 영상 출처" hidden></ul>
 <p id="video-audio" class="muted audio-note" hidden></p>

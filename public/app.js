@@ -1,7 +1,9 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
+import { createMeasurementTool } from './measurement-tool.js'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
+const measurementTool = createMeasurementTool(el)
 const steps = [...document.querySelectorAll('[data-step]')]
 const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
@@ -145,6 +147,7 @@ function updateEntryLabels(kind) {
     field.id=`${kind}-observation-${number}`
     label.htmlFor=field.id
     label.textContent=kind==='notes' && state.type==='part' ? '전체 또는 부분 관찰' : `관찰 ${number}`
+    if (kind==='notes' && state.type!=='part' && rows.length===1) label.textContent='관찰 기록'
     remove.setAttribute('aria-label',`관찰 ${number} 삭제`)
     remove.hidden=rows.length===1 || field.readOnly
   })
@@ -442,6 +445,9 @@ function remainingTopics(from=organism) {
 }
 
 function render() {
+  el('angle-tools').hidden = ![1,2].includes(state.step) || Boolean(organisms[organism].youtubeId)
+  el('angle-start').disabled = busy
+  el('ruler-start').disabled = busy
   steps.forEach((button,i)=>{
     button.disabled = busy || i>state.unlocked
     if (i===state.step) button.setAttribute('aria-current','step')
@@ -512,6 +518,7 @@ function render() {
 
 }
 function changeStep(step) {
+  if (state.step!==step) measurementTool.clear()
   state.step=step
   state.status=''
   render()
@@ -551,6 +558,7 @@ function updateActiveChapter() {
 el('video').addEventListener('timeupdate',updateActiveChapter)
 
 function showMaterial(id,entry) {
+  measurementTool.clear()
   const video = el('video')
   const photo = el('photo')
   const player = el('youtube-video')
@@ -643,7 +651,7 @@ el('next').onclick=()=> {
     const first=validatedRecords('first')
     if (!first) return
     return perform(async()=>{
-      Object.assign(state,await api('/api/start',{first,organism,records:recordRows('first').filter(row=>row.text),sceneSecond:activeVideoSecond()}))
+      Object.assign(state,await api('/api/start',{first,organism,measurement:measurementTool.attachment,records:recordRows('first').filter(row=>row.text),sceneSecond:activeVideoSecond()}))
       learner.activities[organism]={id:state.id,finished:false}
       state.unlocked = 2
       el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))
@@ -677,7 +685,7 @@ async function requestPractice(notes='',records,help) {
   render()
   try {
     const previousId=state.practices[state.type]?.id
-    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,help,previousId})
+    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,records,help,previousId,measurement:notes ? measurementTool.attachment : undefined})
     if (!help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {
@@ -685,6 +693,7 @@ async function requestPractice(notes='',records,help) {
       state.animateTurn=result.id
     }
     if (notes) {
+      measurementTool.clear()
       state.unlocked=Math.max(state.unlocked,3)
       delete state.typeDrafts[state.type]
       fillPracticeFields(state.type)
@@ -695,6 +704,7 @@ async function requestPractice(notes='',records,help) {
 }
 async function enterPractice(type) {
   if (state.type!==type) {
+    measurementTool.clear()
     state.helpOpen=false
     el('help-question').value=''
   }
