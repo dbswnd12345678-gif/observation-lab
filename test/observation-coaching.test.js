@@ -17,7 +17,7 @@ test('separates video count classification, verification and the next coaching g
       const verifiedDepth=input.activeGoal==='depth' && input.sceneEvidence?.[0]?.measurementStatus==='supported'
       const types=input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
-        anchor:null,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
+        anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
         typeEvidence:input.notes ? [0] : [],typeDetail:'',
         ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
         objectivity:{index:input.notes ? 0 : null,detail:'',achievementSummary:''},
@@ -34,7 +34,7 @@ test('separates video count classification, verification and the next coaching g
     ]})}
   }})
   const base = {subject:'리마콩',type:'measurement',media:'video',visuals:[],
-    first:text,initialRatings:[],learning:{recent:[]}}
+    first:text,initialRatings:[{text}],learning:{recent:[]}}
   const submit = (notes,previous,status,trace=[]) => agent.practice({...base,notes,previous,trace,
     rows:notes ? [{text:notes,seconds:status==='supported' ? [75] : []}] : [],
     sceneEvidence:notes ? [{index:0,text:notes,status}] : []})
@@ -46,10 +46,13 @@ test('separates video count classification, verification and the next coaching g
     {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]},
     {stage:'observation_coaching',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
   ])
-  assert.equal(guide.question,question)
+  assert.match(guide.question,/영상에서 잘 보이는 장면 하나를 골라.*숫자 없이/)
+  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n이번에는 직접 본 모습을 숫자 없이`))
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')
+  assert.match(qualitative.transition,/숫자로 나타내/)
+  assert.match(qualitative.question,/영상에서 잘 보이는 장면 하나를 골라.*직접 세거나 잴/)
   assert.doesNotMatch(qualitative.text,/관찰의 객관도를 높여/)
 
   const trace=[]

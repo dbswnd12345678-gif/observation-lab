@@ -724,7 +724,8 @@ async function requestPractice(notes='',submission,help) {
   render()
   try {
     const previousId=state.practices[state.type]?.id
-    const result=await api('/api/practice',{...currentInput(),type:state.type,notes,...submission,help,previousId})
+    const input=notes || help ? currentInput() : {activity:state.id,media:state.media}
+    const result=await api('/api/practice',{...input,type:state.type,notes,...submission,help,previousId})
     if (!help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {

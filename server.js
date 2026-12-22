@@ -229,7 +229,7 @@ function publicPractice(id,output,input) {
   const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage && !output.typeProgress
     ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
-  const text=[/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
+  const text=[output.introduction,/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
     output.status==='met' ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
     .filter(Boolean).join('\n\n')
@@ -697,6 +697,7 @@ createServer(async (req,res) => {
           traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records,measured),
             checks=>({scenes:checks?.map(({index,seconds,automaticScene,status,measurementStatus,changeStatus})=>({index,seconds,automaticScene,status,measurementStatus,changeStatus}))})),
           traceStep(trace,'media','observationMedia',async ()=>{
+            if (mode==='guide' && media==='video') return []
             const images=await observationMedia(session.organism,media,previewMarks,sceneSecond)
             return [...images,...measured]
           },
@@ -721,7 +722,7 @@ createServer(async (req,res) => {
         }
         Object.assign(input,{marks,markedScenes,visualEvidence:visuals.map(item=>item.label)})
         const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
-          notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
+          notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
