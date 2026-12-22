@@ -14,13 +14,16 @@ test('separates video count classification, verification and the next coaching g
     requests.push({name,input,instructions:request.instructions})
     let result
     if (name==='observation_evaluation') {
+      const verifiedDepth=input.activeGoal==='depth' && input.sceneEvidence?.[0]?.measurementStatus==='supported'
       const types=input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
         anchor:null,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
         typeEvidence:input.notes ? [0] : [],typeDetail:'',
-        ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:null}] : [],
+        ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
         objectivity:{index:input.notes ? 0 : null,detail:'',achievementSummary:''},
-        depth:{index:null,detail:'',achievementSummary:''}
+        depth:{index:verifiedDepth ? 0 : null,detail:'',achievementSummary:'',
+          ...(verifiedDepth ? {baseFeature:'흰색',additionalInformation:'약 17 px',connection:'흰 구간의 범위',
+            verifiedScope:'측정 표시에서 확인됨'} : {})}
       }
     } else {
       assert.equal(name,'observation_coaching')
@@ -108,5 +111,14 @@ test('separates video count classification, verification and the next coaching g
   assert.match(achieved.transition,/객관도 목표를 달성했어요.*관찰 수준을 높여/)
   const followUp = await submit(text,achieved,'supported')
   assert.equal(followUp.transition,'')
+  const depthTrace=[]
+  const depthNotes='줄기 아래쪽은 희고 흰 구간의 길이는 약 17 px이다.'
+  const depth=await agent.practice({...base,notes:depthNotes,
+    previous:{...achieved,goals:{...achieved.goals,depth:{baseline:{score:1,text:'줄기 아래쪽은 희다.'}}}},
+    rows:[{text:depthNotes,seconds:[36]}],trace:depthTrace,
+    sceneEvidence:[{index:0,text:depthNotes,seconds:[36],status:'supported',measurementStatus:'supported'}]})
+  assert.equal(depth.goals.depth.decision.status,'met')
+  assert.equal(depthTrace.find(step=>step.stage==='evaluation').depthEvidence.connection,'흰 구간의 범위')
+  assert.match(requests.findLast(call=>call.name==='observation_evaluation').instructions,/한 관찰 문장 안에/)
   assert.ok(requests.every(call=>['observation_evaluation','observation_coaching'].includes(call.name)))
 })
