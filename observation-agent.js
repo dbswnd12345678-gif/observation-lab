@@ -588,8 +588,10 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
     const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
     const transition=goals.objectivity.decision?.status==='met' && nextGoal==='depth'
       ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
-      : completionChanged && !feedback && !met && nextTypeStep
-        ? `이제 ${typeStepLabel(nextTypeStep)}을 해 볼 차례예요.` : ''
+      : submittedType && nextGoal==='objectivity'
+        ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
+        : completionChanged && !feedback && !met && nextTypeStep
+          ? `이제 ${typeStepLabel(nextTypeStep)}을 해 볼 차례예요.` : ''
     const text=[feedback,transition,met ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.' : question].filter(Boolean).join('\n\n')
     trace.push({stage:'response_selection',operation:'practice',status:'completed',
       source:met ? 'server_template' : questionSource,reason:met ? 'all_goals_completed' : questionReason,

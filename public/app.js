@@ -185,7 +185,7 @@ function loadEntries(kind,value) {
   for (const row of rows) addEntry(kind,row.text,row.seconds)
 }
 function lockEntries(kind,locked) {
-  el(kind+'-add').hidden=locked
+  if (kind==='first') el('first-add').hidden=locked
   el(kind+'-entries').querySelectorAll('textarea').forEach(field=>{
     const changed=field.readOnly!==locked
     field.readOnly=locked
@@ -461,10 +461,8 @@ function render() {
   el('type-title').textContent=observationTypes[state.type].label
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
-  const isPart = state.type==='part'
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
   lockEntries('notes',notesLocked)
-  if (isPart) el('notes-add').hidden=true
   const embedded = Boolean(organisms[organism].youtubeId)
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
@@ -638,7 +636,7 @@ async function selectOrganism(id) {
 
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
-for (const kind of ['first','notes']) el(kind+'-add').onclick=()=>addEntry(kind).focus()
+el('first-add').onclick=()=>addEntry('first').focus()
 el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
