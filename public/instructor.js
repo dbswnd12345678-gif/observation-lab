@@ -5,6 +5,15 @@ const el = id => document.getElementById(id)
 const lessonFields = ['detail','comparison','change','pattern','reflection']
 const origin = {openai:'관찰 AI Agent',independent:'학생 기록',practice:'연습 모드',rag:'AnythingLLM · 검색 근거 있음','no-source':'AnythingLLM · 검색 근거 없음',error:'생성 실패'}
 
+const logView=location.pathname==='/agent-logs'
+if (logView) {
+  document.title='Agent 실행 로그 | 관찰 학습'
+  el('teacher-title').textContent='Agent 실행 로그'
+  el('teacher-intro').textContent='선생님 key로 최근 200건의 실행 단계, AI 입력 및 판정 근거를 조회합니다.'
+  el('agent-log-link').textContent='선생님 로그인'
+  el('agent-log-link').href='/instructor'
+}
+
 function append(parent,tag,text) {
   const node = document.createElement(tag)
   node.textContent = text
@@ -120,7 +129,7 @@ function renderDetails(card,{input,output,mode}) {
     ['학생 질문',input.help],
     ['도움이 필요한 점',output.difficulty],
     ['앞 발문',input.previous?.question],
-    ['Agent 답변',output.text],
+    ['Agent 답변',output.studentText ?? output.text],
     ['근거 확인',input.checks?.evidence],
     ['공통점과 변화',input.checks?.pattern]
   ]
@@ -169,7 +178,7 @@ function renderDetails(card,{input,output,mode}) {
   ].filter(([,value])=>value!=null && value!==false && value!==''))
 
   const trace=output.debugTrace
-  if (trace?.steps?.length) {
+  if (logView && trace?.steps?.length) {
     detailTable(card,'실행 기록 정보',['항목','내용'],[
       ['요청 종류',modeLabels[trace.requestType] ?? trace.requestType],
       ['직전 응답 ID',trace.previousId],['배포 커밋',trace.build]
@@ -193,8 +202,95 @@ function renderDetails(card,{input,output,mode}) {
   detailTable(card,'검색 근거',['출처','인용 내용'],(output.sources ?? []).map(item=>[item.title,item.excerpt]))
 }
 
+function callDetails(card,id,authorization) {
+  const details=append(card,'details','')
+  append(details,'summary','AI 호출별 입력과 결과')
+  const body=append(details,'div','')
+  let loaded=false
+  details.ontoggle=async()=>{
+    if (!details.open || loaded) return
+    loaded=true
+    body.textContent='호출 기록 조회 중…'
+    try {
+      const response=await fetch('/api/agent-logs?id='+encodeURIComponent(id),{headers:{Authorization:authorization}})
+      if (!response.ok) throw new Error('호출 기록을 불러오지 못했습니다.')
+      const calls=await response.json()
+      body.replaceChildren()
+      if (!calls.length) body.textContent='저장된 호출 기록이 없습니다.'
+      for (const {call,stage,input,output,toolResults,...metadata} of calls) {
+        const item=append(body,'details','')
+        append(item,'summary',`${call}. ${stage}`)
+        let data=input
+        if (input) {
+          try {data=JSON.parse(input)} catch {}
+        }
+        append(item,'pre',JSON.stringify({정보:metadata,입력:data,도구로_조회한_문서:toolResults,결과:output},null,2))
+      }
+    } catch (error) {
+      body.textContent=error.message
+      loaded=false
+    }
+  }
+}
+
+function imageDetails(card,id,authorization) {
+  const details=append(card,'details','')
+  append(details,'summary','학생 첨부 및 AI 입력 이미지')
+  const body=append(details,'div','')
+  const stages={student:'학생이 첨부한 측정 이미지',observation_scene_review:'문장별 장면 확인',
+    observation_evaluation:'관찰 진단',observation_coaching:'후속 발문',document_selection:'문서 선택',
+    observation_student_help:'도움 답변',observation_record_diagnosis:'문장 진단'}
+  let loading=false
+  details.ontoggle=async()=>{
+    if (!details.open || loading) return
+    loading=true
+    body.textContent='이미지 기록 조회 중…'
+    try {
+      const endpoint='/api/teacher/images?id='+encodeURIComponent(id)
+      const options={headers:{Authorization:authorization}}
+      const response=await fetch(endpoint,options)
+      if (!response.ok) throw new Error('이미지 기록을 불러오지 못했습니다.')
+      const entries=await response.json()
+      body.replaceChildren()
+      if (!entries.length) {
+        body.textContent='저장된 이미지 기록이 없습니다.'
+      }
+      let call
+      let group
+      const images=new Map()
+      for (const entry of entries) {
+        if (entry.call!==call) {
+          call=entry.call
+          group=append(body,'section','')
+          append(group,'h4',stages[entry.stage] ?? entry.stage)
+        }
+        const figure=append(group,'figure','')
+        figure.className='measurement-attachment'
+        const image=append(figure,'img','')
+        image.alt=entry.label || '관찰 이미지'
+        append(figure,'figcaption',image.alt)
+        if (!images.has(entry.digest)) {
+          images.set(entry.digest,fetch(endpoint+'&image='+encodeURIComponent(entry.digest),options).then(async result=>{
+            if (!result.ok) throw new Error('이미지를 불러오지 못했습니다.')
+            return result.blob()
+          }))
+        }
+        images.get(entry.digest).then(blob=>{
+          const url=URL.createObjectURL(blob)
+          const release=()=>URL.revokeObjectURL(url)
+          image.onload=image.onerror=release
+          image.src=url
+        }).catch(error=>append(figure,'p',error.message))
+      }
+    } catch (error) {
+      body.textContent=error.message
+      loading=false
+    }
+  }
+}
+
 async function teacherRequest(authorization) {
-  const response = await fetch('/api/teacher',{headers:{Authorization:authorization}})
+  const response = await fetch(logView ? '/api/agent-logs' : '/api/teacher',{headers:{Authorization:authorization}})
   const result = await response.json()
   if (!response.ok) throw new Error(result.error)
   return result
@@ -207,6 +303,7 @@ el('teacher-form').onsubmit = async event => {
   const status = el('teacher-status')
   const records = el('records')
   records.replaceChildren()
+  el('agent-log-filter').hidden=true
   status.textContent = '기록 조회 중…'
   const authorization = 'Bearer ' + el('teacher-key').value
   try {
@@ -214,6 +311,7 @@ el('teacher-form').onsubmit = async event => {
     status.textContent = `${rows.length}건`
     if (!rows.length) return
     const columns=['상세','일시','학생','관찰 대상·활동','학생 입력','진행 상태']
+    const searchable=[]
     const list=table(records,'관찰 기록 목록',columns,'teacher-records')
     for (const row of rows) {
       const type=observationTypes[row.input.practiceType]?.label
@@ -226,6 +324,7 @@ el('teacher-form').onsubmit = async event => {
       append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
       append(tr,'td',row.student.slice(0,8))
       append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
+      if (logView && row.turn) append(tr.lastElementChild,'small',` · ${row.turn}번째 제출`)
       const studentInput=row.mode==='initial' ? row.input.first
         : ['help','error'].includes(row.mode) && row.input.help ? row.input.help
           : ['coach','error'].includes(row.mode) ? submittedObservation(row.input) : ''
@@ -238,11 +337,36 @@ el('teacher-form').onsubmit = async event => {
       cell.colSpan=columns.length
       const card=append(cell,'section','')
       card.id=`record-${row.id}`
+      if (logView) searchable.push({tr,detailRow,toggle,text:[
+        row.id,row.student,organisms[row.input.organism]?.name,type,row.turn && `${row.turn}번째 제출`
+      ].filter(Boolean).join(' ').toLowerCase()})
       toggle.onclick=()=>{
-        if (!card.childElementCount) renderDetails(card,row)
+        if (!card.childElementCount) {
+          renderDetails(card,row)
+          if (logView) {
+            callDetails(card,row.id,authorization)
+            imageDetails(card,row.id,authorization)
+          }
+        }
         detailRow.hidden=!detailRow.hidden
         toggle.textContent=detailRow.hidden ? '상세 보기' : '상세 닫기'
         toggle.setAttribute('aria-expanded',String(!detailRow.hidden))
+      }
+    }
+    if (logView) {
+      el('agent-log-filter').hidden=false
+      const search=el('agent-log-search')
+      search.value=''
+      search.oninput=()=>{
+        const query=search.value.trim().toLowerCase()
+        let count=0
+        for (const {tr,detailRow,toggle,text} of searchable) {
+          const match=text.includes(query)
+          tr.hidden=!match
+          detailRow.hidden=!match || toggle.getAttribute('aria-expanded')!=='true'
+          if (match) count++
+        }
+        status.textContent=`${count}건`
       }
     }
   } catch (error) { status.textContent = error.message }

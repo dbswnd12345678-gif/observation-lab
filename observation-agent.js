@@ -78,7 +78,7 @@ export async function traceStep(steps, stage, operation, run, describe) {
   }
 }
 
-export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
+export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
   if (!key) return null
   const docs=Object.fromEntries(observationDocumentIds.map(id=>[id,
     readFileSync(new URL(`./research/OBS-${id}.md`,import.meta.url),'utf8')]))
@@ -119,17 +119,46 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch}) {
     ]}]
   }
   async function request(payload) {
-    const response = await fetcher('https://api.openai.com/v1/responses',{
-      method:'POST',
-      headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
-      signal:AbortSignal.timeout(45000),
-      body:JSON.stringify({model,store:false,...(model==='gpt-6.2-sol' ? {reasoning:{effort:'low'}} : {}),...payload})
-    })
-    if (!response.ok) throw new Error('OpenAI HTTP '+response.status)
-    const result = await response.json()
-    if (result.status !== 'completed' || !result.output?.length) throw new Error('OpenAI response incomplete')
-    return result.output
+    const started=performance.now()
+    let result
+    let httpStatus
+    let failure
+    try {
+      const response = await fetcher('https://api.openai.com/v1/responses',{
+        method:'POST',
+        headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
+        signal:AbortSignal.timeout(45000),
+        body:JSON.stringify({model,store:false,...(model==='gpt-6.2-sol' ? {reasoning:{effort:'low'}} : {}),...payload})
+      })
+      httpStatus=response.status
+      if (!response.ok) throw new Error('OpenAI HTTP '+response.status)
+      result=await response.json()
+      if (result.status !== 'completed' || !result.output?.length) throw new Error('OpenAI response incomplete')
+      return result.output
+    } catch (error) {
+      failure=error.name
+      throw error
+    } finally {
+      if (onCall) {
+        const content=payload.input?.find(item=>item.role==='user')?.content ?? []
+        const images=content.flatMap((item,index)=>item.type==='input_image'
+          ? [{label:content[index-1]?.text ?? '',jpeg:item.image_url.split(',')[1],detail:item.detail}] : [])
+        const toolResults=(payload.input ?? []).filter(item=>item.type==='function_call_output').map(item=>
+          JSON.parse(item.output).map(({id,title,version})=>({id,title,version})))
+        const output=(result?.output ?? []).flatMap(item=>{
+          if (item.type==='function_call') return [{tool:item.name,arguments:item.arguments}]
+          return (item.content ?? []).filter(part=>part.type==='output_text').map(part=>({text:part.text}))
+        })
+        onCall({
+          stage:payload.text?.format?.name ?? 'document_selection',model,httpStatus,
+          durationMs:Math.round(performance.now()-started),failure,
+          input:content.find(item=>item.type==='input_text')?.text,toolResults,output,
+          usage:result?.usage ? {input:result.usage.input_tokens,output:result.usage.output_tokens} : undefined
+        },images)
+      }
+    }
   }
+
   async function structuredResponse(name,schema,instructions,input,tool) {
     const output = await request({instructions,input,max_output_tokens:6000,
       ...(tool ? {tools:[tool],tool_choice:'none'} : {}),

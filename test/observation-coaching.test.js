@@ -4,9 +4,10 @@ import { createAgent } from '../observation-agent.js'
 
 test('separates video count classification, verification and the next coaching goal', async () => {
   const requests = []
+  const imageLog=[]
   const text = '떡잎 사이에 새잎이 두 장 보인다.'
   const question = '떡잎에서 보이는 모습을 숫자 없이 설명해 한 문장으로 남겨 볼까요?'
-  const agent = createAgent({key:'test',fetcher:async (_url, options)=>{
+  const agent = createAgent({key:'test',onCall:({stage},images)=>{if (images.length) imageLog.push({stage,images})},fetcher:async (_url, options)=>{
     const request = JSON.parse(options.body)
     const name = request.text.format.name
     const input = JSON.parse(request.input[0].content[0].text)
@@ -35,7 +36,13 @@ test('separates video count classification, verification and the next coaching g
     rows:notes ? [{text:notes,seconds:status==='supported' ? [75] : []}] : [],
     sceneEvidence:notes ? [{index:0,text:notes,status}] : []})
 
-  const guide = await submit('',null)
+  const bytes=Buffer.from([255,216,255,217])
+  const guide=await agent.practice({...base,notes:'',previous:null,rows:[],
+    visuals:[{label:'측정 장면',bytes}]})
+  assert.deepEqual(imageLog,[
+    {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]},
+    {stage:'observation_coaching',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
+  ])
   assert.equal(guide.question,question)
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')

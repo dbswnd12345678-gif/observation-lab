@@ -2,6 +2,7 @@ import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
 import { createAgent, practiceGuideVersion, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs'
@@ -18,6 +19,18 @@ db.exec(`
     mode TEXT NOT NULL, input TEXT NOT NULL, output TEXT NOT NULL, review TEXT
   );
   CREATE INDEX IF NOT EXISTS records_student ON records(student,date);
+  CREATE TABLE IF NOT EXISTS observation_agent_calls (
+    record_id TEXT NOT NULL, call_number INTEGER NOT NULL, details TEXT NOT NULL,
+    PRIMARY KEY(record_id,call_number)
+  );
+  CREATE TABLE IF NOT EXISTS observation_image_blobs (
+    digest TEXT PRIMARY KEY, jpeg BLOB NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS observation_image_log (
+    record_id TEXT NOT NULL, call_number INTEGER NOT NULL, position INTEGER NOT NULL,
+    stage TEXT NOT NULL, label TEXT NOT NULL, digest TEXT NOT NULL,
+    PRIMARY KEY(record_id,call_number,position)
+  );
   CREATE TABLE IF NOT EXISTS observation_sessions (
     id TEXT PRIMARY KEY, student TEXT NOT NULL, organism TEXT NOT NULL,
     first TEXT NOT NULL, latest TEXT NOT NULL, latest_turn TEXT, finished INTEGER NOT NULL DEFAULT 0
@@ -36,6 +49,7 @@ db.exec(`
 `)
 const files = {
   '/':['index.html','text/html; charset=utf-8'], '/app.js':['app.js','text/javascript; charset=utf-8'],
+  '/agent-logs':['instructor.html','text/html; charset=utf-8'],
   '/instructor':['instructor.html','text/html; charset=utf-8'], '/instructor.js':['instructor.js','text/javascript; charset=utf-8'],
   '/observation-types.js':['observation-types.js','text/javascript; charset=utf-8'],
   '/measurement-tool.js':['measurement-tool.js','text/javascript; charset=utf-8'],
@@ -45,7 +59,33 @@ const files = {
     ...(entry.media !== 'photo' && !entry.youtubeId ? [[`/${id}.mp4`,[`${id}.mp4`,'video/mp4']]] : [])
   ]))
 }
-const agent = createAgent({key:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL})
+const imageLogContext=new AsyncLocalStorage()
+const insertImage=db.prepare('INSERT OR IGNORE INTO observation_image_blobs VALUES (?,?)')
+const insertImageLog=db.prepare('INSERT INTO observation_image_log VALUES (?,?,?,?,?,?)')
+const insertCall=db.prepare('INSERT INTO observation_agent_calls VALUES (?,?,?)')
+function logImages(details,images) {
+  const log=imageLogContext.getStore()
+  if (!log) return
+  const call=++log.call
+  const started=performance.now()
+  try {
+    images.forEach(({label,jpeg},position)=>{
+      const bytes=Buffer.from(jpeg,'base64')
+      const digest=createHash('sha256').update(bytes).digest('hex')
+      insertImage.run(digest,bytes)
+      insertImageLog.run(log.id,call,position,details.stage,label,digest)
+    })
+    insertCall.run(log.id,call,JSON.stringify({...details,imageCount:images.length,
+      storageMs:Math.round(performance.now()-started)}))
+  } catch (error) {
+    console.error('Observation image log failed:',error.message)
+  }
+}
+function logStudentImages(id,images,records) {
+  imageLogContext.enterWith({id,call:0})
+  logImages({stage:'student',attachedScenes:records?.map(({seconds})=>seconds)},images.map(({label,bytes})=>({label,jpeg:bytes.toString('base64')})))
+}
+const agent = createAgent({key:process.env.OPENAI_API_KEY,model:process.env.OPENAI_MODEL,onCall:logImages})
 const teacherKey = process.env.TEACHER_KEY
 const active = new Set()
 const newSession = db.prepare('INSERT INTO observation_sessions (id,student,organism,first,latest) VALUES (?,?,?,?,?)')
@@ -387,7 +427,7 @@ createServer(async (req,res) => {
       }
       const data = readFileSync(url)
       if (path === '/') studentId(req,res)
-      if (['/','/instructor','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
+      if (['/','/instructor','/agent-logs','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
       res.writeHead(200,{'Content-Type':type,'Content-Length':data.length})
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }
@@ -407,11 +447,56 @@ createServer(async (req,res) => {
     }
   }
   if (req.method === 'GET' && path === '/api/status') return send(res,200,{direct:Boolean(agent),teacher:Boolean(teacherKey)})
+  if (req.method==='GET' && path==='/api/teacher/images') {
+    if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
+    res.setHeader('Cache-Control','private, no-store')
+    const id=url.searchParams.get('id')
+    if (!id || !db.prepare('SELECT 1 FROM records WHERE id=?').get(id)) return send(res,404,{error:'기록을 찾을 수 없습니다.'})
+    const digest=url.searchParams.get('image')
+    if (digest===null) {
+      return send(res,200,db.prepare(`SELECT call_number AS call,stage,label,digest FROM observation_image_log
+        WHERE record_id=? ORDER BY call_number,position`).all(id))
+    }
+    const image=db.prepare(`SELECT jpeg FROM observation_image_blobs WHERE digest=? AND EXISTS
+      (SELECT 1 FROM observation_image_log WHERE record_id=? AND digest=?)`).get(digest,id,digest)
+    if (!image) return send(res,404,{error:'이미지를 찾을 수 없습니다.'})
+    res.writeHead(200,{'Content-Type':'image/jpeg'})
+    return res.end(image.jpeg)
+  }
+  if (req.method==='GET' && path==='/api/agent-logs') {
+    if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
+    res.setHeader('Cache-Control','private, no-store')
+    const id=url.searchParams.get('id')
+    if (id!==null) {
+      if (!db.prepare('SELECT 1 FROM records WHERE id=?').get(id)) return send(res,404,{error:'기록을 찾을 수 없습니다.'})
+      return send(res,200,db.prepare(`SELECT call_number AS call,details FROM observation_agent_calls
+        WHERE record_id=? ORDER BY call_number`).all(id).map(({call,details})=>({call,...JSON.parse(details)})))
+    }
+    const rows=db.prepare(`SELECT recent.*, CASE WHEN recent.mode='coach' THEN (
+      SELECT count(*) FROM records AS prior
+      WHERE prior.student=recent.student AND prior.mode='coach'
+        AND json_extract(prior.input,'$.activity')=json_extract(recent.input,'$.activity')
+        AND json_extract(prior.input,'$.practiceType')=json_extract(recent.input,'$.practiceType')
+        AND (prior.date<recent.date OR (prior.date=recent.date AND prior.rowid<=recent.record_order))
+    ) END AS turn FROM (
+      SELECT rowid AS record_order,id,student,date,mode,input,output
+      FROM records ORDER BY date DESC,rowid DESC LIMIT 200
+    ) AS recent ORDER BY date DESC,record_order DESC`).all()
+    return send(res,200,rows.map(row=>{
+      const {measurement,...input}=JSON.parse(row.input)
+      return {...row,input,output:JSON.parse(row.output)}
+    }))
+  }
   if (path === '/api/teacher') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     if (req.method === 'GET') {
       const rows = db.prepare('SELECT id,student,date,mode,input,output FROM records ORDER BY date DESC,rowid DESC LIMIT 200').all()
-      return send(res,200,rows.map(row => ({...row,input:JSON.parse(row.input),output:JSON.parse(row.output)})))
+      res.setHeader('Cache-Control','private, no-store')
+      return send(res,200,rows.map(row=>{
+        const {measurement,...input}=JSON.parse(row.input)
+        const {debugTrace,...output}=JSON.parse(row.output)
+        return {...row,input,output}
+      }))
     }
     if (req.method === 'POST') {
       try {
@@ -473,6 +558,7 @@ createServer(async (req,res) => {
       const suppliedRecords = observationRows(entry,raw.records,first)
       if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
       const records = attachCurrentScene(entry,suppliedRecords,first,videoStamp(entry,raw.sceneSecond))
+      logStudentImages(id,measured,suppliedRecords)
       const sceneChecks = await checkAttachedScenes(raw.organism,records,measured)
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
@@ -539,6 +625,7 @@ createServer(async (req,res) => {
       if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
         return send(res,400,{error:'측정 장면을 확인해 주세요.'})
       }
+      logStudentImages(id,measured,suppliedRecords)
       const attempt=measurementAttempt(last,session,type)
       const followup=attempt && !measured.length && !suppliedRecords?.some(row=>row.seconds.length) &&
         confirmsPreviousMeasurement(practiceNotes)
@@ -642,7 +729,7 @@ createServer(async (req,res) => {
             sceneChecks:last.output.sceneChecks,questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
         db.exec('BEGIN')
         try {
-          addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,sceneChecks,debugTrace}))
+          addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,sceneChecks,debugTrace,studentText:publicPractice(id,output,input).text}))
           if (practiceNotes) advanceSession.run(practiceNotes,id,session.id,student)
           db.exec('COMMIT')
         } catch (error) {
@@ -665,6 +752,7 @@ createServer(async (req,res) => {
     const saved = session.latest_turn ? readTurn.get(session.latest_turn,student) : null
     const prior = saved ? JSON.parse(saved.output) : null
     const id = randomUUID()
+    logStudentImages(id,[])
     const date = new Date().toISOString()
     const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && !['draft','reflection'].includes(c.kind)).map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
