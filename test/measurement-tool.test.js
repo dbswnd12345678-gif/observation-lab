@@ -11,7 +11,8 @@ test('previews and attaches measurements from two frozen frames', t=>{
     toDataURL:()=> 'data:image/jpeg;base64,test'
   }
   const video={videoWidth:400,videoHeight:200,readyState:2,currentTime:12.345,pause:t.mock.fn()}
-  const elements={'angle-canvas':canvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},video}
+  const elements={'angle-canvas':canvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{},'measurement-scene-guide':{},
+    'measurement-confirm-scene':{},'measurement-cancel-scene':{},video}
   const previousDocument=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
   t.after(()=>{
@@ -49,6 +50,9 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.equal(video.pause.mock.callCount(),1)
 
   elements['measurement-new-scene'].onclick()
+  assert.equal(elements['measurement-scene-picker'].hidden,false)
+  assert.equal(video.pause.mock.callCount(),1)
+  elements['measurement-confirm-scene'].onclick()
   assert.equal(video.pause.mock.callCount(),2)
   canvas.onclick(event(10,20))
   canvas.onclick(event(50,20))

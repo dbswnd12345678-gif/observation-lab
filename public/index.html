@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=two-measurement-scenes">
-<script type="module" src="/app.js?v=two-measurement-scenes"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=guided-measurement">
+<script type="module" src="/app.js?v=guided-measurement"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -44,12 +44,17 @@
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
 <video id="video" preload="metadata" controls playsinline hidden></video>
 <iframe id="youtube-video" title="제왕나비의 변태 관찰 영상" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+<div id="measurement-scene-picker" class="credit" hidden>
+<p id="measurement-scene-guide" role="status">영상 재생 막대를 움직여 비교할 장면을 고르세요.</p>
+<button id="measurement-confirm-scene" type="button" class="quiet">이 장면에서 측정 시작</button>
+<button id="measurement-cancel-scene" type="button" class="quiet">취소</button>
+</div>
 <div id="angle-tools" class="media-tools" hidden>
 <button id="ruler-start" type="button">자</button>
 <button id="angle-start" type="button">각도기</button>
-<button id="angle-attach" type="button" hidden disabled>측정 장면 첨부하기</button>
-<button id="measurement-new-scene" type="button" hidden>다른 영상 장면 재기</button>
-<button id="angle-clear" type="button" hidden>측정 지우기</button>
+<button id="angle-attach" type="button" hidden disabled>이 장면을 관찰 기록에 넣기</button>
+<button id="measurement-new-scene" type="button" hidden>두 번째 장면에서 측정하기</button>
+<button id="angle-clear" type="button" hidden>이 장면의 측정 지우기</button>
 </div>
 <canvas id="angle-canvas" hidden aria-label="측정 장면"></canvas>
 <p id="angle-status" class="credit" role="status" hidden></p>

@@ -1,5 +1,5 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool } from './measurement-tool.js?v=two-measurement-scenes'
+import { createMeasurementTool } from './measurement-tool.js?v=guided-measurement'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -24,13 +24,14 @@ function renderMeasurementAttachment(attachments) {
     image.src=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
     measurementPreviewUrls.push(image.src)
     const caption=append(figure,'figcaption',attachment.second===null
-      ? '첨부한 측정 사진' : `첨부한 측정 장면 · ${attachment.second}초`)
-    const remove=append(caption,'button','삭제')
+      ? '측정 사진' : `측정 장면 · ${attachment.second}초`)
+    const remove=append(caption,'button','기록에서 빼기')
     remove.type='button'
     remove.className='quiet'
-    remove.setAttribute('aria-label',caption.firstChild.textContent+' 삭제')
+    remove.setAttribute('aria-label',caption.firstChild.textContent+' 기록에서 빼기')
     remove.onclick=()=>measurementTool.removeAttachment(attachment.second)
   }
+  append(preview,'p','관찰을 제출하면 위 장면도 AI에게 함께 보내집니다.').className='muted'
   preview.hidden=false
 }
 const steps = [...document.querySelectorAll('[data-step]')]
