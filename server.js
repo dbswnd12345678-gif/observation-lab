@@ -101,6 +101,24 @@ function attachCurrentScene(entry,records,text,second) {
   if (entry.media!=='video' || entry.youtubeId || second===null || !text) return records
   return rowsFor(records,text).map(row=>row.seconds.length ? row : {...row,seconds:[second],automaticScene:true})
 }
+function measurementAttempt(last,session,type) {
+  if (!last) return null
+  const linked=last.input.measurementFollowup ??
+    (confirmsPreviousMeasurement(last.input.notes ?? '') ? last.output.debugTrace?.previousId : undefined)
+  const attempt=linked ? parsedPractice(readTurn.get(linked,session.student)) : last
+  if (!attempt || attempt.input.activity!==session.id || attempt.input.practiceType!==type) return null
+  const {input,output}=attempt
+  const labels=(input.visualEvidence ?? []).filter(label=>label.startsWith('학생이 표시한 측정'))
+  const record=input.records?.find(row=>row.seconds.length===2)
+  if (!record || (!input.measurement?.length && labels.length<2)) return null
+  return {id:linked ?? attempt.id,record,measurement:input.measurement,labels,checks:output.sceneChecks}
+}
+
+function confirmsPreviousMeasurement(text) {
+  return /(?:같은|동일한)\s*(?:부분|위치|지점|곳|가닥|뿌리)/u.test(text) &&
+    /(?:표시|확인|비교|측정)/u.test(text) && !/\d|\n/u.test(text)
+}
+
 function firstComparisonScenes(entry,records,first) {
   const attached = records?.find(row=>row.seconds.length===2)
   if (attached) return {text:attached.text,seconds:attached.seconds,source:'attached'}
@@ -113,7 +131,7 @@ function firstComparisonScenes(entry,records,first) {
     }
   }
 }
-async function checkAttachedScenes(organism,records) {
+async function checkAttachedScenes(organism,records,measurements=[]) {
   if (!records) return undefined
   const entry = organisms[organism]
   if (entry.media!=='video' || entry.youtubeId) return undefined
@@ -131,12 +149,18 @@ async function checkAttachedScenes(organism,records) {
     await Promise.all(groups.slice(offset,offset+3).map(async group=>{
       try {
         const images = await observationTimeline(organism,group.seconds)
+        const matching = measurements.filter(image=>group.seconds.includes(image.second))
         const items = group.rows.map(({index,text,seconds})=>({index,text,seconds}))
-        const reviewed = await agent.reviewScenes(entry.title,items,images)
+        const reviewed = await agent.reviewScenes(entry.title,items,[...images,...matching])
         for (const row of group.rows) {
           const item = reviewed.find(item=>item.index===row.index)
           if (item && ['supported','unclear','needs-scenes'].includes(item.status)) {
-            row.status=item.status
+            row.status=item.status==='supported' &&
+              (item.measurementStatus==='unclear' || item.changeStatus==='unclear') ? 'unclear' : item.status
+            if (matching.length) {
+              row.measurementStatus=item.measurementStatus
+              row.changeStatus=item.changeStatus
+            }
             row.detail=item.detail.trim().slice(0,350)
           }
         }
@@ -273,7 +297,7 @@ function measurementVisual(measurement,entry) {
   const labels=measurements.map(({kind,value})=>kind==='angle'
     ? `화면상 각도 ${value}° (두 번째 점이 꼭짓점)`
     : `원본 이미지에서 두 점 사이 길이 ${value} px`)
-  return {bytes,detail:'high',label:`학생이 표시한 측정 · ${labels.join(' / ')}${time}`}
+  return {bytes,second:Math.floor(second ?? 0),detail:'high',label:`학생이 표시한 측정 · ${labels.join(' / ')}${time}`}
 }
 function measurementVisuals(input,entry) {
   if (input===undefined) return []
@@ -441,14 +465,15 @@ createServer(async (req,res) => {
       }
       const id = randomUUID()
       const entry = organisms[raw.organism]
-      if (raw.measurement!==undefined && !measurementVisuals(raw.measurement,entry)) {
+      const measured=measurementVisuals(raw.measurement,entry)
+      if (!measured) {
         return send(res,400,{error:'측정 장면을 확인해 주세요.'})
       }
       const scene = videoMoment(entry,videoStamp(entry,raw.sceneSecond))
       const suppliedRecords = observationRows(entry,raw.records,first)
       if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
       const records = attachCurrentScene(entry,suppliedRecords,first,videoStamp(entry,raw.sceneSecond))
-      const sceneChecks = await checkAttachedScenes(raw.organism,records)
+      const sceneChecks = await checkAttachedScenes(raw.organism,records,measured)
       newSession.run(id,student,raw.organism,first,first)
       addRecord.run(id,student,new Date().toISOString(),'initial',
         JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records,measurement:raw.measurement}),
@@ -500,8 +525,28 @@ createServer(async (req,res) => {
       }
       const suppliedRecords = observationRows(entry,raw.records,practiceNotes)
       if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
-      const records = attachCurrentScene(entry,suppliedRecords,practiceNotes,sceneSecond)
+      let records = attachCurrentScene(entry,suppliedRecords,practiceNotes,sceneSecond)
+      const latest = parsedPractice(readType.get(student,session.id,type))
+      const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
       const usesTime = type==='time' || type==='temporal'
+      if (!practiceNotes && !help && last) return send(res,200,publicPractice(last.id,last.output,last.input))
+      if ((raw.previousId ?? null) !== (last?.id ?? null) || ((practiceNotes || help) && !last)) {
+        return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
+      }
+      const id = randomUUID()
+      const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
+      let measured=measurementVisuals(raw.measurement,entry)
+      if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
+        return send(res,400,{error:'측정 장면을 확인해 주세요.'})
+      }
+      const attempt=measurementAttempt(last,session,type)
+      const followup=attempt && !measured.length && !suppliedRecords?.some(row=>row.seconds.length) &&
+        confirmsPreviousMeasurement(practiceNotes)
+      const assessmentNotes=followup ? `${attempt.record.text} ${practiceNotes}` : practiceNotes
+      if (followup) {
+        records=[{text:assessmentNotes,seconds:attempt.record.seconds}]
+        measured=measurementVisuals(attempt.measurement,entry) ?? []
+      }
       const pairedRecords = records && usesTime ? records.filter(row=>row.seconds.length===2) : undefined
       if (records && entry.media==='video' && !entry.youtubeId) {
         const seconds = records.find(row=>row.seconds.length===2)?.seconds ??
@@ -509,23 +554,16 @@ createServer(async (req,res) => {
         marks={a:seconds[0] ?? null,b:seconds[1] ?? null}
         markedScenes=entry.chapters ? {a:videoMoment(entry,marks.a),b:videoMoment(entry,marks.b)} : undefined
       }
-      const latest = parsedPractice(readType.get(student,session.id,type))
-      const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
-      if (!practiceNotes && !help && last) return send(res,200,publicPractice(last.id,last.output,last.input))
-      if ((raw.previousId ?? null) !== (last?.id ?? null) || ((practiceNotes || help) && !last)) {
-        return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
-      }
-      const id = randomUUID()
-      const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
-      const measured=measurementVisuals(raw.measurement,entry)
-      if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
-        return send(res,400,{error:'측정 장면을 확인해 주세요.'})
-      }
       const debugTrace={version:1,requestType:mode,previousId:last?.id ?? null,
         build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,steps:[]}
       const input={activity:session.id,organism:session.organism,first:session.first,notes:practiceNotes,
-        help:help || undefined,parts,practiceType:type,media,scene,records}
+        help:help || undefined,parts,practiceType:type,media,scene,
+        records:followup ? [{...records[0],text:practiceNotes}] : records,
+        measurement:measured.length && !followup ? raw.measurement : undefined,
+        measurementFollowup:followup ? attempt.id : undefined}
       const trace=debugTrace.steps
+      if (followup) trace.push({stage:'measurement_context',operation:'linkPreviousMeasurement',
+        status:'completed',sourceId:attempt.id,seconds:attempt.record.seconds,imageCount:measured.length})
       const saveFailure=()=>addRecord.run(id,student,new Date().toISOString(),'error',JSON.stringify(input),
         JSON.stringify({origin:'error',text:'',debugTrace}))
       if (!agent) {
@@ -537,12 +575,26 @@ createServer(async (req,res) => {
       try {
         const learning=learningContext(session)
         if (help) {
+          const asksProgress=/(?:진행\s*(?:상황|상태|정도)|어디까지\s*(?:했|왔|진행)|어(?:떤|떠한)\s*(?:상황|단계)|현재\s*목표)/u.test(help)
+          const asksAboutMaterial=/(?:사진|영상|화면|장면|이미지|보이)/u.test(help)
+          const includeCurrentMedia=!asksProgress || asksAboutMaterial
           const selected=sceneSecond===null ? null : {a:sceneSecond}
+          const attemptImages=measurementVisuals(attempt?.measurement,entry) ?? []
+          const latestAttempt={
+            observation:last.input.notes,question:last.output.question,feedback:last.output.feedback,
+            reply:last.output.text,sceneChecks:last.output.sceneChecks,nextGoal:last.output.nextGoal,
+            measurement:attempt ? {observation:attempt.record.text,seconds:attempt.record.seconds,
+              labels:attempt.labels,sceneChecks:attempt.checks} : undefined
+          }
           const visuals=await traceStep(trace,'media','observationMedia',
-            ()=>observationMedia(session.organism,media,selected,sceneSecond), images=>({imageCount:images.length}))
+            async ()=>{
+              const currentImages=includeCurrentMedia ? await observationMedia(session.organism,media,selected,sceneSecond) : []
+              return [...currentImages,...attemptImages]
+            },
+            images=>({imageCount:images.length,includeCurrentMedia,previousMeasurementImages:attemptImages.length}))
           input.visualEvidence=visuals.map(item=>item.label)
-          const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene,visuals,learning,
-            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,trace})
+          const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene:includeCurrentMedia ? scene : undefined,visuals,learning,
+            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,latestAttempt,trace})
           addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,debugTrace}))
           return send(res,200,publicPractice(id,output,input))
         }
@@ -555,8 +607,8 @@ createServer(async (req,res) => {
         const previewMarks = firstComparison
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
-          traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records),
-            checks=>({scenes:checks?.map(({index,seconds,automaticScene,status})=>({index,seconds,automaticScene,status}))})),
+          traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records,measured),
+            checks=>({scenes:checks?.map(({index,seconds,automaticScene,status,measurementStatus,changeStatus})=>({index,seconds,automaticScene,status,measurementStatus,changeStatus}))})),
           traceStep(trace,'media','observationMedia',async ()=>{
             const images=await observationMedia(session.organism,media,previewMarks,sceneSecond)
             return [...images,...measured]
@@ -582,9 +634,9 @@ createServer(async (req,res) => {
         }
         Object.assign(input,{marks,markedScenes,visualEvidence:visuals.map(item=>item.label)})
         const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
-          notes:practiceNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
+          notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
-          rows:rowsFor(records,practiceNotes),
+          rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,
             sceneChecks:last.output.sceneChecks,questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})

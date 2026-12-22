@@ -58,6 +58,35 @@ test('separates video count classification, verification and the next coaching g
   assert.match(quantitative.transition,/관찰의 객관도를 높여/)
   assert.ok(quantitative.text.indexOf(quantitative.transition)<quantitative.text.indexOf(quantitative.question))
   assert.doesNotMatch(requests.at(-1).instructions,/그렇게 느끼거나 생각하게 한 모습/)
+  const measuredTrace=[]
+  const measuredNotes='같은 잔뿌리가 77px에서 97px로 길어졌다.'
+  const measured=await agent.practice({...base,notes:measuredNotes,previous:quantitative,trace:measuredTrace,
+    rows:[{text:measuredNotes,seconds:[36,42]}],
+    sceneEvidence:[{index:0,text:measuredNotes,seconds:[36,42],status:'unclear',
+      measurementStatus:'supported',changeStatus:'unclear'}]})
+  assert.match(measured.text,/표시한 측정값은 확인했어요/)
+  assert.equal(measured.goals.objectivity.baseline.score,3)
+  const withBaseline={...quantitative,goals:{...quantitative.goals,objectivity:{
+    ...quantitative.goals.objectivity,baseline:{score:2,text:'잔뿌리가 보인다.'}
+  }}}
+  for (const changeStatus of ['unclear','supported']) {
+    const comparison=await agent.practice({...base,notes:measuredNotes,previous:withBaseline,
+      rows:[{text:measuredNotes,seconds:[36,42]}],
+      sceneEvidence:[{index:0,text:measuredNotes,seconds:[36,42],
+        status:changeStatus,measurementStatus:'supported',changeStatus}]})
+    assert.equal(comparison.goals.objectivity.decision.status,'met')
+    assert.equal(comparison.nextGoal,'depth')
+    assert.match(comparison.feedback,changeStatus==='supported' ? /같은 부분에서 나타난 변화를 확인/ : /변했는지는.*확인하기 어려워요/)
+  }
+  assert.equal(measured.nextGoal,'objectivity')
+  const clarification='같은 부분을 표시했고, 같은 위치임을 확인했습니다.'
+  const linkedNotes=`${measuredNotes} ${clarification}`
+  const followupWithOldEvidence=await agent.practice({...base,notes:linkedNotes,previous:measured,
+    measurementFollowup:clarification,rows:[{text:linkedNotes,seconds:[36,42]}],
+    sceneEvidence:[{index:0,text:linkedNotes,seconds:[36,42],status:'unclear'}]})
+  assert.match(followupWithOldEvidence.text,/앞서 측정한 두 장면을 이어서/)
+  assert.doesNotMatch(followupWithOldEvidence.text,/측정값은 확인했어요/)
+  assert.match(followupWithOldEvidence.question,/직접 잰 값을 새 관찰 문장/)
   const approximate = await submit('잎의 노란 부분은 대략 삼분의 이 정도다.',quantitative,'unclear')
   assert.match(approximate.question,/대략적인 비율을 관찰 문장으로/)
   assert.doesNotMatch(approximate.text,/확인하기 어려운 이유를.*적어/)
