@@ -148,19 +148,15 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .teacher-goals th:nth-child(4),.teacher-goals th:nth-child(5){width:23%}
 
 .report-layout.report-with-media .media-column{display:grid;position:static}
-.report-reflection{margin:14px 0 22px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:#f1f7ef}
-.report-reflection h3{margin:0 0 6px}
-.report-reflection select{display:block;width:100%;margin:4px 0 10px}
-.report-reflection textarea{margin-top:4px}
-#reflection-status{margin:8px 0;color:var(--green)}
-#reflection-status:empty{display:none}
-.report-reflection>button{margin:8px 4px 0 0}
-.report-groups{padding-inline-start:12px;border-inline-start:2px solid var(--border)}
-.report-groups h3{color:var(--green)}
+.report-submission{border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:10px 0}
+.report-submission h4{margin:0 0 6px}
+.report-submission details+details{border-top:1px solid var(--border)}
+.report-submission summary{padding:6px 0;cursor:pointer}
+.report-metric{display:inline-grid;vertical-align:middle;margin:4px 8px;gap:2px;min-width:92px;font-size:.88rem}
+.report-metric meter{width:100%}
 .report-improvements details{margin:4px 0 12px;font-size:.9rem;color:#52615a}
 .report-quotes{white-space:pre-line}
 
-.report-selected-row :is(th,td){background:#e0f0dc}
 
 .goal-notice{margin:12px 0;padding:13px 16px;border:1px solid #8bb79a;border-left:5px solid #2a6448;border-radius:12px;background:#e0f0e5;color:#163e2f;overflow-wrap:anywhere}
 .goal-notice h3{margin:0;font-size:1.05rem}
