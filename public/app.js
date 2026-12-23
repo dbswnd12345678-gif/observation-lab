@@ -726,13 +726,16 @@ async function requestPractice(notes='',submission,help) {
     const previousId=state.practices[state.type]?.id
     const input=notes || help ? currentInput() : {activity:state.id,media:state.media}
     const result=await api('/api/practice',{...input,type:state.type,notes,...submission,help,previousId})
-    if (!help) state.practices[state.type]=result
+    if (!result.help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {
       history.push(result)
       state.animateTurn=result.id
     }
-    if (notes) {
+    if (notes && result.help) {
+      for (const field of el('notes-entries').querySelectorAll('textarea')) field.value=''
+      saveRecordDraft('notes')
+    } else if (notes) {
       measurementTool.clear()
       state.unlocked=Math.max(state.unlocked,3)
       delete state.typeDrafts[state.type]

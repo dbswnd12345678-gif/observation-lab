@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { createAgent, practiceGuideVersion, traceStep } from './observation-agent.js'
+import { createAgent, isRephraseRequest, practiceGuideVersion, rephraseObservation, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
@@ -230,6 +230,7 @@ function publicPractice(id,output,input) {
     ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
   const text=[output.introduction,/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
+    output.transition && output.nextGoalSupport ? learnerSummary(output.nextGoalSupport) : null,
     output.status==='met' ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.'
       : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
     .filter(Boolean).join('\n\n')
@@ -600,17 +601,20 @@ createServer(async (req,res) => {
         whole: typeof raw.parts.whole==='string' ? raw.parts.whole.trim() : '',
         part: typeof raw.parts.part==='string' ? raw.parts.part.trim() : ''
       } : undefined
-      const practiceNotes = notes || (parts ? [parts.whole,parts.part].filter(Boolean).join('\n') : '')
-      const help=typeof raw.help==='string' ? raw.help.trim() : ''
-      if (Object.hasOwn(raw,'help') && (!help || help.length>1000 || practiceNotes || raw.records!==undefined)) {
+      const submittedNotes=notes || (parts ? [parts.whole,parts.part].filter(Boolean).join('\n') : '')
+      const submittedHelp=typeof raw.help==='string' ? raw.help.trim() : ''
+      if (Object.hasOwn(raw,'help') && (!submittedHelp || submittedHelp.length>1000 || submittedNotes || raw.records!==undefined)) {
         return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
       }
+      const rephrase=isRephraseRequest(submittedHelp || submittedNotes)
+      const practiceNotes=rephrase ? '' : submittedNotes
+      const help=rephrase ? submittedHelp || submittedNotes : submittedHelp
       if (!Object.hasOwn(observationTypes,type) || practiceNotes.length > 2500 ||
           (observationTypes[type].media === 'video' && media !== 'video')) {
         return send(res,400,{error:'이 관찰에 필요한 자료와 기록을 확인해 주세요.'})
       }
-      const suppliedRecords = observationRows(entry,raw.records,practiceNotes)
-      if (raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
+      const suppliedRecords = rephrase ? undefined : observationRows(entry,raw.records,practiceNotes)
+      if (!rephrase && raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
       let records = attachCurrentScene(entry,suppliedRecords,practiceNotes,sceneSecond)
       const latest = parsedPractice(readType.get(student,session.id,type))
       const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
@@ -621,6 +625,16 @@ createServer(async (req,res) => {
       }
       const id = randomUUID()
       const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
+      if (rephrase) {
+        const text=rephraseObservation({type,media,canAttachScenes:!entry.youtubeId,previous:last.output})
+        const input={activity:session.id,organism:session.organism,practiceType:type,media,help}
+        const output={text,origin:'practice',debugTrace:{version:1,requestType:'help',previousId:last.id,
+          build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
+          steps:[{stage:'response_selection',operation:'rephraseObservation',status:'completed',
+            source:'server_template',reason:'rephrase_requested'}]}}
+        addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify(output))
+        return send(res,200,publicPractice(id,output,input))
+      }
       let measured=measurementVisuals(raw.measurement,entry)
       if (raw.measurement!==undefined && (!measured || mode!=='coach')) {
         return send(res,400,{error:'측정 장면을 확인해 주세요.'})

@@ -83,6 +83,28 @@ const videoSceneQuestions={
   비교:'두 대상이나 부분에서 직접 확인한 공통점이나 차이점을 관찰 문장으로 적어 볼까요?'
 }
 
+export function isRephraseRequest(text) {
+  return /^(?:질문을?)?다시(?:질문(?:해)?|물어봐|설명해|말해)(?:주(?:세요|십시오|실래요|실수있나요)|줘|줄래요|주시겠어요)?[.?!。！？]*$/u
+    .test(text.replace(/\s+/g,''))
+}
+
+export function rephraseObservation({type,media,canAttachScenes,previous}) {
+  const step=availableTypeSteps(type,media,canAttachScenes).find(item=>!previous.typeProgress?.[item])
+  const goal=previous.nextGoal ?? 'type'
+  const lead=media==='video'
+    ? '영상에서 잘 보이는 장면을 골라 무엇을 살펴볼지 직접 정해 보세요.'
+    : '사진에서 무엇을 살펴볼지 직접 골라 보세요.'
+  const action=goal==='depth'
+    ? '직접 확인한 특징과 그 특징을 더 자세히 보여 주는 점을 한 문장에 함께 적어 볼까요?'
+    : goal==='objectivity'
+      ? '다른 사람도 같은 자료에서 확인할 수 있도록, 직접 본 점과 어떻게 확인했는지를 한 문장에 적어 볼까요?'
+      : videoSceneQuestions[step] ?? '그때 바로 확인할 수 있는 특징을 관찰 문장 하나로 적어 볼까요?'
+  if (goal==='type' && step==='시간의존적') {
+    return '질문을 바꿔 볼게요. 영상에서 잘 보이는 두 장면과 살펴볼 부분을 직접 골라, 두 장면에서 본 차이나 공통점을 한 문장으로 적어 볼까요?'
+  }
+  return `질문을 바꿔 볼게요. ${lead} ${action}`
+}
+
 export async function traceStep(steps, stage, operation, run, describe) {
   const step={stage,operation,status:'started'}
   steps.push(step)
@@ -655,7 +677,20 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         ? '영상에서 비교할 부분이 잘 보이는 두 장면을 골라, 두 시점에서 직접 본 차이나 공통점을 관찰 문장으로 적어 볼까요?'
         : `영상에서 잘 보이는 장면 하나를 골라 보세요. ${videoSceneQuestions[nextTypeStep] ?? '그 장면에서 직접 확인한 특징을 관찰 문장으로 적어 볼까요?'}`
       : ''
-    const fixedQuestion=sceneQuestion || scopeQuestion
+    const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
+    const transition=goals.objectivity.decision?.status==='met' && nextGoal==='depth'
+      ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
+      : submittedType && nextGoal==='objectivity'
+        ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
+        : completionChanged && !met && nextTypeStep
+          ? `이제 ${observationStepGuidance[nextTypeStep] ?? target.goal}` : ''
+    const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&
+      activeType==='시간의존적' && questionRule!=='3.3'
+    const comparisonQuestion=startsVideoComparisonObjectivity
+      ? '앞서 고른 두 장면에서 직접 확인한 차이나 공통점 한 가지를, 다른 사람도 확인할 수 있게 관찰 문장으로 적어 볼까요?'
+      : ''
+    let nextGoalSupport=''
+    const fixedQuestion=comparisonQuestion || sceneQuestion || scopeQuestion
     const useScopeQuestion=Boolean(fixedQuestion && !quantitativeFallback && !measuredChangeUnclear)
     if (useScopeQuestion) question=fixedQuestion
     let questionSource=useScopeQuestion ? 'server_template' : 'server_fallback'
@@ -666,10 +701,11 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       try {
         const examples=nextTypeStep ? questionOptions(nextTypeStep) : []
         const coached=await traceStep(trace,'coaching','observation_coaching',()=>respond('observation_coaching',object({
-          feedback:property('string'),question:property('string')
+          feedback:property('string'),nextGoalSupport:property('string'),question:property('string')
         }),[
           universityGuidance,coachingGuidance,
           '서버가 확정한 결과와 nextGoal을 바꾸지 않는다. feedback은 학생 문장을 되풀이하는 대신 무엇을 잘 관찰했는지와 왜 도움이 되는지를 짧게 설명한다. 목표가 바뀌면 다음 질문의 목적을 자연스럽게 이어 준다.',
+          '목표 전환 안내가 있는 차례에는 feedback에 완료한 관찰에서 잘한 점만 짧게 쓴다. 보완할 점이 필요하면 nextGoalSupport에 다음 목표와 관련된 한 문장으로 적는다. 아직 충족하지 않은 점을 완료 피드백에 섞지 않는다. 전환이 없거나 보완 설명이 필요 없으면 nextGoalSupport는 빈 문자열이다. 발문에는 행동 하나만 요청하고, 학생이 살필 개체·부위·특징을 대신 선택하지 않는다.',
           '첫 안내에서는 서버가 자유 관찰 원문과 이번 관찰 유형을 먼저 보여 준다. feedback은 전달받은 anchor에서 학생이 무엇을 살폈는지 짧게 연결한다. anchor가 없으면 기록을 지어내거나 이번 관찰 유형 안내를 반복하지 않는다. 학생에게 보내는 feedback과 question에서는 유형 이름 대신 직접 할 행동을 쉬운 말로 설명한다.',
           'sceneEvidence에서 확인된 화면상 측정값은 그 자체로 객관도 근거가 된다. 확인된 측정 위치나 기준을 다시 쓰게 하지 않는다. 변화가 확인되면 그 결론도 인정한다.',
           'specificGap은 같은 목표를 이어갈 때만 참고한다. 새 목표가 시작됐으면 이미 답한 것을 다시 묻지 않는다. 점수나 내부 판정값을 학생에게 그대로 보여 주지 않는다.',
@@ -679,12 +715,14 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           useScopeQuestion ? '서버가 발문을 이미 정했다. question은 빈 문자열로 반환한다. feedback에는 학생의 관찰에서 확인된 점을 인정하거나 현재 유형과의 차이를 설명하는 평서문만 쓴다. 새 부위, 시점, 측정법 또는 관찰 행동을 제안하지 않는다.' : '',
           rule.split('발문 예시:')[0]
         ].filter(Boolean).join('\n'),{subject,type:target.label,media,nextGoal,nextType:nextTypeStep,activeType,activeGoal,
-          notes,anchor:anchor?.text,evidence:questionEvidence,rows:ratings,first,previousQuestion:previous?.question,
+          notes,transition,anchor:anchor?.text,evidence:questionEvidence,rows:ratings,first,previousQuestion:previous?.question,
           specificGap:nextGoal===activeGoal && nextTypeStep===activeType ? result.specificGap : null,
           typeDecision,objectivityDecision:goals.objectivity.decision,depthDecision:goals.depth.decision,
           learning,examples},visuals))
         const studentFeedback=coached.feedback.trim()
         const studentQuestion=coached.question.trim()
+        const support=coached.nextGoalSupport?.trim()
+        if (transition && support && support.length<=240) nextGoalSupport=support
         if (studentFeedback && studentFeedback.length<=320) feedback=studentFeedback
         if (!useScopeQuestion && studentQuestion && studentQuestion.length<=260) {
           question=studentQuestion
@@ -696,24 +734,23 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         console.error('Observation coaching failed:',error.message)
       }
     }
+    if (startsVideoComparisonObjectivity) {
+      feedback='두 장면에서 본 모습을 비교해 시간에 따른 관찰을 기록했어요.'
+    }
     if (checkedMeasurement && !measuredChangeUnclear) {
-      feedback='두 장면에 표시한 측정값을 관찰 근거로 확인했어요. 같은 부분이 변했는지는 이 장면들에서 확인하기 어려워요.'
+      feedback='두 장면에 표시한 측정값을 관찰 근거로 확인했어요.'
+      const limitation='같은 부분이 변했는지는 이 장면들에서 확인하기 어려워요.'
+      if (transition) nextGoalSupport=limitation
+      else feedback+=` ${limitation}`
     } else if (verifiedChange) {
       feedback='두 장면의 측정값과 같은 부분에서 나타난 변화를 확인했어요.'
     }
-    const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
-    const transition=goals.objectivity.decision?.status==='met' && nextGoal==='depth'
-      ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
-      : submittedType && nextGoal==='objectivity'
-        ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
-        : completionChanged && !met && nextTypeStep
-          ? `이제 ${observationStepGuidance[nextTypeStep] ?? target.goal}` : ''
-    const text=[introduction,feedback,transition,met ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.' : question].filter(Boolean).join('\n\n')
+    const text=[introduction,feedback,transition,nextGoalSupport,met ? '이 유형의 관찰 목표를 모두 달성했어요. 다음 관찰 유형을 시도해 보세요.' : question].filter(Boolean).join('\n\n')
     trace.push({stage:'response_selection',operation:'practice',status:'completed',
       source:met ? 'server_template' : questionSource,reason:met ? 'all_goals_completed' : questionReason,
       rule:questionRule ? `OBS-02.${questionRule}` : nextTypeStep ? 'OBS-02.2' : null,
       transition:Boolean(transition)})
-    return {text,introduction,feedback,transition,question:met ? null : question,status,goals,typeAchievement,typeProgress,typeDecision,
+    return {text,introduction,feedback,transition,nextGoalSupport,question:met ? null : question,status,goals,typeAchievement,typeProgress,typeDecision,
       nextGoal,
       ratings,assessment,origin:'openai',sources:[],model,versions,
       evidence:typeRow?.text ?? '',spatialCoverage:coverage,observationFocus:result.observationFocus,guideVersion:practiceGuideVersion,

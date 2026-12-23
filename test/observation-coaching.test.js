@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createAgent } from '../observation-agent.js'
+import { createAgent, isRephraseRequest, rephraseObservation } from '../observation-agent.js'
 
 test('separates video count classification, verification and the next coaching goal', async () => {
   const requests = []
@@ -15,7 +15,7 @@ test('separates video count classification, verification and the next coaching g
     let result
     if (name==='observation_evaluation') {
       const verifiedDepth=input.activeGoal==='depth' && input.sceneEvidence?.[0]?.measurementStatus==='supported'
-      const types=input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
+      const types=input.activeType==='시간의존적' ? ['시간의존적'] : input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
         typeEvidence:input.notes ? [0] : [],typeDetail:'',
@@ -27,7 +27,7 @@ test('separates video count classification, verification and the next coaching g
       }
     } else {
       assert.equal(name,'observation_coaching')
-      result = {feedback:'떡잎을 다른 부분과 구분해 관찰했어요.',question}
+      result = {feedback:'떡잎을 다른 부분과 구분해 관찰했어요.',nextGoalSupport:'기록에 보이는 점을 구체적으로 밝혀 주세요.',question}
     }
     return {ok:true,json:async()=>({status:'completed',output:[
       {content:[{type:'output_text',text:JSON.stringify(result)}]}
@@ -52,6 +52,8 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')
   assert.match(qualitative.transition,/숫자로 나타내/)
+  assert.ok(qualitative.text.indexOf(qualitative.transition)<qualitative.text.indexOf(qualitative.nextGoalSupport))
+  assert.ok(qualitative.text.indexOf(qualitative.nextGoalSupport)<qualitative.text.indexOf(qualitative.question))
   assert.match(qualitative.question,/영상에서 잘 보이는 장면 하나를 골라.*직접 세거나 잴/)
   assert.doesNotMatch(qualitative.text,/관찰의 객관도를 높여/)
 
@@ -89,7 +91,7 @@ test('separates video count classification, verification and the next coaching g
         status:changeStatus,measurementStatus:'supported',changeStatus}]})
     assert.equal(comparison.goals.objectivity.decision.status,'met')
     assert.equal(comparison.nextGoal,'depth')
-    assert.match(comparison.feedback,changeStatus==='supported' ? /같은 부분에서 나타난 변화를 확인/ : /변했는지는.*확인하기 어려워요/)
+    assert.match(comparison.text,changeStatus==='supported' ? /같은 부분에서 나타난 변화를 확인/ : /변했는지는.*확인하기 어려워요/)
   }
   assert.equal(measured.nextGoal,'objectivity')
   const clarification='같은 부분을 표시했고, 같은 위치임을 확인했습니다.'
@@ -123,5 +125,28 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(depth.goals.depth.decision.status,'met')
   assert.equal(depthTrace.find(step=>step.stage==='evaluation').depthEvidence.connection,'흰 구간의 범위')
   assert.match(requests.findLast(call=>call.name==='observation_evaluation').instructions,/한 관찰 문장 안에/)
+  const timeRecord={text:'12초에서는 콩의 모양이 그대로였지만 36초에서는 뿌리와 줄기가 보인다.',seconds:[12,36]}
+  const timeTurn=await agent.practice({...base,type:'temporal',notes:timeRecord.text,
+    previous:{typeProgress:{시간독립적:{text:'콩의 가장자리는 둥글다.'}}},
+    rows:[timeRecord],pairedRecords:[timeRecord],
+    sceneEvidence:[{index:0,...timeRecord,status:'supported'}]})
+  assert.equal(timeTurn.typeDecision.status,'met')
+  assert.equal(timeTurn.nextGoal,'objectivity')
+  assert.match(timeTurn.question,/앞서 고른 두 장면에서 직접 확인한 차이나 공통점 한 가지/)
+  assert.doesNotMatch(timeTurn.question,/뿌리|줄기|콩|화면 속 위치/)
+  assert.ok(timeTurn.text.indexOf(timeTurn.transition)<timeTurn.text.indexOf(timeTurn.nextGoalSupport))
+  assert.ok(timeTurn.text.indexOf(timeTurn.nextGoalSupport)<timeTurn.text.indexOf(timeTurn.question))
   assert.ok(requests.every(call=>['observation_evaluation','observation_coaching'].includes(call.name)))
+})
+
+test('rephrases the current task while leaving the video scene and feature to the learner', ()=>{
+  assert.equal(isRephraseRequest('다시 질문해주세요'),true)
+  assert.equal(isRephraseRequest('질문을 다시 설명해 주실래요?'),true)
+  assert.equal(isRephraseRequest('콩이 다시 위를 향한다.'),false)
+  const base={type:'temporal',media:'video',canAttachScenes:true}
+  const independent=rephraseObservation({...base,previous:{nextGoal:'type'}})
+  assert.match(independent,/잘 보이는 장면을 골라 무엇을 살펴볼지 직접 정해/)
+  assert.doesNotMatch(independent,/콩|윤곽|0초/)
+  const dependent=rephraseObservation({...base,previous:{nextGoal:'type',typeProgress:{시간독립적:{}}}})
+  assert.match(dependent,/두 장면과 살펴볼 부분을 직접 골라/)
 })
