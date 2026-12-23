@@ -185,3 +185,25 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .measurement-attachment figcaption{margin-top:4px;font-size:.85rem}
 
 .teacher-links{display:flex;flex-wrap:wrap;gap:8px}
+
+.report-comparison{display:grid;gap:8px}
+.report-comparison-row{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(5rem,2fr) minmax(6rem,auto);align-items:center;gap:16px;width:100%;text-align:start;background:#f6f8f3;color:var(--green);border:1px solid var(--border)}
+.report-comparison-row strong{text-align:end}
+.report-track{display:block;position:relative;height:3px;background:#ccd8ce;margin:0 7px}
+.report-range{position:absolute;left:var(--from);width:var(--span);height:5px;top:-1px;background:#86ab92}
+.report-dot{position:absolute;top:50%;width:12px;height:12px;border:2px solid #396e50;border-radius:50%;transform:translate(-50%,-50%);background:#396e50}
+.report-dot.first{z-index:1;background:white}
+.report-legend{font-size:.88rem;color:#53665a}
+.report-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.report-type{display:grid;place-content:center;text-align:center;min-height:56px;padding:8px;border:1px solid #407557;border-radius:10px;color:#244837;background:#e1f0e5}
+.report-type small{display:block;font-weight:400}
+.report-type.first{background:#37684d;color:white}
+.report-type.missing{border-style:dashed;border-color:#9a6f38;background:#fff6e3;color:#694b25}
+.report-type.unavailable{border-style:dotted;border-color:#aebbb1;background:#f6f8f4;color:#54645b}
+.report-type[aria-pressed=true],.report-comparison-row[aria-pressed=true]{outline:2px solid #396e50;outline-offset:2px}
+.report-score{display:inline-block;margin:2px 0 2px 8px;padding:1px 8px;border-radius:12px;background:#eaf1e9;font-size:.85rem}
+.report-submission blockquote{margin:4px 0 10px;padding:10px 12px;border-radius:8px;background:#f1f5ef}
+@media(max-width:540px){
+  .report-comparison-row{grid-template-columns:1fr auto;gap:8px}
+  .report-track{grid-column:1/-1;grid-row:2;margin-block:4px}
+}

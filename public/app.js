@@ -396,35 +396,114 @@ function renderReport() {
       `${index+1}차 제출 · ${label}`,ratings ?? notes.map(text=>({text}))
     ])
   ]
-  append(panel,'h3','관찰 진단 변화')
-  const typeSummary=append(panel,'p','')
-  const firstTypes=new Set(groups[0][1].flatMap(row=>row.types ?? []))
-  const laterTypes=new Set(groups.slice(1).flatMap(([,rows])=>rows.flatMap(row=>row.types ?? [])))
-  const addedTypes=[...laterTypes].filter(type=>!firstTypes.has(type))
-  typeSummary.textContent=`자유 관찰에서 확인한 유형 · ${[...firstTypes].join(', ') || '—'} / 이후 새로 확인한 유형 · ${addedTypes.join(', ') || '—'}`
+  const subject=organisms[organism]
+  append(panel,'h3',`${subject.name} ${state.media==='video' ? '영상' : '사진'} 관찰 보고서`)
+  const first=groups[0][1]
+  const later=groups.slice(1).flatMap(([,rows])=>rows)
+  const typeIds=practiceTypeIds.flatMap(id=>observationTypes[id].steps)
+  const available=new Set(practiceTypeIds.flatMap(id=>availableTypeSteps(id,state.media,!subject.youtubeId)))
+  const usedTypes=rows=>new Set(rows.flatMap(row=>row.types ?? []).filter(type=>typeIds.includes(type)))
+  const firstTypes=usedTypes(first)
+  const laterTypes=usedTypes(later)
+  const objectiveLabels=['관찰 아님','모호한 관찰','정성 사실','정량 사실']
+  const highest=rows=>rows.reduce((best,{objectivity})=>Number.isInteger(objectivity)
+    ? Math.max(best ?? 0,objectivity) : best,null)
+  const depthCount=rows=>rows.some(row=>Number.isInteger(row.depth))
+    ? rows.filter(row=>row.depth===2).length : null
+  const filters=[]
+  const entries=[]
+  function showRecords(button,match) {
+    const clear=button.getAttribute('aria-pressed')==='true'
+    for (const filter of filters) filter.setAttribute('aria-pressed',String(!clear && filter===button))
+    let firstMatch
+    for (const {item,row} of entries) {
+      item.hidden=!clear && !match(row)
+      item.open=false
+      if (!item.hidden) firstMatch ??= item
+    }
+    for (const group of records.children) group.hidden=!group.querySelector('details:not([hidden])')
+    if (firstMatch) {
+      firstMatch.open=true
+      firstMatch.scrollIntoView({block:'nearest'})
+    }
+    empty.hidden=Boolean(firstMatch)
+    if (!firstMatch) empty.scrollIntoView({block:'nearest'})
+  }
+  function filterButton(parent,label,match) {
+    const button=append(parent,'button',label)
+    button.type='button'
+    button.setAttribute('aria-pressed','false')
+    button.onclick=()=>showRecords(button,match)
+    filters.push(button)
+    return button
+  }
+  append(panel,'h4','첫 관찰과 이후 기록 비교')
+  const chart=append(panel,'div','')
+  chart.className='report-comparison'
+  const earlierBest=highest(first)
+  const laterBest=highest(later)
+  for (const [label,start,end,max,labels,match] of [
+    ['관찰 문장 수',first.length,later.length,Math.max(1,first.length,later.length),null,()=>true],
+    ['확인한 유형 수',firstTypes.size,laterTypes.size,Math.max(available.size,firstTypes.size,laterTypes.size),null,row=>row.types?.some(type=>typeIds.includes(type))],
+    ['가장 높은 객관도',earlierBest,laterBest,3,objectiveLabels,row=>Number.isInteger(row.objectivity) && [earlierBest,laterBest].includes(row.objectivity)],
+    ['2차 정보까지 쓴 문장',depthCount(first),depthCount(later),Math.max(1,first.length,later.length),null,row=>row.depth===2]
+  ]) {
+    const button=filterButton(chart,label,match)
+    button.className='report-comparison-row'
+    const track=append(button,'span','')
+    track.className='report-track'
+    track.setAttribute('aria-hidden','true')
+    if (start!==null && end!==null) {
+      track.style.setProperty('--from',`${100*Math.min(start,end)/max}%`)
+      track.style.setProperty('--span',`${100*Math.abs(start-end)/max}%`)
+      append(track,'span','').className='report-range'
+    }
+    for (const [value,kind] of [[start,'first'],[end,'later']]) {
+      if (value===null) continue
+      const dot=append(track,'span','')
+      dot.className=`report-dot ${kind}`
+      dot.style.left=`${100*value/max}%`
+    }
+    const display=value=>value===null ? '기록 없음' : labels?.[value] ?? value
+    append(button,'strong',`${display(start)} → ${display(end)}`)
+  }
+  append(panel,'p','○ 첫 관찰   ● 이후 기록').className='report-legend'
+  append(panel,'h4','관찰 유형')
+  const matrix=append(panel,'div','')
+  matrix.className='report-types'
+  for (const type of typeIds) {
+    const label=typeStepLabel(type)
+    const [kind,status]=firstTypes.has(type) ? ['first','첫 관찰에서 확인']
+      : laterTypes.has(type) ? ['later','이후 새로 확인']
+      : available.has(type) ? ['missing','확인된 기록 없음'] : ['unavailable','이 자료에서 수행하기 어려움']
+    const tile=['first','later'].includes(kind)
+      ? filterButton(matrix,label,row=>row.types?.includes(type))
+      : append(matrix,'div',label)
+    tile.className=`report-type ${kind}`
+    append(tile,'small',status)
+  }
+  append(panel,'h4','문장별로 확인하기')
+  append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted'
+  const records=append(panel,'div','')
+  const empty=append(panel,'p','해당하는 관찰 문장이 없습니다.')
+  empty.hidden=first.length+later.length>0
   for (const [title,rows] of groups) {
     if (!rows.length) continue
-    const group=append(panel,'section','')
+    const group=append(records,'section','')
     group.className='report-submission'
-    append(group,'h4',title)
     rows.forEach((row,index)=>{
       const item=append(group,'details','')
+      entries.push({item,row})
       const summary=append(item,'summary','')
-      append(summary,'span',rows.length===1 ? '관찰 문장' : `문장 ${index+1}`)
-      for (const [key,label,max] of [['objectivity','객관도',3],['depth','관찰 수준',2]]) {
-        const score=row[key]
-        const metric=append(summary,'span','')
-        metric.className='report-metric'
-        append(metric,'span',`${label} ${score ?? '기록 없음'}`)
-        if (Number.isInteger(score)) {
-          const bar=append(metric,'meter','')
-          bar.max=max
-          bar.value=score
-          bar.setAttribute('aria-hidden','true')
-        }
+      append(summary,'span',rows.length===1 ? title : `${title} · 문장 ${index+1}`)
+      for (const label of [objectiveLabels[row.objectivity],row.depth ? `${row.depth}차 정보` : null].filter(Boolean)) {
+        append(summary,'span',label).className='report-score'
       }
-      append(item,'p',row.text)
+      append(item,'blockquote',row.text)
       if (row.types?.length) append(item,'p',row.types.join(' · ')).className='muted'
+      for (const change of report.changes.filter(change=>change.after===row.text && change.explanation)) {
+        append(item,'p',change.explanation)
+      }
     })
   }
   append(panel,'h3','개선된 점')
@@ -764,7 +843,10 @@ el('report').onclick=()=>perform(async()=>{
 })
 el('download').onclick=()=>{
   const content=el('report-body').cloneNode(true)
-  for (const details of content.querySelectorAll('.report-submission details')) details.open=true
+  for (const item of content.querySelectorAll('.report-submission, .report-submission details')) {
+    item.hidden=false
+    if (item.tagName==='DETAILS') item.open=true
+  }
   const report=`<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.5rem;text-align:left}thead{background:#edf4ee}</style>
 <h1>AI 관찰 보고서</h1>${content.innerHTML}</html>`
