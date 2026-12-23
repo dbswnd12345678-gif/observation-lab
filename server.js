@@ -201,6 +201,9 @@ async function checkAttachedScenes(organism,records,measurements=[]) {
               row.measurementStatus=item.measurementStatus
               row.changeStatus=item.changeStatus
             }
+            const countClaims=(item.countClaims ?? []).filter(claim=>claim.text.trim() && row.text.includes(claim.text))
+            if (countClaims.length) row.countClaims=countClaims
+            if (row.status==='supported' && countClaims.some(claim=>claim.status==='unclear')) row.status='unclear'
             row.detail=item.detail.trim().slice(0,350)
           }
         }
@@ -709,7 +712,7 @@ createServer(async (req,res) => {
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
           traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records,measured),
-            checks=>({scenes:checks?.map(({index,seconds,automaticScene,status,measurementStatus,changeStatus})=>({index,seconds,automaticScene,status,measurementStatus,changeStatus}))})),
+            checks=>({scenes:checks?.map(({index,seconds,automaticScene,status,measurementStatus,changeStatus,countClaims})=>({index,seconds,automaticScene,status,measurementStatus,changeStatus,countClaims}))})),
           traceStep(trace,'media','observationMedia',async ()=>{
             if (mode==='guide' && media==='video') return []
             const images=await observationMedia(session.organism,media,previewMarks,sceneSecond)

@@ -102,6 +102,13 @@ test('separates video count classification, verification and the next coaching g
   assert.match(followupWithOldEvidence.text,/앞서 측정한 두 장면을 이어서/)
   assert.doesNotMatch(followupWithOldEvidence.text,/측정값은 확인했어요/)
   assert.match(followupWithOldEvidence.question,/직접 잰 값을 새 관찰 문장/)
+  const mixedCount='굵은 뿌리가 하나 있고, 잔뿌리가 7개 이상 있다.'
+  const partialCount=await agent.practice({...base,notes:mixedCount,previous:withBaseline,
+    rows:[{text:mixedCount,seconds:[34]}],sceneEvidence:[{index:0,text:mixedCount,seconds:[34],status:'unclear',
+      countClaims:[{text:'굵은 뿌리가 하나',status:'supported'},{text:'잔뿌리가 7개 이상',status:'unclear'}]}]})
+  assert.equal(partialCount.goals.objectivity.decision.status,'met')
+  assert.match(partialCount.feedback,/굵은 뿌리가 하나/)
+  assert.match(partialCount.nextGoalSupport,/잔뿌리가 7개 이상.*확인하기 어려워요/)
   const approximate = await submit('잎의 노란 부분은 대략 삼분의 이 정도다.',quantitative,'unclear')
   assert.match(approximate.question,/대략적인 비율을 관찰 문장으로/)
   assert.doesNotMatch(approximate.text,/확인하기 어려운 이유를.*적어/)
