@@ -6,6 +6,7 @@ test('separates video count classification, verification and the next coaching g
   const requests = []
   const imageLog=[]
   const text = '떡잎 사이에 새잎이 두 장 보인다.'
+  const monarchDepth='검은 색은 성체의 몸에, 주황색은 성체의 날개에 보인다.'
   const question = '떡잎에서 보이는 모습을 숫자 없이 설명해 한 문장으로 남겨 볼까요?'
   const agent = createAgent({key:'test',onCall:({stage},images)=>{if (images.length) imageLog.push({stage,images})},fetcher:async (_url, options)=>{
     const request = JSON.parse(options.body)
@@ -14,11 +15,11 @@ test('separates video count classification, verification and the next coaching g
     requests.push({name,input,instructions:request.instructions})
     let result
     if (name==='observation_evaluation') {
-      const verifiedDepth=input.activeGoal==='depth' && input.sceneEvidence?.[0]?.measurementStatus==='supported'
+      const verifiedDepth=input.activeGoal==='depth' && (input.sceneEvidence?.[0]?.measurementStatus==='supported' || input.notes===monarchDepth)
       const types=input.activeType==='시간의존적' ? ['시간의존적'] : input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
-        typeEvidence:input.notes && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
+        typeEvidence:input.notes && input.notes!==monarchDepth && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
         ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
         highlights:input.notes===text ? [
           {index:0,quote:'두 장',kind:'observed',explanation:'화면에서 잎의 수를 확인할 수 있어요.'},
@@ -27,7 +28,10 @@ test('separates video count classification, verification and the next coaching g
         ] : [],
         objectivity:{index:input.notes && !input.notes.startsWith('번데기') ? 0 : null,detail:'',achievementSummary:''},
         depth:{index:verifiedDepth ? 0 : null,detail:'',achievementSummary:'',
-          ...(verifiedDepth ? {baseFeature:'흰색',additionalInformation:'약 17 px',connection:'흰 구간의 범위',
+          ...(input.notes===monarchDepth ? {
+            baseFeature:'성충의 두 색',additionalInformation:'몸과 날개의 색 차이',
+            connection:'부위별 색 차이',verifiedScope:'몸과 접힌 날개에서 확인'
+          } : verifiedDepth ? {baseFeature:'흰색',additionalInformation:'약 17 px',connection:'흰 구간의 범위',
             verifiedScope:'측정 표시에서 확인됨'} : {})}
       }
     } else {
@@ -160,6 +164,19 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(depth.goals.depth.decision.status,'met')
   assert.equal(depthTrace.find(step=>step.stage==='evaluation').depthEvidence.connection,'흰 구간의 범위')
   assert.match(requests.findLast(call=>call.name==='observation_evaluation').instructions,/한 관찰 문장 안에/)
+  const depthGoal={...achieved,goals:{...achieved.goals,depth:{baseline:{score:1,text:'번데기의 아래쪽이 열린다.'}}}}
+  const monarchDepthTurn=async status=>agent.practice({...base,subject:'제왕나비',notes:monarchDepth,
+    previous:depthGoal,rows:[{text:monarchDepth,seconds:[102]}],
+    sceneEvidence:[{index:0,text:monarchDepth,seconds:[102],status}]})
+  const supportedDepth=await monarchDepthTurn('supported')
+  assert.equal(supportedDepth.goals.depth.decision.status,'met')
+  assert.equal(supportedDepth.goals.depth.decision.evidence,monarchDepth)
+  assert.match(supportedDepth.text,/관찰 수준 목표를 달성했어요/)
+  assert.equal(supportedDepth.question,null)
+  const unclearDepth=await monarchDepthTurn('unclear')
+  assert.equal(unclearDepth.goals.depth.decision.status,'deferred')
+  assert.match(unclearDepth.question,/장면을 골라/)
+  assert.doesNotMatch(achieved.question,/없다면/)
   const timeRecord={text:'12초에서는 콩의 모양이 그대로였지만 36초에서는 뿌리와 줄기가 보인다.',seconds:[12,36]}
   const timeTurn=await agent.practice({...base,type:'temporal',notes:timeRecord.text,
     previous:{typeProgress:{시간독립적:{text:'콩의 가장자리는 둥글다.'}}},
