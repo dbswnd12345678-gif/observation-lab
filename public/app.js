@@ -313,6 +313,59 @@ function renderAgentMessage(agent,turn) {
   if (characters.length) requestAnimationFrame(showCharacters)
 }
 
+const highlightLabels={observed:'직접 본 사실',vague:'더 구체화할 표현',inference:'추론·예상'}
+
+function renderStudentObservation(panel,turn,attempt) {
+  const student=append(panel,'section','')
+  student.className='student-turn'
+  append(student,'h3',`나의 관찰 · ${attempt}번째 제출`)
+  const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
+  const usedKinds=new Set()
+  for (const [index,row] of rows.entries()) {
+    const label=turn.parts ? (index===0 ? '전체 · ' : '부분 · ') : ''
+    const sentence=append(student,'p',label)
+    let offset=0
+    const buttons=[]
+    const spans=turn.observationFeedback?.highlights?.[index] ?? []
+    for (const {start,end,quote,kind,explanation} of spans) {
+      if (!highlightLabels[kind] || start<offset || !quote || end<=start || row.text.slice(start,end)!==quote) continue
+      sentence.append(row.text.slice(offset,start))
+      const marker=append(sentence,'button',quote)
+      marker.type='button'
+      marker.className=`observation-highlight ${kind}`
+      marker.setAttribute('aria-label',`${quote} · ${highlightLabels[kind]}`)
+      marker.setAttribute('aria-expanded','false')
+      buttons.push({marker,kind,explanation})
+      usedKinds.add(kind)
+      offset=end
+    }
+    sentence.append(row.text.slice(offset))
+    if (row.seconds?.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
+    if (buttons.length) {
+      const detail=append(student,'p','')
+      detail.className='observation-highlight-detail'
+      detail.hidden=true
+      detail.setAttribute('role','status')
+      for (const {marker,kind,explanation} of buttons) {
+        marker.onclick=()=>{
+          const open=marker.getAttribute('aria-expanded')==='false'
+          for (const button of buttons) button.marker.setAttribute('aria-expanded',String(open && button.marker===marker))
+          detail.textContent=open ? `${highlightLabels[kind]} · ${explanation}` : ''
+          detail.hidden=!open
+        }
+      }
+    }
+    if (turn.observationFeedback?.unclearRows?.includes(index)) {
+      append(student,'small','첨부 장면에서 일부 내용을 확인하기 어려워요.').className='muted'
+    }
+  }
+  if (usedKinds.size) {
+    const legend=append(student,'div','')
+    legend.className='observation-highlight-legend'
+    for (const kind of usedKinds) append(legend,'small',highlightLabels[kind]).className=`observation-highlight ${kind}`
+  }
+}
+
 function renderConversation() {
   const panel=el('practice-history')
   panel.replaceChildren()
@@ -329,15 +382,7 @@ function renderConversation() {
       append(student,'p',turn.help)
       if (turn.scene?.videoSecond!=null) append(student,'small',sceneLabel(turn.scene.videoSecond))
     } else if (turn.notes) {
-      const student=append(panel,'section','')
-      student.className='student-turn'
-      append(student,'h3',`나의 관찰 · ${++attempt}번째 제출`)
-      const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
-      for (const [index,row] of rows.entries()) {
-        const label=turn.parts ? (index===0 ? '전체 · ' : '부분 · ') : ''
-        append(student,'p',label+row.text)
-        if (row.seconds.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
-      }
+      renderStudentObservation(panel,turn,++attempt)
     }
     const newTypes=Object.keys(turn.typeProgress ?? {}).filter(step=>!shownTypes.has(step))
     const achieved=(turn.achievedGoals ?? []).filter(axis=>!shownGoals.has(axis) && goalNames[axis])
@@ -383,6 +428,7 @@ function renderConversation() {
       }
     }
   }
+  if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
 }
 
 function renderReport() {
@@ -797,6 +843,7 @@ function currentInput() {
 }
 async function requestPractice(notes='',submission,help) {
   state.coachPending=true
+  state.pendingObservation=notes ? {notes,records:submission?.records} : null
   render()
   try {
     const previousId=state.practices[state.type]?.id
@@ -819,6 +866,7 @@ async function requestPractice(notes='',submission,help) {
     }
   } finally {
     state.coachPending=false
+    state.pendingObservation=null
   }
 }
 async function enterPractice(type) {

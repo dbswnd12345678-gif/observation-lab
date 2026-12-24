@@ -241,9 +241,13 @@ function publicPractice(id,output,input) {
     const achieved=axis==='type' ? output.typeAchievement : output.goals?.[axis]?.achieved
     return achieved?.text ? [[axis,{text:achieved.text,summary:learnerSummary(achieved.summary)}]] : []
   }))
+  const observationFeedback=input.notes ? {
+    highlights:output.highlights,
+    unclearRows:output.sceneChecks?.filter(check=>['unclear','needs-scenes'].includes(check.status)).map(check=>check.index)
+  } : undefined
   return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
     nextGoal:output.nextGoal,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
-    scene:input.scene,records:input.records}
+    scene:input.scene,records:input.records,observationFeedback}
 }
 function publicReport(report,first,later=[]) {
   const publicRating=({text,objectivity,depth,types})=>({text,objectivity:objectivity ?? null,depth:depth ?? null,types:types ?? []})

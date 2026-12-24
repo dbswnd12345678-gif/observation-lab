@@ -20,6 +20,11 @@ test('separates video count classification, verification and the next coaching g
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
         typeEvidence:input.notes && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
         ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
+        highlights:input.notes===text ? [
+          {index:0,quote:'두 장',kind:'observed',explanation:'화면에서 잎의 수를 확인할 수 있어요.'},
+          {index:0,quote:'새잎이 두 장',kind:'vague',explanation:'겹치는 구절'},
+          {index:0,quote:'세 장',kind:'observed',explanation:'원문에 없는 구절'}
+        ] : [],
         objectivity:{index:input.notes && !input.notes.startsWith('번데기') ? 0 : null,detail:'',achievementSummary:''},
         depth:{index:verifiedDepth ? 0 : null,detail:'',achievementSummary:'',
           ...(verifiedDepth ? {baseFeature:'흰색',additionalInformation:'약 17 px',connection:'흰 구간의 범위',
@@ -67,6 +72,8 @@ test('separates video count classification, verification and the next coaching g
   assert.match(unverified.question,/장면.*첨부/)
 
   const quantitative = await submit(text,unverified,'supported')
+  assert.ok(unverified.highlights.flat().every(span=>span.kind!=='observed'))
+  assert.deepEqual(quantitative.highlights[0].map(({quote,kind})=>({quote,kind})),[{quote:'두 장',kind:'observed'}])
   assert.equal(quantitative.typeDecision.status,'met')
   assert.equal(quantitative.nextGoal,'objectivity')
   assert.equal(quantitative.questionRule,null)
