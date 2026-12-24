@@ -263,15 +263,26 @@ function renderGoalProgress(turn) {
   const goals=['type','objectivity','depth']
   const active=turn?.nextGoal ?? (turn?.status==='met' ? null : goals.find(goal=>!achieved.includes(goal)))
   for (const [index,goal] of goals.entries()) {
-    const done=achieved.includes(goal)
+    const done=achieved.includes(goal) && !(goal==='objectivity' && turn?.extraObjectivity)
     const current=active===goal
     const step=append(list,'li','')
     step.dataset.state=done ? 'done' : current ? 'current' : 'pending'
     if (current) step.setAttribute('aria-current','step')
     append(step,'span',done ? '✓' : String(index+1)).className='progress-marker'
     const content=append(step,'div','')
-    append(content,'strong',goalNames[goal])
-    append(content,'small',done ? '완료' : current ? '진행 중' : '대기')
+    const heading=append(content,'div','')
+    heading.className='goal-stage-heading'
+    append(heading,'strong',goalNames[goal])
+    const {from,to,reached}=turn?.goalStages?.[goal] ?? {}
+    if (from!=null && to!=null && (!done || reached==null || reached===to)) {
+      const label=from===to ? `${to}단계 유지` : `${from} → ${to}`
+      append(heading,'span',label).className='goal-stage-badge'
+    } else if (done && reached!=null) {
+      append(heading,'span',`${reached}단계 달성`).className='goal-stage-badge'
+    }
+    const progressLabel=current && goal!=='type' && from==null ? '기준 기록 확인 중'
+      : done ? '완료' : current ? '진행 중' : '대기'
+    append(content,'small',progressLabel)
     if (goal==='type') {
       const steps=append(content,'ul','')
       const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
@@ -282,6 +293,23 @@ function renderGoalProgress(turn) {
       }
     }
   }
+  const choices=el('goal-options')
+  choices.replaceChildren()
+  const waiting=turn?.nextGoal==='choice'
+  choices.hidden=state.finished || !(waiting || turn?.extraObjectivity)
+  if (choices.hidden) return
+  const reached=turn.goalStages.objectivity.reached
+  const options=waiting ? [
+    ['objectivity',`객관도 한 단계 더 높이기 · ${reached} → ${reached+1}`],
+    ['depth','관찰 수준 높이기']
+  ] : [['depth','관찰 수준 높이기로 이동']]
+  for (const [choice,label] of options) {
+    const button=append(choices,'button',label)
+    button.type='button'
+    button.disabled=busy || !connected
+    button.onclick=()=>perform(()=>requestPractice('',undefined,undefined,choice))
+  }
+
 }
 
 function renderAgentMessage(agent,turn) {
@@ -646,7 +674,7 @@ function render() {
   el('activity-layout').classList.toggle('report-with-media',state.step===3)
   if (state.step===3) renderReport()
   const questionMode=Boolean(state.helpOpen || turn?.status==='met')
-  el('practice-composer').hidden=state.finished || !turn
+  el('practice-composer').hidden=state.finished || !turn || turn.nextGoal==='choice'
   el('observation-fields').hidden=questionMode
   el('question-fields').hidden=!questionMode
   el('choose-observation').disabled=notesLocked
@@ -842,14 +870,14 @@ function activeVideoSecond() {
 function currentInput() {
   return {activity:state.id,media:state.media,sceneSecond:activeVideoSecond()}
 }
-async function requestPractice(notes='',submission,help) {
+async function requestPractice(notes='',submission,help,goalChoice) {
   state.coachPending=true
   state.pendingObservation=notes ? {notes,records:submission?.records} : null
   render()
   try {
     const previousId=state.practices[state.type]?.id
     const input=notes || help ? currentInput() : {activity:state.id,media:state.media}
-    const result=await api('/api/practice',{...input,type:state.type,notes,...submission,help,previousId})
+    const result=await api('/api/practice',{...input,type:state.type,notes,...submission,help,goalChoice,previousId})
     if (!result.help) state.practices[state.type]=result
     const history=state.practiceHistory[state.type] ??= []
     if (!history.some(turn=>turn.id===result.id)) {

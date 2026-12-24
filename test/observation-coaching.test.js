@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createAgent, isRephraseRequest, rephraseObservation } from '../observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, rephraseObservation, studentVideoText } from '../observation-agent.js'
 
 test('separates video count classification, verification and the next coaching goal', async () => {
   const requests = []
@@ -98,8 +98,9 @@ test('separates video count classification, verification and the next coaching g
   const confirmed=await monarchTurn(monarchCheck)
   assert.equal(confirmed.goals.objectivity.baseline,null)
   assert.equal(confirmed.goals.objectivity.decision.status,'met')
-  assert.match(confirmed.transition,/가장 높은 단계.*관찰 수준/)
-  assert.match(confirmed.feedback,/번데기 2개/)
+  assert.match(confirmed.transition,/객관도 목표를 달성했어요.*관찰 수준/)
+  assert.match(confirmed.feedback,/번데기 2개.*다른 사람도 같은 장면에서 확인/)
+  assert.doesNotMatch(confirmed.text,/관찰 근거로 인정|가장 높은 단계/)
   assert.equal(confirmed.nextGoal,'depth')
 
   const restored=await monarchTurn(monarchCheck,[{text,objectivity:2}])
@@ -109,6 +110,24 @@ test('separates video count classification, verification and the next coaching g
     countClaims:[{text:'번데기 2개',status:'unclear'}]})
   assert.equal(unconfirmed.goals.objectivity.decision.status,'deferred')
   assert.equal(unconfirmed.nextGoal,'objectivity')
+  const objectiveOne={...quantitative,goals:{...quantitative.goals,objectivity:{
+    baseline:{score:1,text:'떡잎이 알록달록하다.'}
+  }}}
+  const offered=await submit('떡잎은 연한 초록색이다.',objectiveOne,'supported')
+  assert.equal(offered.nextGoal,'choice')
+  assert.equal(offered.goals.objectivity.achieved.score,2)
+  assert.equal(offered.question,'')
+  const additional=choosePracticeGoal(offered,'objectivity')
+  assert.equal(additional.goals.objectivity.baseline.score,2)
+  assert.equal(additional.goals.objectivity.target,3)
+  const retry=await submit('떡잎은 짙은 초록색이다.',additional,'supported')
+  assert.equal(retry.nextGoal,'objectivity')
+  assert.equal(retry.goals.objectivity.achieved.score,2)
+  assert.equal(choosePracticeGoal(retry,'depth').nextGoal,'depth')
+  const completed=await submit(text,retry,'supported')
+  assert.equal(completed.nextGoal,'depth')
+  assert.equal(completed.goals.objectivity.achieved.score,3)
+  assert.equal(choosePracticeGoal(completed,'objectivity'),null)
   const measuredTrace=[]
   const measuredNotes='같은 잔뿌리가 77px에서 97px로 길어졌다.'
   const measured=await agent.practice({...base,notes:measuredNotes,previous:quantitative,trace:measuredTrace,
@@ -212,4 +231,11 @@ test('rephrases the current task while leaving the video scene and feature to th
   assert.doesNotMatch(independent,/콩|윤곽|0초/)
   const dependent=rephraseObservation({...base,previous:{nextGoal:'type',typeProgress:{시간독립적:{}}}})
   assert.match(dependent,/두 장면과 살펴볼 부분을 직접 골라/)
+})
+
+test('formats video times and hides internal tile references in student feedback', ()=>{
+  assert.equal(studentVideoText('159초(좌하 타일)에서 무늬가 보입니다.'),'2분 39초에서 무늬가 보입니다.')
+  assert.equal(studentVideoText('1:50(110초) 좌하단 타일에서 날개가 보입니다.'),'1분 50초 장면에서 날개가 보입니다.')
+  assert.equal(studentVideoText('0:06(왼쪽 아래)에서 왼쪽 아래 무늬를 보세요.'),'0분 06초에서 왼쪽 아래 무늬를 보세요.')
+  assert.equal(studentVideoText('0분 03초에서 2초 동안 보입니다.'),'0분 03초에서 2초 동안 보입니다.')
 })

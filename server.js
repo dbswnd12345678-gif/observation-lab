@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { createAgent, isRephraseRequest, practiceGuideVersion, rephraseObservation, traceStep } from './observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, rephraseObservation, studentVideoText, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
@@ -219,7 +219,8 @@ function learnerSummary(text='') {
   return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
 }
 function publicPractice(id,output,input) {
-  if (input.help) return {id,help:input.help,text:output.text,scene:input.scene}
+  const studentText=input.media==='video' ? studentVideoText : text=>text
+  if (input.help) return {id,help:input.help,text:studentText(output.text),scene:input.scene}
   const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
   if (output.typeAchievement) achievedGoals.unshift('type')
   const legacyGoal=output.learningGoal?.dimension
@@ -236,22 +237,26 @@ function publicPractice(id,output,input) {
     output.transition && output.nextGoalSupport ? learnerSummary(output.nextGoalSupport) : null,
     output.status==='met' ? output.goals?.depth?.decision?.status==='met'
       ? '관찰 수준 목표를 달성했어요.' : '이 유형의 관찰 목표를 모두 달성했어요.'
-      : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
+      : output.nextGoal==='choice' ? null : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
     .filter(Boolean).join('\n\n')
   const goalEvidence=Object.fromEntries(achievedGoals.flatMap(axis=>{
     const achieved=axis==='type' ? output.typeAchievement : output.goals?.[axis]?.achieved
-    return achieved?.text ? [[axis,{text:achieved.text,summary:learnerSummary(achieved.summary)}]] : []
+    return achieved?.text ? [[axis,{text:achieved.text,summary:studentText(learnerSummary(achieved.summary))}]] : []
   }))
   const observationFeedback=input.notes ? {
-    highlights:output.highlights,
+    highlights:output.highlights?.map(spans=>spans.map(span=>({...span,explanation:studentText(span.explanation)}))),
     sceneLimits:Object.fromEntries((output.sceneChecks ?? [])
       .filter(check=>['unclear','needs-scenes'].includes(check.status))
-      .map(check=>[check.index,check.detail?.trim() || (check.status==='needs-scenes'
+      .map(check=>[check.index,studentText(check.detail?.trim()) || (check.status==='needs-scenes'
         ? '다른 시점의 장면이 있어야 변화를 확인할 수 있어요.'
         : '이 장면에서는 기록한 내용을 확실히 구분하기 어려워요.')]))
   } : undefined
-  return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
-    nextGoal:output.nextGoal,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
+  return {id,text:studentText(text),status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
+    nextGoal:output.nextGoal,extraObjectivity:output.extraObjectivity,
+    goalStages:Object.fromEntries(['objectivity','depth'].map(axis=>{
+      const goal=output.goals?.[axis]
+      return [axis,{from:goal?.baseline?.score ?? null,to:goal?.target ?? null,reached:goal?.achieved?.score ?? null}]
+    })),canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
     scene:input.scene,records:input.records,observationFeedback}
 }
 function publicReport(report,first,later=[]) {
@@ -631,6 +636,18 @@ createServer(async (req,res) => {
       const latest = parsedPractice(readType.get(student,session.id,type))
       const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
       const usesTime = type==='time' || type==='temporal'
+      if (Object.hasOwn(raw,'goalChoice')) {
+        const output=last && raw.previousId===last.id && !session.finished && !submittedNotes && !help
+          ? choosePracticeGoal(last.output,raw.goalChoice) : null
+        if (!output) return send(res,409,{error:'현재 관찰 목표에서 다음 활동을 다시 선택해 주세요.'})
+        const id=randomUUID()
+        const input={activity:session.id,organism:session.organism,practiceType:type,media,goalChoice:raw.goalChoice}
+        addRecord.run(id,student,new Date().toISOString(),'guide',JSON.stringify(input),JSON.stringify(output))
+        return send(res,200,publicPractice(id,output,input))
+      }
+      if (practiceNotes && last?.output.nextGoal==='choice') {
+        return send(res,409,{error:'현재 관찰 목표에서 다음 활동을 선택해 주세요.'})
+      }
       if (!practiceNotes && !help && last) return send(res,200,publicPractice(last.id,last.output,last.input))
       if ((raw.previousId ?? null) !== (last?.id ?? null) || ((practiceNotes || help) && !last)) {
         return send(res,409,{error:'먼저 이 관찰의 질문을 확인해 주세요. 필요하면 화면을 새로 고쳐 주세요.'})
@@ -756,7 +773,7 @@ createServer(async (req,res) => {
           notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
-          previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
+          previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,extraObjectivity:last.output.extraObjectivity,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,
             sceneChecks:last.output.sceneChecks,questionRule:last.output.questionRule,questionEvidence:last.output.questionEvidence,quantitativeFallback:last.output.quantitativeFallback} : null})
         db.exec('BEGIN')

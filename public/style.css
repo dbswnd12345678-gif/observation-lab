@@ -104,6 +104,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #goal-progress>li[data-state=current]{border-color:#9b6a1f;background:#fff4d9;color:#553600}
 #goal-progress small{display:block}
 #goal-progress ul{list-style:none;margin:4px 0 0;padding:0;font-size:.76rem}
+.goal-stage-heading{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+.goal-stage-badge{display:inline-block;border:1px solid #b8d1bc;border-radius:999px;padding:0 8px;background:#e7f2e7;color:#214a35;font-size:.85em;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
