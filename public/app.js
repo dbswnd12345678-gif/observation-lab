@@ -1,5 +1,5 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool } from './measurement-tool.js?v=measurement-attachment-buttons'
+import { createMeasurementTool, formatMeasurementTime } from './measurement-tool.js?v=circle-area'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -28,7 +28,7 @@ function renderMeasurementAttachment(attachments) {
     image.src=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
     measurementPreviewUrls.push(image.src)
     const caption=append(figure,'figcaption',attachment.second===null
-      ? '측정 사진' : `${index===0 ? '첫 번째' : '두 번째'} 측정 장면 · ${Math.floor(attachment.second)}초`)
+      ? '측정 사진' : `${index===0 ? '첫 번째' : '두 번째'} 측정 장면 · ${formatMeasurementTime(attachment.second)}`)
     const remove=append(caption,'button','기록에서 빼기')
     remove.type='button'
     remove.className='quiet'

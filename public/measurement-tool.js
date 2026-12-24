@@ -1,12 +1,19 @@
 const prompts={
+  area:['원의 중심을 누른 채 바깥쪽으로 드래그하세요.','손을 떼면 면적이 기록됩니다.'],
   length:['길이를 잴 첫 번째 끝점을 선택하세요.','마지막 끝점을 선택하세요.'],
   angle:['첫 번째 끝점을 선택하세요.','두 번째 점으로 꼭짓점을 선택하세요.','마지막 끝점을 선택하세요.']
 }
 const maxMeasurements=32
 
+export function formatMeasurementTime(second) {
+  const whole=Math.floor(second)
+  return `${Math.floor(whole/60)}분 ${String(whole%60).padStart(2,'0')}초`
+}
+
 export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvailability=()=>{}) {
   const surfaces=[el('angle-canvas'),el('second-measurement-canvas')]
   const status=el('angle-status')
+  const toolButtons={length:el('ruler-start'),angle:el('angle-start'),area:el('area-start')}
   const attachButtons=[el('angle-attach'),el('second-measurement-attach')]
   const newScene=el('measurement-new-scene')
   const picker=el('measurement-scene-picker')
@@ -23,9 +30,13 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   }
 
   function updateControls() {
+    for (const [tool,button] of Object.entries(toolButtons)) {
+      button.setAttribute('aria-pressed',String(Boolean(active) && mode===tool))
+    }
+    for (const surface of surfaces) surface.setAttribute('data-area-mode',String(mode==='area' && Boolean(active)))
     for (const [index,scene] of scenes.entries()) {
       const number=index===0 ? '첫 번째' : '두 번째'
-      el(scene.canvas.id+'-title').textContent=`${number} 장면${scene.second===null ? '' : ` · ${scene.second}초`}`
+      el(scene.canvas.id+'-title').textContent=`${number} 장면${scene.second===null ? '' : ` · ${formatMeasurementTime(scene.second)}`}`
       scene.canvas.setAttribute('aria-label',`${number} 측정 장면`)
     }
     const completed=scenes.filter(scene=>scene.measurements.length)
@@ -78,6 +89,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   function activate(scene) {
     if (active && active!==scene) redraw(active,undefined,false)
     active=scene
+    updateControls()
     status.hidden=false
     status.textContent=prompts[mode][scene.points.length]
     redraw(scene)
@@ -86,7 +98,10 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   function start(tool) {
     if (!picker.hidden) return
     mode=tool
-    for (const scene of scenes) scene.points.length=0
+    for (const scene of scenes) {
+      scene.points.length=0
+      scene.areaPointer=undefined
+    }
     const scene=active ?? capture()
     if (scene) activate(scene)
   }
@@ -106,6 +121,11 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
 
   function measure({sourceWidth,sourceHeight,canvas},kind,selected) {
     const [a,b,c]=selected
+    if (kind==='area') {
+      const radius=Math.min(Math.hypot(a.x-b.x,a.y-b.y),a.x,a.y,canvas.width-a.x,canvas.height-a.y)
+      const value=Math.round(Math.PI*radius**2*sourceWidth/canvas.width*sourceHeight/canvas.height)
+      return {kind,points:selected,radius,value}
+    }
     if (kind==='length') {
       const value=Math.round(Math.hypot((a.x-b.x)*sourceWidth/canvas.width,(a.y-b.y)*sourceHeight/canvas.height))
       return {kind,points:selected,value}
@@ -117,7 +137,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   }
 
   function valueLabel({kind,value}) {
-    return kind==='length' ? `${value} px` : `${value}°`
+    return kind==='area' ? `${value} px²` : kind==='length' ? `${value} px` : `${value}°`
   }
 
   function drawLine(context,selected,color,dashed=false) {
@@ -139,8 +159,18 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   function drawMeasurement({context,canvas},result,label,preview=false) {
     const [a,b,c]=result.points
     const color=preview ? '#fff' : result.kind==='angle' ? '#79e7ff' : '#ffdd57'
-    drawLine(context,result.points,color,preview)
+    if (result.kind==='area') {
+      context.beginPath()
+      context.arc(a.x,a.y,result.radius,0,2*Math.PI)
+      context.fillStyle='#a4efb54a'
+      context.fill()
+      context.strokeStyle=preview ? '#fff' : '#a4efb5'
+      context.lineWidth=3
+      context.stroke()
+      context.fillStyle=context.strokeStyle
+    } else drawLine(context,result.points,color,preview)
     let anchor={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
+    if (result.kind==='area') anchor={x:a.x,y:a.y-result.radius}
     if (c) {
       const radius=Math.min(42,Math.hypot(a.x-b.x,a.y-b.y)/2,Math.hypot(c.x-b.x,c.y-b.y)/2)
       context.beginPath()
@@ -213,8 +243,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     activate(scene)
     updateControls()
   }
-  el('ruler-start').onclick=()=>start('length')
-  el('angle-start').onclick=()=>start('angle')
+  for (const [tool,button] of Object.entries(toolButtons)) button.onclick=()=>start(tool)
 
   function selectPoint(scene,event) {
     if (!picker.hidden || scene.measurements.length===maxMeasurements) return
@@ -239,21 +268,56 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   }
 
   for (const surface of surfaces) {
+    surface.onpointerdown=event=>{
+      if (mode!=='area' || !picker.hidden || event.button!==0 || active?.areaPointer!==undefined) return
+      const scene=scenes.find(item=>item.canvas===surface)
+      const point=pointAt(surface,event)
+      if (!scene || !point || scene.measurements.length>=maxMeasurements) return
+      activate(scene)
+      scene.points=[point]
+      scene.areaPointer=event.pointerId
+      surface.setPointerCapture(event.pointerId)
+      status.textContent=prompts.area[1]
+      redraw(scene)
+    }
+    surface.onpointerup=event=>{
+      const scene=active
+      if (mode!=='area' || scene?.canvas!==surface || scene.areaPointer!==event.pointerId) return
+      const point=pointAt(surface,event)
+      const [center]=scene.points
+      scene.points.length=0
+      scene.areaPointer=undefined
+      const result=point && center && measure(scene,'area',[center,point])
+      if (result && result.radius>=4) {
+        scene.measurements.push(result)
+        removeAttachment(scene.second)
+        status.textContent=`${valueLabel(result)}를 기록했어요. ${prompts.area[0]}`
+      } else status.textContent=prompts.area[0]
+      redraw(scene)
+    }
+    surface.onpointercancel=surface.onlostpointercapture=event=>{
+      if (mode!=='area' || active?.canvas!==surface || active.areaPointer!==event.pointerId) return
+      active.points.length=0
+      active.areaPointer=undefined
+      status.textContent=prompts.area[0]
+      redraw(active)
+    }
     surface.onpointermove=event=>{
-      if (active?.canvas===surface && picker.hidden) redraw(active,pointAt(surface,event))
+      if (active?.canvas===surface && picker.hidden && (mode!=='area' || active.areaPointer===event.pointerId)) redraw(active,pointAt(surface,event))
     }
     surface.onpointerleave=()=>{
       if (active?.canvas===surface && picker.hidden) redraw(active)
     }
     surface.onclick=event=>{
       const scene=scenes.find(item=>item.canvas===surface)
-      if (scene) selectPoint(scene,event)
+      if (scene && mode!=='area') selectPoint(scene,event)
     }
     el(surface.id+'-reset').onclick=()=>{
       const scene=scenes.find(item=>item.canvas===surface)
       if (!scene) return
       picker.hidden=true
       scene.points.length=scene.measurements.length=0
+      scene.areaPointer=undefined
       activate(scene)
       removeAttachment(scene.second)
     }

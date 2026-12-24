@@ -236,3 +236,5 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .observation-highlight-detail{margin:.5em 0;padding:.4em .65em;background:#fff;border-radius:6px}
 .observation-highlight-legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .observation-highlight-legend small{border-radius:4px;padding:2px 6px}
+
+.measurement-canvas[data-area-mode=true]{touch-action:none}

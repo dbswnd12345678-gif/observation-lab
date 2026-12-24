@@ -8,14 +8,18 @@ test('previews and attaches measurements from two frozen frames', t=>{
   const container={append() {}}
   const canvas={id:'angle-canvas',parentElement:{hidden:true,parentElement:container},
     setAttribute() {},
+    setPointerCapture() {},
     getContext:()=>context,
     getBoundingClientRect:()=>({left:0,top:0,width:200,height:100}),
     toDataURL:()=> 'data:image/jpeg;base64,test'
   }
   const secondCanvas={...canvas,id:'second-measurement-canvas',parentElement:{hidden:true,parentElement:container}}
   const video={videoWidth:400,videoHeight:200,readyState:2,currentTime:12.345,pause:t.mock.fn()}
-  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'second-measurement-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{hidden:true},'measurement-scene-guide':{},
+  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'area-start':{},'ruler-start':{},'angle-attach':{},'second-measurement-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{hidden:true},'measurement-scene-guide':{},
     'measurement-confirm-scene':{},'measurement-cancel-scene':{},video}
+  for (const id of ['angle-start','ruler-start','area-start']) {
+    elements[id].setAttribute=(name,value)=>{elements[id][name]=value}
+  }
   for (const surface of [canvas,secondCanvas]) {
     for (const suffix of ['title','reset','remove']) elements[surface.id+'-'+suffix]={}
   }
@@ -28,6 +32,9 @@ test('previews and attaches measurements from two frozen frames', t=>{
   const onAttachmentChange=t.mock.fn()
   const tool=createMeasurementTool(id=>elements[id],onAttachmentChange)
   elements['angle-start'].onclick()
+  assert.equal(elements['angle-start']['aria-pressed'],'true')
+  assert.equal(elements['ruler-start']['aria-pressed'],'false')
+  assert.match(elements['angle-canvas-title'].textContent,/0분 12초/)
   assert.equal(video.pause.mock.callCount(),1)
   const event=(clientX,clientY)=>({clientX,clientY})
   canvas.onclick(event(25,50))
@@ -37,6 +44,8 @@ test('previews and attaches measurements from two frozen frames', t=>{
   canvas.onclick(event(100,75))
   video.currentTime=25
   elements['ruler-start'].onclick()
+  assert.equal(elements['ruler-start']['aria-pressed'],'true')
+  assert.equal(elements['angle-start']['aria-pressed'],'false')
   canvas.onclick(event(25,50))
   canvas.onpointermove(event(100,50))
   assert.equal(fillText.mock.calls.at(-1).arguments[0],'150 px')
@@ -84,7 +93,17 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.deepEqual(tool.attachments,[second])
   assert.equal(canvas.parentElement.hidden,true)
   assert.match(elements['second-measurement-canvas-title'].textContent,/첫 번째 장면/)
+  elements['area-start'].onclick()
+  assert.equal(elements['area-start']['aria-pressed'],'true')
+  const pointer=(clientX,clientY)=>({...event(clientX,clientY),button:0,pointerId:1})
+  secondCanvas.onpointerdown(pointer(70,40))
+  secondCanvas.onpointermove(pointer(80,40))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'1257 px²')
+  secondCanvas.onpointerup(pointer(80,40))
+  tool.attachCompleted()
+  assert.deepEqual(tool.attachments[0].measurements,[...second.measurements,{kind:'area',value:1257}])
   tool.clear()
+  assert.equal(elements['ruler-start']['aria-pressed'],'false')
   assert.deepEqual(tool.attachments,[])
   assert.equal(canvas.parentElement.hidden,true)
   assert.equal(secondCanvas.parentElement.hidden,true)

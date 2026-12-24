@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=measurement-attachment-buttons">
-<script type="module" src="/app.js?v=measurement-attachment-buttons"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=circle-area">
+<script type="module" src="/app.js?v=circle-area"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -50,8 +50,9 @@
 <button id="measurement-cancel-scene" type="button" class="quiet">취소</button>
 </div>
 <div id="angle-tools" class="media-tools" hidden>
-<button id="ruler-start" type="button">자</button>
-<button id="angle-start" type="button">각도기</button>
+<button id="ruler-start" type="button" aria-pressed="false">자</button>
+<button id="angle-start" type="button" aria-pressed="false">각도기</button>
+<button id="area-start" type="button" aria-pressed="false">원 면적</button>
 <button id="measurement-new-scene" type="button" hidden>두 번째 장면 측정하기</button>
 </div>
 <section class="measurement-scene" hidden>

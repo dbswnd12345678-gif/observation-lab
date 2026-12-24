@@ -344,16 +344,19 @@ function measurementVisual(measurement,entry) {
   if (!measurement || entry.youtubeId) return null
   const {jpeg,kind,value,second}=measurement
   const measurements=measurement.measurements ?? [{kind,value}]
+  const maximumByKind=new Map([['angle',180],['length',16384],['area',16384**2]])
   if (typeof jpeg!=='string' || jpeg.length>480000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg) ||
       !Array.isArray(measurements) || !measurements.length || measurements.length>32 ||
       measurements.some(item=>!item || !Number.isFinite(item.value) || item.value<0 ||
-        (item.kind==='angle' ? item.value>180 : item.kind!=='length' || !Number.isInteger(item.value) || item.value>16384))) return null
+        (!maximumByKind.has(item.kind) || item.value>maximumByKind.get(item.kind) ||
+          item.kind!=='angle' && !Number.isInteger(item.value)))) return null
   if (entry.media==='video' ? (!Number.isFinite(second) || second<0 || second>=entry.maxSecond+1) : second!==null) return null
   const bytes=Buffer.from(jpeg,'base64')
   if (bytes[0]!==255 || bytes[1]!==216 || bytes.at(-2)!==255 || bytes.at(-1)!==217) return null
   const time=second===null ? '' : ` · 영상 ${Math.floor(second)}초`
   const labels=measurements.map(({kind,value})=>kind==='angle'
     ? `화면상 각도 ${value}° (두 번째 점이 꼭짓점)`
+    : kind==='area' ? `원본 이미지에서 표시한 원의 면적 ${value} px²`
     : `원본 이미지에서 두 점 사이 길이 ${value} px`)
   return {bytes,second:Math.floor(second ?? 0),detail:'high',label:`학생이 표시한 측정 · ${labels.join(' / ')}${time}`}
 }
