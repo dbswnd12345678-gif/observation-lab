@@ -4,10 +4,10 @@ const prompts={
 }
 const maxMeasurements=32
 
-export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
+export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvailability=()=>{}) {
   const surfaces=[el('angle-canvas'),el('second-measurement-canvas')]
   const status=el('angle-status')
-  const attach=el('angle-attach')
+  const attachButtons=[el('angle-attach'),el('second-measurement-attach')]
   const newScene=el('measurement-new-scene')
   const picker=el('measurement-scene-picker')
   const pickerGuide=el('measurement-scene-guide')
@@ -18,6 +18,10 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
   const attachedScenes=new Map()
   const attachments=()=>[...attachedScenes.values()]
 
+  function canAttach() {
+    return picker.hidden && scenes.some(scene=>scene.measurements.length && !attachedScenes.has(scene.second))
+  }
+
   function updateControls() {
     for (const [index,scene] of scenes.entries()) {
       const number=index===0 ? '첫 번째' : '두 번째'
@@ -25,9 +29,12 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
       scene.canvas.setAttribute('aria-label',`${number} 측정 장면`)
     }
     const completed=scenes.filter(scene=>scene.measurements.length)
-    attach.hidden=!picker.hidden || !completed.length
-    attach.disabled=attach.hidden || completed.every(scene=>attachedScenes.has(scene.second))
-    attach.textContent=completed.length===2 ? '두 장면을 관찰 기록에 넣기' : '이 장면을 관찰 기록에 넣기'
+    const attachable=canAttach()
+    for (const [index,button] of attachButtons.entries()) {
+      button.hidden=!picker.hidden || !completed.length || scenes[0]?.canvas!==surfaces[index]
+      button.disabled=button.hidden || !attachable
+    }
+    onAttachAvailability(attachable)
     newScene.hidden=!picker.hidden || scenes.length!==1 || scenes[0].second===null || !completed.length
   }
 
@@ -265,7 +272,8 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     }
   }
 
-  attach.onclick=()=>{
+  function attachCompleted() {
+    if (!canAttach()) return
     const captured=scenes.filter(scene=>scene.measurements.length).map(captureAttachment)
     if (!captured.length || captured.includes(null)) {
       status.textContent='측정 장면을 기록에 넣을 수 없습니다.'
@@ -278,10 +286,12 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{}) {
     updateControls()
   }
 
+  for (const button of attachButtons) button.onclick=attachCompleted
+
   function removeAttachment(second) {
     if (attachedScenes.delete(second)) onAttachmentChange(attachments())
     updateControls()
   }
 
-  return {clear,removeAttachment,get attachments() {return attachments()}}
+  return {clear,removeAttachment,attachCompleted,canAttach,get attachments() {return attachments()}}
 }

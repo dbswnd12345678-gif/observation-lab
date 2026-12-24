@@ -1,9 +1,13 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool } from './measurement-tool.js?v=editable-measurement-scenes'
+import { createMeasurementTool } from './measurement-tool.js?v=measurement-attachment-buttons'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
-const measurementTool = createMeasurementTool(el,renderMeasurementAttachment)
+const measurementTool = createMeasurementTool(el,renderMeasurementAttachment,attachable=>{
+  for (const button of document.querySelectorAll('.measurement-attach')) {
+    button.disabled=!attachable || button.closest('.scene-tools').parentElement.querySelector('textarea').readOnly
+  }
+})
 const measurementPreviewUrls=[]
 
 function renderMeasurementAttachment(attachments) {
@@ -109,6 +113,10 @@ function showSceneTools(field,kind,seconds=[]) {
     const add=append(tools,'button',attachSceneLabel)
     add.type='button'
     add.className='quiet scene-add'
+    const attach=append(tools,'button','측정 장면 첨부하기')
+    attach.type='button'
+    attach.className='quiet measurement-attach'
+    attach.onclick=()=>measurementTool.attachCompleted()
     const status=append(tools,'span','')
     status.setAttribute('role','status')
     status.className='muted'
@@ -140,12 +148,14 @@ function showSceneTools(field,kind,seconds=[]) {
 function renderSceneTools(field,kind) {
   const tools=field.parentElement.querySelector('.scene-tools')
   const enabled=organisms[organism].media==='video' && !organisms[organism].youtubeId
-  tools.hidden=!enabled
-  if (!enabled) return
+  tools.hidden=Boolean(organisms[organism].youtubeId)
   const seconds=attachments.get(field)
   const list=tools.querySelector('.attached-scenes')
   const add=tools.querySelector('.scene-add')
-  add.hidden=field.readOnly
+  add.hidden=field.readOnly || !enabled
+  const attach=tools.querySelector('.measurement-attach')
+  attach.hidden=field.readOnly
+  attach.disabled=field.readOnly || !measurementTool.canAttach()
   add.disabled=seconds.length>=2
   list.replaceChildren()
   for (const second of seconds) {

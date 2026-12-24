@@ -14,7 +14,7 @@ test('previews and attaches measurements from two frozen frames', t=>{
   }
   const secondCanvas={...canvas,id:'second-measurement-canvas',parentElement:{hidden:true,parentElement:container}}
   const video={videoWidth:400,videoHeight:200,readyState:2,currentTime:12.345,pause:t.mock.fn()}
-  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{hidden:true},'measurement-scene-guide':{},
+  const elements={'angle-canvas':canvas,'second-measurement-canvas':secondCanvas,'angle-status':{},'angle-start':{},'ruler-start':{},'angle-attach':{},'second-measurement-attach':{},'angle-clear':{},'measurement-new-scene':{},'measurement-scene-picker':{hidden:true},'measurement-scene-guide':{},
     'measurement-confirm-scene':{},'measurement-cancel-scene':{},video}
   for (const surface of [canvas,secondCanvas]) {
     for (const suffix of ['title','reset','remove']) elements[surface.id+'-'+suffix]={}
@@ -64,7 +64,9 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.equal(secondCanvas.parentElement.hidden,false)
   secondCanvas.onclick(event(10,20))
   secondCanvas.onclick(event(50,20))
-  elements['angle-attach'].onclick()
+  assert.equal(tool.canAttach(),true)
+  tool.attachCompleted()
+  assert.equal(tool.canAttach(),false)
   const second={jpeg:'test',second:25,measurements:[{kind:'length',value:80}]}
   assert.deepEqual(tool.attachments,[first,second])
   assert.deepEqual(onAttachmentChange.mock.calls.at(-1).arguments[0],[first,second])

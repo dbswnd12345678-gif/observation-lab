@@ -85,6 +85,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 .scene-tools{margin-top:8px}
 .scene-tools button{font-size:.8rem}
+.scene-tools .measurement-attach{margin-inline-start:6px}
 .scene-tools [role=status]{margin-left:8px}
 .attached-scenes{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .attached-scene{display:grid;gap:4px;width:128px}
