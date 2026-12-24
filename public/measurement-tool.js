@@ -1,9 +1,26 @@
 const prompts={
-  area:['원의 중심을 누른 채 바깥쪽으로 드래그하세요.','손을 떼면 면적이 기록됩니다.'],
+  area:['재고 싶은 부분의 가장자리를 따라 점을 3개 이상 찍으세요.'],
   length:['길이를 잴 첫 번째 끝점을 선택하세요.','마지막 끝점을 선택하세요.'],
   angle:['첫 번째 끝점을 선택하세요.','두 번째 점으로 꼭짓점을 선택하세요.','마지막 끝점을 선택하세요.']
 }
 const maxMeasurements=32
+
+const maxPolygonPoints=128
+
+function polygonCrosses(points) {
+  const side=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
+  const overlaps=(a,b,c,d)=>Math.max(Math.min(a,b),Math.min(c,d))<=Math.min(Math.max(a,b),Math.max(c,d))
+  for (let i=0;i<points.length-2;i++) {
+    const a=points[i], b=points[i+1]
+    for (let j=i+2;j<points.length;j++) {
+      if (i===0 && j===points.length-1) continue
+      const c=points[j], d=points[(j+1)%points.length]
+      if (overlaps(a.x,b.x,c.x,d.x) && overlaps(a.y,b.y,c.y,d.y) &&
+          side(a,b,c)*side(a,b,d)<=0 && side(c,d,a)*side(c,d,b)<=0) return true
+    }
+  }
+  return false
+}
 
 export function formatMeasurementTime(second) {
   const whole=Math.floor(second)
@@ -33,7 +50,15 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     for (const [tool,button] of Object.entries(toolButtons)) {
       button.setAttribute('aria-pressed',String(Boolean(active) && mode===tool))
     }
-    for (const surface of surfaces) surface.setAttribute('data-area-mode',String(mode==='area' && Boolean(active)))
+    for (const surface of surfaces) {
+      const scene=scenes.find(item=>item.canvas===surface)
+      const editing=mode==='area' && Boolean(scene) && picker.hidden
+      const undo=el(surface.id+'-undo-point')
+      const finish=el(surface.id+'-finish-area')
+      undo.hidden=finish.hidden=!editing
+      undo.disabled=!editing || !scene.points.length
+      finish.disabled=!editing || scene.points.length<3
+    }
     for (const [index,scene] of scenes.entries()) {
       const number=index===0 ? '첫 번째' : '두 번째'
       el(scene.canvas.id+'-title').textContent=`${number} 장면${scene.second===null ? '' : ` · ${formatMeasurementTime(scene.second)}`}`
@@ -91,17 +116,14 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     active=scene
     updateControls()
     status.hidden=false
-    status.textContent=prompts[mode][scene.points.length]
+    status.textContent=prompts[mode][scene.points.length] ?? prompts[mode][0]
     redraw(scene)
   }
 
   function start(tool) {
     if (!picker.hidden) return
     mode=tool
-    for (const scene of scenes) {
-      scene.points.length=0
-      scene.areaPointer=undefined
-    }
+    for (const scene of scenes) scene.points.length=0
     const scene=active ?? capture()
     if (scene) activate(scene)
   }
@@ -122,9 +144,12 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   function measure({sourceWidth,sourceHeight,canvas},kind,selected) {
     const [a,b,c]=selected
     if (kind==='area') {
-      const radius=Math.min(Math.hypot(a.x-b.x,a.y-b.y),a.x,a.y,canvas.width-a.x,canvas.height-a.y)
-      const value=Math.round(Math.PI*radius**2*sourceWidth/canvas.width*sourceHeight/canvas.height)
-      return {kind,points:selected,radius,value}
+      const doubleArea=selected.reduce((sum,point,index)=>{
+        const next=selected[(index+1)%selected.length]
+        return sum+point.x*next.y-next.x*point.y
+      },0)
+      const value=Math.round(Math.abs(doubleArea)/2*sourceWidth/canvas.width*sourceHeight/canvas.height)
+      return {kind:'polygon-area',points:selected,value}
     }
     if (kind==='length') {
       const value=Math.round(Math.hypot((a.x-b.x)*sourceWidth/canvas.width,(a.y-b.y)*sourceHeight/canvas.height))
@@ -137,7 +162,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   }
 
   function valueLabel({kind,value}) {
-    return kind==='area' ? `${value} px²` : kind==='length' ? `${value} px` : `${value}°`
+    return kind==='polygon-area' ? `${value} px²` : kind==='length' ? `${value} px` : `${value}°`
   }
 
   function drawLine(context,selected,color,dashed=false) {
@@ -159,19 +184,24 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   function drawMeasurement({context,canvas},result,label,preview=false) {
     const [a,b,c]=result.points
     const color=preview ? '#fff' : result.kind==='angle' ? '#79e7ff' : '#ffdd57'
-    if (result.kind==='area') {
+    if (result.kind==='polygon-area') {
       context.beginPath()
-      context.arc(a.x,a.y,result.radius,0,2*Math.PI)
+      context.moveTo(a.x,a.y)
+      for (const point of result.points.slice(1)) context.lineTo(point.x,point.y)
+      context.closePath()
       context.fillStyle='#a4efb54a'
       context.fill()
       context.strokeStyle=preview ? '#fff' : '#a4efb5'
       context.lineWidth=3
       context.stroke()
       context.fillStyle=context.strokeStyle
+      if (preview) drawLine(context,result.points,color,true)
     } else drawLine(context,result.points,color,preview)
     let anchor={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
-    if (result.kind==='area') anchor={x:a.x,y:a.y-result.radius}
-    if (c) {
+    if (result.kind==='polygon-area') anchor=result.points.reduce((center,point)=>({
+      x:center.x+point.x/result.points.length,y:center.y+point.y/result.points.length
+    }),{x:0,y:0})
+    else if (c) {
       const radius=Math.min(42,Math.hypot(a.x-b.x,a.y-b.y)/2,Math.hypot(c.x-b.x,c.y-b.y)/2)
       context.beginPath()
       context.arc(b.x,b.y,radius,result.from,result.from+result.sweep,result.sweep<0)
@@ -205,6 +235,15 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     labelBoxes.length=0
     measurements.forEach(result=>drawMeasurement(scene,result,valueLabel(result)))
     if (!showDraft) return
+    if (mode==='area') {
+      const outline=hover && points.length && points.length<maxPolygonPoints && distinct(points,hover)
+        ? [...points,hover] : points
+      if (outline.length>=3 && !polygonCrosses(outline)) {
+        const preview=measure(scene,'area',outline)
+        drawMeasurement(scene,preview,valueLabel(preview),true)
+      } else if (outline.length) drawLine(context,outline,'#fff',true)
+      return
+    }
     if (hover && points.length===prompts[mode].length-1 && distinct(points,hover)) {
       const preview=measure(scene,mode,[...points,hover])
       drawMeasurement(scene,preview,valueLabel(preview),true)
@@ -255,7 +294,17 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
       status.textContent='바로 앞에 선택한 점과 조금 떨어진 곳을 선택하세요.'
       return
     }
+    if (mode==='area' && points.length>=maxPolygonPoints) {
+      status.textContent='점은 최대 128개까지 찍을 수 있어요. 면적을 확정하거나 마지막 점을 취소해 주세요.'
+      return
+    }
     points.push(point)
+    if (mode==='area') {
+      updateControls()
+      status.textContent=points.length<3 ? prompts.area[0] : '점을 더 찍거나 면적을 확정해 주세요.'
+      redraw(scene)
+      return
+    }
     if (points.length===prompts[mode].length) {
       const result=measure(scene,mode,[...points])
       measurements.push(result)
@@ -268,56 +317,41 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
   }
 
   for (const surface of surfaces) {
-    surface.onpointerdown=event=>{
-      if (mode!=='area' || !picker.hidden || event.button!==0 || active?.areaPointer!==undefined) return
+    el(surface.id+'-undo-point').onclick=()=>{
       const scene=scenes.find(item=>item.canvas===surface)
-      const point=pointAt(surface,event)
-      if (!scene || !point || scene.measurements.length>=maxMeasurements) return
+      if (mode!=='area' || !picker.hidden || !scene?.points.length) return
+      scene.points.pop()
       activate(scene)
-      scene.points=[point]
-      scene.areaPointer=event.pointerId
-      surface.setPointerCapture(event.pointerId)
-      status.textContent=prompts.area[1]
-      redraw(scene)
     }
-    surface.onpointerup=event=>{
-      const scene=active
-      if (mode!=='area' || scene?.canvas!==surface || scene.areaPointer!==event.pointerId) return
-      const point=pointAt(surface,event)
-      const [center]=scene.points
+    el(surface.id+'-finish-area').onclick=()=>{
+      const scene=scenes.find(item=>item.canvas===surface)
+      if (mode!=='area' || !picker.hidden || !scene || scene.points.length<3 || scene.measurements.length>=maxMeasurements) return
+      const result=measure(scene,'area',[...scene.points])
+      if (!result.value || polygonCrosses(scene.points)) {
+        status.textContent='선이 서로 교차하지 않게 가장자리를 따라 점을 찍어 주세요.'
+        return
+      }
       scene.points.length=0
-      scene.areaPointer=undefined
-      const result=point && center && measure(scene,'area',[center,point])
-      if (result && result.radius>=4) {
-        scene.measurements.push(result)
-        removeAttachment(scene.second)
-        status.textContent=`${valueLabel(result)}를 기록했어요. ${prompts.area[0]}`
-      } else status.textContent=prompts.area[0]
-      redraw(scene)
-    }
-    surface.onpointercancel=surface.onlostpointercapture=event=>{
-      if (mode!=='area' || active?.canvas!==surface || active.areaPointer!==event.pointerId) return
-      active.points.length=0
-      active.areaPointer=undefined
-      status.textContent=prompts.area[0]
-      redraw(active)
+      scene.measurements.push(result)
+      activate(scene)
+      removeAttachment(scene.second)
+      status.textContent=`${valueLabel(result)}를 기록했어요.`
     }
     surface.onpointermove=event=>{
-      if (active?.canvas===surface && picker.hidden && (mode!=='area' || active.areaPointer===event.pointerId)) redraw(active,pointAt(surface,event))
+      if (active?.canvas===surface && picker.hidden) redraw(active,pointAt(surface,event))
     }
     surface.onpointerleave=()=>{
       if (active?.canvas===surface && picker.hidden) redraw(active)
     }
     surface.onclick=event=>{
       const scene=scenes.find(item=>item.canvas===surface)
-      if (scene && mode!=='area') selectPoint(scene,event)
+      if (scene) selectPoint(scene,event)
     }
     el(surface.id+'-reset').onclick=()=>{
       const scene=scenes.find(item=>item.canvas===surface)
       if (!scene) return
       picker.hidden=true
       scene.points.length=scene.measurements.length=0
-      scene.areaPointer=undefined
       activate(scene)
       removeAttachment(scene.second)
     }

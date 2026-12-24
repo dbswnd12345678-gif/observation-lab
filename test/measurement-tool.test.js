@@ -21,7 +21,7 @@ test('previews and attaches measurements from two frozen frames', t=>{
     elements[id].setAttribute=(name,value)=>{elements[id][name]=value}
   }
   for (const surface of [canvas,secondCanvas]) {
-    for (const suffix of ['title','reset','remove']) elements[surface.id+'-'+suffix]={}
+    for (const suffix of ['title','reset','remove','undo-point','finish-area']) elements[surface.id+'-'+suffix]={}
   }
   const previousDocument=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>context})}
@@ -95,13 +95,24 @@ test('previews and attaches measurements from two frozen frames', t=>{
   assert.match(elements['second-measurement-canvas-title'].textContent,/첫 번째 장면/)
   elements['area-start'].onclick()
   assert.equal(elements['area-start']['aria-pressed'],'true')
-  const pointer=(clientX,clientY)=>({...event(clientX,clientY),button:0,pointerId:1})
-  secondCanvas.onpointerdown(pointer(70,40))
-  secondCanvas.onpointermove(pointer(80,40))
-  assert.equal(fillText.mock.calls.at(-1).arguments[0],'1257 px²')
-  secondCanvas.onpointerup(pointer(80,40))
+  const finish=elements['second-measurement-canvas-finish-area']
+  assert.equal(finish.disabled,true)
+  secondCanvas.onclick(event(70,40))
+  secondCanvas.onclick(event(80,40))
+  secondCanvas.onpointermove(event(80,50))
+  assert.equal(fillText.mock.calls.at(-1).arguments[0],'200 px²')
+  secondCanvas.onclick(event(80,50))
+  secondCanvas.onclick(event(70,50))
+  elements['second-measurement-canvas-undo-point'].onclick()
+  assert.equal(finish.disabled,false)
+  secondCanvas.onclick(event(70,50))
+  finish.onclick()
   tool.attachCompleted()
-  assert.deepEqual(tool.attachments[0].measurements,[...second.measurements,{kind:'area',value:1257}])
+  assert.deepEqual(tool.attachments[0].measurements,[...second.measurements,{kind:'polygon-area',value:400}])
+  for (const point of [[70,40],[80,50],[70,50],[80,40]]) secondCanvas.onclick(event(...point))
+  finish.onclick()
+  assert.match(elements['angle-status'].textContent,/교차하지 않게/)
+  assert.equal(tool.canAttach(),false)
   tool.clear()
   assert.equal(elements['ruler-start']['aria-pressed'],'false')
   assert.deepEqual(tool.attachments,[])
