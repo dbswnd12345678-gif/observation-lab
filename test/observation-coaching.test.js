@@ -6,6 +6,7 @@ test('separates video count classification, verification and the next coaching g
   const requests = []
   const imageLog=[]
   const text = '떡잎 사이에 새잎이 두 장 보인다.'
+  const wingNote='날개 안쪽에 주황색 무늬가 있다.'
   const monarchDepth='검은 색은 성체의 몸에, 주황색은 성체의 날개에 보인다.'
   const question = '떡잎에서 보이는 모습을 숫자 없이 설명해 한 문장으로 남겨 볼까요?'
   const agent = createAgent({key:'test',onCall:({stage},images)=>{if (images.length) imageLog.push({stage,images})},fetcher:async (_url, options)=>{
@@ -20,8 +21,11 @@ test('separates video count classification, verification and the next coaching g
       result = {
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
         typeEvidence:input.notes && input.notes!==monarchDepth && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
-        ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
-        highlights:input.notes===text ? [
+        ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? (input.notes.startsWith('떡잎은') ? 2 : 3) : null,depth:verifiedDepth ? 2 : null}] : [],
+        highlights:input.notes===wingNote ? [
+          {index:0,quote:'주황색 무늬',kind:'observed',explanation:'날개에서 주황색 무늬가 보여요.'},
+          {index:0,quote:'날개 안쪽',kind:'unverified',explanation:'날개가 접혀 있어 안쪽 면인지 확인하기 어려워요.'}
+        ] : input.notes===text ? [
           {index:0,quote:'두 장',kind:'observed',explanation:'화면에서 잎의 수를 확인할 수 있어요.'},
           {index:0,quote:'새잎이 두 장',kind:'vague',explanation:'겹치는 구절'},
           {index:0,quote:'세 장',kind:'observed',explanation:'원문에 없는 구절'}
@@ -177,6 +181,13 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(unclearDepth.goals.depth.decision.status,'deferred')
   assert.match(unclearDepth.question,/장면을 골라/)
   assert.doesNotMatch(achieved.question,/없다면/)
+  const wing=await agent.practice({...base,notes:wingNote,previous:depthGoal,rows:[{text:wingNote,seconds:[110]}],
+    sceneEvidence:[{index:0,text:wingNote,status:'unclear',seconds:[110],
+      detail:'주황색 무늬는 보이지만 날개가 접혀 있어 안쪽 면인지는 확인하기 어렵습니다.'}]})
+  assert.deepEqual(wing.highlights[0].map(({quote,kind})=>[quote,kind]),[
+    ['날개 안쪽','unverified'],['주황색 무늬','observed']
+  ])
+  assert.match(wing.highlights[0][0].explanation,/날개가 접혀/)
   const timeRecord={text:'12초에서는 콩의 모양이 그대로였지만 36초에서는 뿌리와 줄기가 보인다.',seconds:[12,36]}
   const timeTurn=await agent.practice({...base,type:'temporal',notes:timeRecord.text,
     previous:{typeProgress:{시간독립적:{text:'콩의 가장자리는 둥글다.'}}},

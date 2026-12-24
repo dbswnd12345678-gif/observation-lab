@@ -244,7 +244,11 @@ function publicPractice(id,output,input) {
   }))
   const observationFeedback=input.notes ? {
     highlights:output.highlights,
-    unclearRows:output.sceneChecks?.filter(check=>['unclear','needs-scenes'].includes(check.status)).map(check=>check.index)
+    sceneLimits:Object.fromEntries((output.sceneChecks ?? [])
+      .filter(check=>['unclear','needs-scenes'].includes(check.status))
+      .map(check=>[check.index,check.detail?.trim() || (check.status==='needs-scenes'
+        ? '다른 시점의 장면이 있어야 변화를 확인할 수 있어요.'
+        : '이 장면에서는 기록한 내용을 확실히 구분하기 어려워요.')]))
   } : undefined
   return {id,text,status:output.status,goalCount,achievedGoals,goalEvidence,typeProgress:output.typeProgress,
     nextGoal:output.nextGoal,canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,

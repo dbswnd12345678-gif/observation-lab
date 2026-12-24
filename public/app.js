@@ -313,7 +313,7 @@ function renderAgentMessage(agent,turn) {
   if (characters.length) requestAnimationFrame(showCharacters)
 }
 
-const highlightLabels={observed:'직접 본 사실',vague:'더 구체화할 표현',inference:'추론·예상'}
+const highlightLabels={observed:'직접 본 사실',vague:'더 구체화할 표현',inference:'추론·예상',unverified:'장면에서 확인 어려움'}
 
 function renderStudentObservation(panel,turn,attempt) {
   const student=append(panel,'section','')
@@ -355,8 +355,9 @@ function renderStudentObservation(panel,turn,attempt) {
         }
       }
     }
-    if (turn.observationFeedback?.unclearRows?.includes(index)) {
-      append(student,'small','첨부 장면에서 일부 내용을 확인하기 어려워요.').className='muted'
+    const sceneLimit=turn.observationFeedback?.sceneLimits?.[index]
+    if (sceneLimit) {
+      append(student,'p',`장면 확인 · ${sceneLimit}`).className='observation-highlight-detail'
     }
   }
   if (usedKinds.size) {
