@@ -738,9 +738,14 @@ createServer(async (req,res) => {
           }))
         }
         Object.assign(input,{marks,markedScenes,visualEvidence:visuals.map(item=>item.label)})
+        const priorPracticeRatings=practiceNotes && last && !last.output.goals?.objectivity?.baseline
+          ? readPracticeHistory.all(student,session.id).reverse().map(parsedPractice)
+            .filter(turn=>turn.input.practiceType===type && turn.input.notes)
+            .flatMap(turn=>turn.output.ratings ?? [])
+          : []
         const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
           notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
-          sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,
+          sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,

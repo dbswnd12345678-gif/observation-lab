@@ -394,7 +394,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       difficulty:result.difficulty.trim().slice(0,250),origin:'openai',model,versions,documentReferences:lookup.references}
   }
   async function practice({type,subject,first,notes,media,canAttachScenes=true,marks,previous,visuals,spatialCoverage,scene,markedScenes,firstScene,
-    otherFocuses=[],sceneEvidence,firstSceneEvidence,pairedRecords,firstComparison,initialRatings,rows,learning,measurementFollowup,trace=[]}) {
+    otherFocuses=[],sceneEvidence,firstSceneEvidence,pairedRecords,firstComparison,initialRatings,priorPracticeRatings=[],rows,learning,measurementFollowup,trace=[]}) {
     const target = observationTypes[type]
     const typeSteps=availableTypeSteps(type,media,canAttachScenes)
     const spatial = type==='part'
@@ -529,6 +529,18 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         : pendingCount ? '정량 표현을 기록했지만 장면에서 수량을 확인하지 못했습니다.' : '이번 기록에서 현재 유형의 근거를 확인하기 어렵습니다.'
     } : null
     const anchor=notes ? null : initialRatings[result.anchor]
+    const verifiedCountIndex=activeGoal==='objectivity' && !helpRequested
+      ? ratings.findIndex((row,index)=>{
+        const check=sceneEvidence?.[index]
+        return row.objectivity===3 && row.types.includes('정량') &&
+          result.ratings.some(rating=>rating.index===index && rating.objectivity===3) &&
+          check?.status==='supported' && check.text===row.text && check.countClaims?.length &&
+          check.countClaims.every(claim=>claim.status==='supported' && claim.text?.trim())
+      }) : -1
+    const recoveredBaseline=activeGoal==='objectivity' && !previous?.goals?.objectivity?.baseline && priorType?.text
+      ? [...priorPracticeRatings,...initialRatings].find(row=>row.text===priorType.text && Number.isInteger(row.objectivity))
+      : null
+    let objectiveEvidenceIndex
     const goals=Object.fromEntries(Object.entries(maximumScore).map(([axis,max])=>{
       const prior=previous?.goals?.[axis]
       const baselineFromAnchor=anchor?.[axis]!=null ? {score:anchor[axis],text:anchor.text} : null
@@ -539,24 +551,32 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       const previousCountQuestion=spatial && axis==='objectivity' && previous?.questionRule==='3.3'
       const confirmedCount=previousCountQuestion && ratings.length===1 && typeIndices.has(0) &&
         ratings[0].objectivity===3 ? ratings[0] : null
-      const row=(typeIndices.has(result[axis].index) ? ratings[result[axis].index] : null) || confirmedCount || null
+      const selected=typeIndices.has(result[axis].index) ? ratings[result[axis].index] : null
+      const verifiedCount=axis==='objectivity' ? ratings[verifiedCountIndex] : null
+      const row=selected?.[axis]!=null && (!verifiedCount || selected.objectivity===max)
+        ? selected : verifiedCount || confirmedCount || selected || null
+      if (axis==='objectivity' && row) objectiveEvidenceIndex=ratings.indexOf(row)
       const score=row?.[axis] ?? null
-      const baseline=prior?.baseline ?? baselineFromAnchor ?? (score!=null ? {score,text:row.text} : null)
-      const targetScore=baseline ? Math.min(max,baseline.score+1) : null
-      const sameRecord = prior?.baseline?.text === row?.text
-      const reaches = score!=null && prior?.baseline && baseline && (targetScore===baseline.score ? score===targetScore
-        : Boolean(prior?.baseline && !sameRecord && score>=targetScore))
-      const uncertainQuantity=axis==='objectivity' ? uncertainCounts.get(result.objectivity.index) : null
+      const comparisonBaseline=prior?.baseline ?? (axis==='objectivity' && recoveredBaseline
+        ? {score:recoveredBaseline.objectivity,text:recoveredBaseline.text} : baselineFromAnchor)
+      const highestConfirmed=!comparisonBaseline && verifiedCount && row===verifiedCount && score===max
+      const baseline=comparisonBaseline ?? (!highestConfirmed && score!=null ? {score,text:row.text} : null)
+      const targetScore=highestConfirmed ? max : baseline ? Math.min(max,baseline.score+1) : null
+      const sameRecord=comparisonBaseline?.text===row?.text
+      const reaches=Boolean(highestConfirmed || score!=null && comparisonBaseline &&
+        (targetScore===comparisonBaseline.score ? score===targetScore : !sameRecord && score>=targetScore))
+      const uncertainQuantity=axis==='objectivity' && (!verifiedCount || row!==verifiedCount) ? uncertainCounts.get(result.objectivity.index) : null
       const detail=uncertainQuantity && !reaches ? uncertainQuantity.detail
         : row && ratings[result[axis].index]===row ? result[axis].detail : ''
       let decision
       if (uncertainQuantity && !reaches) decision = {status:'deferred',reason:'첨부 장면에서 제출한 수치의 근거를 확인하기 어려웠습니다.'}
       else if (!row) decision = {status:'deferred',reason:'이번 기록에서 현재 유형과 이 목표에 연결되는 근거 문장을 채택하지 못했습니다.'}
       else if (score==null) decision = {status:'deferred',reason:'채택한 기록과 관찰 자료에서 이 목표의 단계를 확정하기 어려웠습니다.'}
+      else if (highestConfirmed) decision = {status:'met',reason:'비교할 기준 기록이 없어 이번 기록에서 객관도 최고 단계를 확인했습니다.'}
       else if (reaches) decision = {status:'met',reason:targetScore===baseline.score
         ? `이번 기록에서 목표인 ${targetScore}단계를 유지했습니다.`
         : `새 관찰 근거로 목표 ${targetScore}단계에 도달했습니다.`}
-      else if (!prior?.baseline) decision = {status:'pending',reason:'이번 기록을 출발점으로 저장했습니다. 다음 제출과 비교합니다.'}
+      else if (!comparisonBaseline) decision = {status:'pending',reason:'이번 기록을 출발점으로 저장했습니다. 다음 제출과 비교합니다.'}
       else if (sameRecord && targetScore>baseline.score) decision = {status:'unmet',reason:'기준 문장과 같아 새롭게 보강한 근거를 확인할 수 없었습니다.'}
       else decision = {status:'unmet',reason:`이번 판정은 ${score}단계로 목표 ${targetScore}단계에 도달하지 않았습니다.`}
       decision.evidence=row?.text ?? uncertainQuantity?.text ?? null
@@ -679,7 +699,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       : ''
     const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
     const transition=goals.objectivity.decision?.status==='met' && nextGoal==='depth'
-      ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
+      ? goals.objectivity.baseline
+        ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
+        : '객관도에서 가장 높은 단계를 확인했어요. 이제 관찰 수준을 높여 볼 차례예요.'
       : submittedType && nextGoal==='objectivity'
         ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
         : completionChanged && !met && nextTypeStep
@@ -746,14 +768,16 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       feedback='두 장면의 측정값과 같은 부분에서 나타난 변화를 확인했어요.'
     }
     if (activeGoal==='objectivity' && goals.objectivity.decision?.status==='met') {
-      const counts=sceneEvidence?.[result.objectivity.index]?.countClaims ?? []
+      const counts=sceneEvidence?.[objectiveEvidenceIndex]?.countClaims ?? []
       const verified=counts.filter(claim=>claim.status==='supported')
       const unverified=counts.filter(claim=>claim.status==='unclear')
-      if (verified.length && unverified.length) {
+      if (verified.length && (unverified.length || objectiveEvidenceIndex===verifiedCountIndex)) {
         feedback=`장면에서 확인한 개수(${verified.map(claim=>claim.text).join(', ')})를 관찰 근거로 인정했어요.`
-        const limitation=`이 장면에서 ${unverified.map(claim=>`‘${claim.text}’`).join(', ')}는 확인하기 어려워요.`
-        if (transition) nextGoalSupport=limitation
-        else feedback+=` ${limitation}`
+        if (unverified.length) {
+          const limitation=`이 장면에서 ${unverified.map(claim=>`‘${claim.text}’`).join(', ')}는 확인하기 어려워요.`
+          if (transition) nextGoalSupport=limitation
+          else feedback+=` ${limitation}`
+        }
       }
     }
     const text=[introduction,feedback,transition,nextGoalSupport,met ? '이 유형의 관찰 목표를 모두 달성했어요.' : question].filter(Boolean).join('\n\n')

@@ -18,9 +18,9 @@ test('separates video count classification, verification and the next coaching g
       const types=input.activeType==='시간의존적' ? ['시간의존적'] : input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
-        typeEvidence:input.notes ? [0] : [],typeDetail:'',
+        typeEvidence:input.notes && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
         ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? 3 : null,depth:verifiedDepth ? 2 : null}] : [],
-        objectivity:{index:input.notes ? 0 : null,detail:'',achievementSummary:''},
+        objectivity:{index:input.notes && !input.notes.startsWith('번데기') ? 0 : null,detail:'',achievementSummary:''},
         depth:{index:verifiedDepth ? 0 : null,detail:'',achievementSummary:'',
           ...(verifiedDepth ? {baseFeature:'흰색',additionalInformation:'약 17 px',connection:'흰 구간의 범위',
             verifiedScope:'측정 표시에서 확인됨'} : {})}
@@ -73,6 +73,27 @@ test('separates video count classification, verification and the next coaching g
   assert.match(quantitative.transition,/관찰의 객관도를 높여/)
   assert.ok(quantitative.text.indexOf(quantitative.transition)<quantitative.text.indexOf(quantitative.question))
   assert.doesNotMatch(requests.at(-1).instructions,/그렇게 느끼거나 생각하게 한 모습/)
+  const monarchNotes='번데기 2개가 있고, 왼쪽 번데기는 초록색이다.'
+  const monarchRow={text:monarchNotes,seconds:[82]}
+  const monarchCheck={...monarchRow,index:0,status:'supported',
+    countClaims:[{text:'번데기 2개',status:'supported'}]}
+  const monarchTurn=(check,priorPracticeRatings=[])=>agent.practice({...base,
+    subject:'제왕나비',notes:monarchNotes,previous:quantitative,priorPracticeRatings,
+    rows:[monarchRow],sceneEvidence:[check]})
+  const confirmed=await monarchTurn(monarchCheck)
+  assert.equal(confirmed.goals.objectivity.baseline,null)
+  assert.equal(confirmed.goals.objectivity.decision.status,'met')
+  assert.match(confirmed.transition,/가장 높은 단계.*관찰 수준/)
+  assert.match(confirmed.feedback,/번데기 2개/)
+  assert.equal(confirmed.nextGoal,'depth')
+
+  const restored=await monarchTurn(monarchCheck,[{text,objectivity:2}])
+  assert.deepEqual(restored.goals.objectivity.baseline,{text,score:2})
+  assert.equal(restored.goals.objectivity.decision.status,'met')
+  const unconfirmed=await monarchTurn({...monarchCheck,status:'unclear',
+    countClaims:[{text:'번데기 2개',status:'unclear'}]})
+  assert.equal(unconfirmed.goals.objectivity.decision.status,'deferred')
+  assert.equal(unconfirmed.nextGoal,'objectivity')
   const measuredTrace=[]
   const measuredNotes='같은 잔뿌리가 77px에서 97px로 길어졌다.'
   const measured=await agent.practice({...base,notes:measuredNotes,previous:quantitative,trace:measuredTrace,
