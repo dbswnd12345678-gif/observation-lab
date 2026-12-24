@@ -60,7 +60,16 @@ test('separates video count classification, verification and the next coaching g
     {stage:'observation_coaching',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
   ])
   assert.match(guide.question,/영상에서 잘 보이는 장면 하나를 골라.*숫자 없이/)
-  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n이번에는 직접 본 모습을 숫자 없이`))
+  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n떡잎을 다른 부분과 구분해`))
+  for (const [type,step] of [['measurement','정성'],['manipulation','단순'],['part','전체'],
+    ['quantity','단일'],['temporal','시간독립적']]) {
+    const firstGuide=await agent.practice({...base,type,notes:'',previous:null,rows:[],
+      initialRatings:[{text,types:[step]}]})
+    assert.match(firstGuide.question,/^이번에도/)
+    assert.equal(requests.at(-1).input.repeatsMethod,true)
+    if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
+  }
+  assert.match(guide.question,/^이번에는/)
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')

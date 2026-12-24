@@ -499,7 +499,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       '한 차례에는 activeType 또는 activeGoal에 해당하는 목표 하나만 판정한다. ratings에는 현재 목표와 관계없이 각 제출 문장의 유형, 객관도와 수준을 모두 진단한다. 자료나 문장에 근거가 부족한 경우에만 해당 진단값을 비운다. 유형과 각 축의 목표 판정용 근거는 현재 목표에 대해서만 반환한다. 해당 차례에 모델이 판정하지 않는 축은 detail과 achievementSummary를 빈 문자열로 반환한다. 처음 탭을 열 때에만 자유 관찰의 출발 기록을 선정한다.',
       type==='comparison' ? '두 대상 또는 부분을 서로 대비해 각각에서 직접 본 특징을 적었으면 비교 관찰 유형으로 인정한다. 같은 속성을 사용해야만 유형이 성립하는 것은 아니다. “왼쪽 고치는 녹색이고, 오른쪽 고치는 투명하다”는 색과 투명함을 나란히 살핀 비교 관찰이므로 typeEvidence와 해당 기록의 비교 분류에 포함한다. 대상만 나열하거나 한쪽 특징만 적으면 비교 완료 근거가 부족하다.' : '',
       'achievementSummary에는 선택한 학생 기록이 기준 기록에서 구체적으로 달라진 점이나 이번에 확인된 점을 학생에게 짧게 설명한다. 점수·단계·판정 분류는 쓰지 않는다. 선택한 기록이 없으면 빈 문자열을 쓴다.',
-      '첫 발문에서 ratings와 typeEvidence는 빈 배열이다. initialRatings 중 현재 관찰 방법이나 지금 다룰 대상에 연결할 수 있는 자유 관찰 하나를 anchor에 인덱스로 지정한다. 같은 대상의 감상이나 해석만 있다면 그 문장도 객관도 0의 출발 기록으로 지정할 수 있다. 관련 기록이 없으면 anchor는 null이며 첫 제출에서 기준을 정한다고 알린다. 다른 탭의 otherFocuses에 나온 부분·속성은 대체 가능한 것이 보일 때 피한다. 관찰 초점은 observationFocus에 짧게 적는다.',
+      '첫 발문에서 ratings와 typeEvidence는 빈 배열이다. initialRatings 중 현재 관찰 방법이나 지금 다룰 대상에 연결할 수 있는 자유 관찰 하나를 anchor에 인덱스로 지정한다. 관련 문장이 여럿이면 initialRatings의 유형에 activeType이 이미 포함된 문장을 우선한다. 같은 대상의 감상이나 해석만 있다면 그 문장도 객관도 0의 출발 기록으로 지정할 수 있다. 관련 기록이 없으면 anchor는 null이며 첫 제출에서 기준을 정한다고 알린다. 다른 탭의 otherFocuses에 나온 부분·속성은 대체 가능한 것이 보일 때 피한다. 관찰 초점은 observationFocus에 짧게 적는다.',
       '수준 2는 이번 제출의 한 관찰 문장 안에 기본 특징과 그 특징을 더 자세히 설명하는 2차 정보가 연결될 때 인정한다. 이전 기록은 대상과 맥락만 밝히며, 빠진 정보를 보충하지 않는다. 특징의 범위, 방향, 분포나 위치에 따른 차이도 2차 정보가 된다. 예를 들어 줄기 아래가 희고 그 흰 부분이 약 17 px 이어진다는 한 문장에서, 첨부 측정 표시가 흰 구간을 뒷받침하면 수준 2다. 시작점과 끝점을 글로 설명하거나 다른 특징을 한 번 더 찾는 조건을 추가하지 않는다. 서로 독립된 특징의 나열과 위치만 밝힌 한 가지 특징은 수준 2의 근거가 아니다.',
       '수준을 판정할 때 depth의 baseFeature, additionalInformation, connection, verifiedScope에 기본 특징, 새 정보, 둘의 연결, 자료의 확인 범위를 각각 짧게 적는다. 없는 항목은 빈 문자열로 둔다. 새 정보의 구조는 갖췄으나 근거가 불명확하면 detail에서 구분하고, 확인하지 못한 2차 정보만으로 수준 2 목표를 달성 처리하지 않는다.',
       '객관도와 수준 목표는 서로 독립적으로 기준 기록에서 한 단계 높이는 것이다. 상한에 도달한 축은 해당 단계 유지가 목표다. detail에는 학생이 쓴 기록에 근거한 판단 이유를 간단히 쓴다. 객관도 2→3은 한 개의 기준과 범위를 정해 확인 가능한 개수나 비율 등의 근거가 있을 때만 인정한다. 계수하기 어려우면 경계가 뚜렷한 다른 부위나 장면, 또는 기준이 눈에 보이는 화면상 비율을 제안한다. 근거 없는 수치나 실측을 요구하지 않는다. 수준 1→2는 이전 특징에 연결된 세부 정보나 관계를 더 탐색하도록 한다.',
@@ -663,10 +663,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const status=!notes ? 'ready' : met ? 'met' : 'partial'
     const assessment=typeDecision ? {type:{status:submittedType ? 'observed' : pendingCount ? 'deferred' : 'insufficient',
       ...(typeDecision.evidence ? {evidence:typeDecision.evidence} : {}),detail:typeDecision.reason}} : null
-    const introduction=!notes ? [
-      anchor?.text ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.` : null,
-      `이번에는 ${observationStepGuidance[activeType] ?? target.goal}`
-    ].filter(Boolean).join('\n\n') : ''
+    const firstPrompt=!notes && !previous
+    const repeatsMethod=firstPrompt && anchor?.types?.includes(activeType)
+    const introduction=!notes && anchor?.text ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.` : ''
     let feedback=''
     const fallback = {
       measurement:'직접 본 특징을 자신의 말로 한 문장에 적어 볼까요?',
@@ -787,7 +786,15 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       ? '앞서 고른 두 장면에서 직접 확인한 차이나 공통점 한 가지를, 다른 사람도 확인할 수 있게 관찰 문장으로 적어 볼까요?'
       : ''
     let nextGoalSupport=''
-    const fixedQuestion=comparisonQuestion || sceneQuestion || scopeQuestion
+    const firstQuestion=firstPrompt && nextTypeStep
+      ? sceneQuestion || videoSceneQuestions[nextTypeStep] || scopeQuestion || fallback[type]
+      : ''
+    const wholeVideoQuestion=firstPrompt && media==='video' && nextTypeStep==='전체'
+      ? '대상 전체가 잘 보이는 장면을 골라, 전체에서 직접 본 특징을 한 문장으로 적어 볼까요?'
+      : ''
+    const firstInvitation=firstQuestion
+      ? `${repeatsMethod ? '이번에도' : '이번에는'} ${wholeVideoQuestion || firstQuestion}` : ''
+    const fixedQuestion=comparisonQuestion || firstInvitation || sceneQuestion || scopeQuestion
     const useScopeQuestion=Boolean(fixedQuestion && !quantitativeFallback && !measuredChangeUnclear)
     if (useScopeQuestion) question=fixedQuestion
     let questionSource=useScopeQuestion ? 'server_template' : 'server_fallback'
@@ -803,7 +810,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           universityGuidance,coachingGuidance,
           '서버가 확정한 결과와 nextGoal을 바꾸지 않는다. feedback은 학생 문장을 되풀이하는 대신 무엇을 잘 관찰했는지와 왜 도움이 되는지를 짧게 설명한다. 목표가 바뀌면 다음 질문의 목적을 자연스럽게 이어 준다.',
           '목표 전환 안내가 있는 차례에는 feedback에 완료한 관찰에서 잘한 점만 짧게 쓴다. 보완할 점이 필요하면 nextGoalSupport에 다음 목표와 관련된 한 문장으로 적는다. 아직 충족하지 않은 점을 완료 피드백에 섞지 않는다. 전환이 없거나 보완 설명이 필요 없으면 nextGoalSupport는 빈 문자열이다. 발문에는 행동 하나만 요청하고, 학생이 살필 개체·부위·특징을 대신 선택하지 않는다.',
-          '첫 안내에서는 서버가 자유 관찰 원문과 이번 관찰 유형을 먼저 보여 준다. feedback은 전달받은 anchor에서 학생이 무엇을 살폈는지 짧게 연결한다. anchor가 없으면 기록을 지어내거나 이번 관찰 유형 안내를 반복하지 않는다. 학생에게 보내는 feedback과 question에서는 유형 이름 대신 직접 할 행동을 쉬운 말로 설명한다.',
+          '첫 안내에서는 서버가 자유 관찰 원문을 먼저 보여 준다. repeatsMethod가 참이면 feedback에서 학생이 이미 사용한 관찰 방법을 anchor를 바탕으로 쉬운 말 한 문장으로 짚는다. 거짓이면 anchor에서 실제로 한 관찰을 짧게 인정하되 같은 방법을 이미 사용했다고 단정하지 않는다. anchor가 없으면 feedback은 빈 문자열로 둔다. 원문을 그대로 반복하거나 발문을 앞서 말하지 않는다. 학생에게 보내는 글에는 유형 이름 대신 직접 할 행동을 쉬운 말로 설명한다.',
           'sceneEvidence에서 확인된 화면상 측정값은 그 자체로 객관도 근거가 된다. 확인된 측정 위치나 기준을 다시 쓰게 하지 않는다. 변화가 확인되면 그 결론도 인정한다.',
           'specificGap은 같은 목표를 이어갈 때만 참고한다. 새 목표가 시작됐으면 이미 답한 것을 다시 묻지 않는다. 점수나 내부 판정값을 학생에게 그대로 보여 주지 않는다.',
           '정성 관찰 차례에는 숫자 없이 모습을 말로 설명하는 활동임을 명확히 안내한다. 관찰 문장 작성으로 이어지는 행동은 한 번에 하나만 제안한다. 예시를 그대로 옮기지 않는다.',
@@ -813,7 +820,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           useScopeQuestion ? '서버가 발문을 이미 정했다. question은 빈 문자열로 반환한다. feedback에는 학생의 관찰에서 확인된 점을 인정하거나 현재 유형과의 차이를 설명하는 평서문만 쓴다. 새 부위, 시점, 측정법 또는 관찰 행동을 제안하지 않는다.' : '',
           rule.split('발문 예시:')[0]
         ].filter(Boolean).join('\n'),{subject,type:target.label,media,nextGoal,nextType:nextTypeStep,activeType,activeGoal,
-          notes,transition,anchor:anchor?.text,evidence:questionEvidence,rows:ratings,first,previousQuestion:previous?.question,
+          notes,transition,anchor:anchor?.text,repeatsMethod,evidence:questionEvidence,rows:ratings,first,previousQuestion:previous?.question,
           specificGap:nextGoal===activeGoal && nextTypeStep===activeType ? result.specificGap : null,
           typeDecision,objectivityDecision:goals.objectivity.decision,depthDecision:goals.depth.decision,
           learning,examples},visuals))
@@ -821,7 +828,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         const studentQuestion=coached.question.trim()
         const support=coached.nextGoalSupport?.trim()
         if (transition && nextGoal!=='depth' && support && support.length<=240) nextGoalSupport=support
-        if (studentFeedback && studentFeedback.length<=320) feedback=studentFeedback
+        if ((!firstPrompt || anchor) && studentFeedback && studentFeedback.length<=(firstPrompt ? 120 : 320)) feedback=studentFeedback
         const conciseDepthQuestion=nextGoal!=='depth' || (
           studentQuestion.length<=110 && !/없다면|어렵다면|가려져|라도 좋|해도 좋/u.test(studentQuestion))
         if (!met && !useScopeQuestion && studentQuestion && studentQuestion.length<=260 && conciseDepthQuestion) {
