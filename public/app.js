@@ -322,7 +322,6 @@ function renderGoalProgress(turn) {
 
 }
 
-function renderAgentMessage(agent,turn) {
 function renderSceneRegions(agent,regions=[]) {
   const svgNamespace='http://www.w3.org/2000/svg'
   for (const [second,boxes] of Map.groupBy(regions,region=>region.second)) {
@@ -350,6 +349,7 @@ function renderSceneRegions(agent,regions=[]) {
   }
 }
 
+function renderAgentMessage(agent,turn) {
   const message=append(agent,'div','')
   message.className='turn-message'
   if (state.animateTurn!==turn.id || busy) {
@@ -479,8 +479,8 @@ function renderConversation() {
     append(title,'span',turn.status==='met' ? '🎉' : turn.notes || turn.help ? '💬' : '🔎').setAttribute('aria-hidden','true')
     title.append(turn.help ? '관찰 AI Agent · 질문 답변' : turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     renderAgentMessage(agent,turn)
-    if (turn===completedTurn && state.practices[state.type]?.status==='met') {
     renderSceneRegions(agent,turn.sceneRegions)
+    if (turn===completedTurn && state.practices[state.type]?.status==='met') {
       const nextType=nextPracticeType()
       const allTypesMet=practiceTypeIds.every(id=>state.practices[id]?.status==='met')
       if (nextType) {
