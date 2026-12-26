@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { choosePracticeGoal, createAgent, isRephraseRequest, rephraseObservation, studentVideoText } from '../observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, studentVideoText } from '../observation-agent.js'
 
 test('separates video count classification, verification and the next coaching goal', async () => {
   const requests = []
@@ -225,8 +225,15 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(timeTurn.nextGoal,'objectivity')
   assert.match(timeTurn.question,/앞서 고른 두 장면에서 직접 확인한 차이나 공통점 한 가지/)
   assert.doesNotMatch(timeTurn.question,/뿌리|줄기|콩|화면 속 위치/)
-  assert.ok(timeTurn.text.indexOf(timeTurn.transition)<timeTurn.text.indexOf(timeTurn.nextGoalSupport))
-  assert.ok(timeTurn.text.indexOf(timeTurn.nextGoalSupport)<timeTurn.text.indexOf(timeTurn.question))
+  assert.equal(timeTurn.nextGoalSupport,'')
+  assert.ok(timeTurn.text.indexOf(timeTurn.transition)<timeTurn.text.indexOf(timeTurn.question))
+  const legacyTime={...timeTurn,ratings:[{text:timeRecord.text,objectivity:2}]}
+  const restoredTime=restoreObjectiveBaseline(legacyTime)
+  assert.equal(restoredTime.goals.objectivity.target,3)
+  assert.match(practiceProgressReply('지금 단계는 무엇인가요?',restoredTime),/객관도 2 → 3/)
+  assert.equal(practiceProgressReply('지금 영상은 어떤 단계인가요?',restoredTime),null)
+  assert.match(rephraseObservation({type:'temporal',media:'video',previous:restoredTime}),
+    /앞서 고른 두 장면에서 직접 확인할 수 있는 수치/)
   assert.ok(requests.every(call=>['observation_evaluation','observation_coaching'].includes(call.name)))
 })
 

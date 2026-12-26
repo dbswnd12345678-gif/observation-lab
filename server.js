@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, rephraseObservation, studentVideoText, traceStep } from './observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, studentVideoText, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
@@ -219,6 +219,7 @@ function learnerSummary(text='') {
   return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
 }
 function publicPractice(id,output,input) {
+  output=restoreObjectiveBaseline(output)
   const studentText=input.media==='video' ? studentVideoText : text=>text
   if (input.help) return {id,help:input.help,text:studentText(output.text),scene:input.scene}
   const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
@@ -638,7 +639,8 @@ createServer(async (req,res) => {
       if (!rephrase && raw.records!==undefined && !suppliedRecords) return send(res,400,{error:'각 관찰 문장에 붙인 장면을 확인해 주세요.'})
       let records = attachCurrentScene(entry,suppliedRecords,practiceNotes,sceneSecond)
       const latest = parsedPractice(readType.get(student,session.id,type))
-      const last = latest?.output.guideVersion===practiceGuideVersion ? latest : null
+      const last = latest?.output.guideVersion===practiceGuideVersion
+        ? {...latest,output:restoreObjectiveBaseline(latest.output)} : null
       const usesTime = type==='time' || type==='temporal'
       if (Object.hasOwn(raw,'goalChoice')) {
         const output=last && raw.previousId===last.id && !session.finished && !submittedNotes && !help
@@ -658,13 +660,14 @@ createServer(async (req,res) => {
       }
       const id = randomUUID()
       const mode = help ? 'help' : practiceNotes ? 'coach' : 'guide'
-      if (rephrase) {
-        const text=rephraseObservation({type,media,canAttachScenes:!entry.youtubeId,previous:last.output})
+      const progressReply=help && last ? practiceProgressReply(help,last.output) : null
+      if (rephrase || progressReply) {
+        const text=progressReply || rephraseObservation({type,media,canAttachScenes:!entry.youtubeId,previous:last.output})
         const input={activity:session.id,organism:session.organism,practiceType:type,media,help}
         const output={text,origin:'practice',debugTrace:{version:1,requestType:'help',previousId:last.id,
           build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
           steps:[{stage:'response_selection',operation:'rephraseObservation',status:'completed',
-            source:'server_template',reason:'rephrase_requested'}]}}
+            source:'server_template',reason:progressReply ? 'current_goal_requested' : 'rephrase_requested'}]}}
         addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify(output))
         return send(res,200,publicPractice(id,output,input))
       }
@@ -709,7 +712,7 @@ createServer(async (req,res) => {
       try {
         const learning=learningContext(session)
         if (help) {
-          const asksProgress=/(?:진행\s*(?:상황|상태|정도)|어디까지\s*(?:했|왔|진행)|어(?:떤|떠한)\s*(?:상황|단계)|현재\s*목표)/u.test(help)
+          const asksProgress=/(?:진행\s*(?:상황|상태|정도)|어디까지\s*(?:했|왔|진행)|어(?:떤|떠한)\s*(?:상황|단계)|(?:현재|지금)\s*(?:목표|단계))/u.test(help)
           const asksAboutMaterial=/(?:사진|영상|화면|장면|이미지|보이)/u.test(help)
           const includeCurrentMedia=!asksProgress || asksAboutMaterial
           const selected=sceneSecond===null ? null : {a:sceneSecond}
