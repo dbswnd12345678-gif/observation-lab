@@ -20,7 +20,7 @@ test('separates video count classification, verification and the next coaching g
       const types=input.activeType==='시간의존적' ? ['시간의존적'] : input.notes.startsWith('떡잎은') ? ['정성'] : ['정량']
       result = {
         anchor:input.notes ? null : 0,observationFocus:'떡잎',specificGap:null,quantificationBlocked:false,
-        typeEvidence:input.notes && input.notes!==monarchDepth && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
+        typeEvidence:input.notes && input.notes!==monarchDepth && !input.notes.includes('180px') && !input.notes.startsWith('번데기') ? [0] : [],typeDetail:'',
         ratings:input.notes ? [{index:0,types,objectivity:input.activeGoal==='objectivity' ? (input.notes.startsWith('떡잎은') ? 2 : 3) : null,depth:verifiedDepth ? 2 : null}] : [],
         highlights:input.notes===wingNote ? [
           {index:0,quote:'주황색 무늬',kind:'observed',explanation:'날개에서 주황색 무늬가 보여요.'},
@@ -173,6 +173,19 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(partialCount.goals.objectivity.decision.status,'met')
   assert.match(partialCount.feedback,/굵은 뿌리가 하나/)
   assert.match(partialCount.nextGoalSupport,/잔뿌리가 7개 이상.*확인하기 어려워요/)
+  const singleFrame='번데기 껍질은 180px, 성충의 더듬이는 92 px이다.'
+  const temporalPrevious={...withBaseline,typeProgress:{시간독립적:{text:'껍질이 보인다.'},시간의존적:{text:'성충이 껍질 밖으로 나왔다.'}}}
+  const oneFrame=(measurementStatus,status)=>agent.practice({...base,type:'temporal',
+    notes:singleFrame,previous:temporalPrevious,rows:[{text:singleFrame,seconds:[120]}],
+    sceneEvidence:[{index:0,text:singleFrame,seconds:[120],status,measurementStatus}]})
+  const singleFrameAchieved=await oneFrame('supported','supported')
+  assert.equal(singleFrameAchieved.goals.objectivity.decision.status,'met')
+  assert.equal(singleFrameAchieved.nextGoal,'depth')
+  assert.match(singleFrameAchieved.feedback,/측정값을 기록해/)
+  assert.equal((await oneFrame('unclear','unclear')).goals.objectivity.decision.status,'deferred')
+  const countingHelp=await agent.help({help:'성충에서 세기 어려운 것 같아요',latestAttempt:{nextGoal:'objectivity'}})
+  assert.match(countingHelp.text,/자로 잴 수 있는 부분을 직접 골라/)
+  assert.doesNotMatch(countingHelp.text,/번데기|몇 배|2분/)
   const approximate = await submit('잎의 노란 부분은 대략 삼분의 이 정도다.',quantitative,'unclear')
   assert.match(approximate.question,/대략적인 비율을 관찰 문장으로/)
   assert.doesNotMatch(approximate.text,/확인하기 어려운 이유를.*적어/)

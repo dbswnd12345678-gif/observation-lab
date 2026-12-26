@@ -730,7 +730,7 @@ createServer(async (req,res) => {
             },
             images=>({imageCount:images.length,includeCurrentMedia,previousMeasurementImages:attemptImages.length}))
           input.visualEvidence=visuals.map(item=>item.label)
-          const output=await agent.help({subject:entry.title,type,media,help,first:session.first,scene:includeCurrentMedia ? scene : undefined,visuals,learning,
+          const output=await agent.help({subject:entry.title,type,media,canAttachScenes:!entry.youtubeId,help,first:session.first,scene:includeCurrentMedia ? scene : undefined,visuals,learning,
             goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,latestAttempt,trace})
           addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,debugTrace}))
           return send(res,200,publicPractice(id,output,input))
