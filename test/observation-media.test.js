@@ -14,6 +14,11 @@ test('video timelines fit the image budget and stay within chapter boundaries', 
   assert.equal(jpeg.status,0)
   assert.equal(jpeg.stdout.trim(),'1024x1024')
 
+  const [reference,context]=await observationTimeline('monarch-life',[71],{includeSingleFrame:true})
+  assert.equal(reference.second,71)
+  assert.match(reference.label,/관찰 영상 71초/)
+  assert.equal(context.label,single.label)
+
   const pair=await observationTimeline('monarch-life',[69,65])
   assert.equal(pair.length,3)
   assert.match(pair[0].label,/65초/)

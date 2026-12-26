@@ -171,14 +171,15 @@ function firstComparisonScenes(entry,records,first) {
     }
   }
 }
-async function checkAttachedScenes(organism,records,measurements=[]) {
+async function checkAttachedScenes(organism,records,measurements=[],includePhoto=false) {
   if (!records) return undefined
   const entry = organisms[organism]
-  if (entry.media!=='video' || entry.youtubeId) return undefined
+  const photo=entry.media!=='video'
+  if (entry.youtubeId || (photo && !includePhoto)) return undefined
   const findings = records.map(({text,seconds,automaticScene},index)=>({index,text,seconds,automaticScene,status:seconds.length ? 'unavailable' : 'unattached',detail:''}))
   if (!agent) return findings
   const groups = []
-  for (const row of findings.filter(row=>row.seconds.length)) {
+  for (const row of findings.filter(row=>photo || row.seconds.length)) {
     const seconds=[...row.seconds].sort((a,b)=>a-b)
     const key=seconds.join(',')
     const existing=groups.find(group=>group.key===key && group.rows.length<6)
@@ -188,7 +189,7 @@ async function checkAttachedScenes(organism,records,measurements=[]) {
   for (let offset=0;offset<groups.length;offset+=3) {
     await Promise.all(groups.slice(offset,offset+3).map(async group=>{
       try {
-        const images = await observationTimeline(organism,group.seconds)
+        const images = photo ? await observationMedia(organism,entry.media) : await observationTimeline(organism,group.seconds,{includeSingleFrame:true})
         const matching = measurements.filter(image=>group.seconds.includes(image.second))
         const items = group.rows.map(({index,text,seconds})=>({index,text,seconds}))
         const reviewed = await agent.reviewScenes(entry.title,items,[...images,...matching])
@@ -205,6 +206,11 @@ async function checkAttachedScenes(organism,records,measurements=[]) {
             if (countClaims.length) row.countClaims=countClaims
             if (row.status==='supported' && countClaims.some(claim=>claim.status==='unclear')) row.status='unclear'
             row.detail=item.detail.trim().slice(0,350)
+            row.regions=(item.regions ?? []).filter(({second,x,y,width,height})=>
+              (photo ? second===null : row.seconds.includes(second) && images.some(image=>image.second===second)) &&
+              [x,y,width,height].every(Number.isFinite) && x>=0 && y>=0 &&
+              width>0 && height>0 && x+width<=100 && y+height<=100
+            ).slice(0,2)
           }
         }
       } catch (error) {
@@ -258,7 +264,9 @@ function publicPractice(id,output,input) {
       const goal=output.goals?.[axis]
       return [axis,{from:goal?.baseline?.score ?? null,to:goal?.target ?? null,reached:goal?.achieved?.score ?? null}]
     })),canContinue:output.canContinue===true,notes:input.notes,parts:input.parts,
-    scene:input.scene,records:input.records,observationFeedback}
+    scene:input.scene,records:input.records,observationFeedback,
+    sceneRegions:input.notes ? (output.sceneChecks ?? []).flatMap(check=>
+      check.regions ?? []) : undefined}
 }
 function publicReport(report,first,later=[]) {
   const publicRating=({text,objectivity,depth,types})=>({text,objectivity:objectivity ?? null,depth:depth ?? null,types:types ?? []})
@@ -450,7 +458,7 @@ createServer(async (req,res) => {
       }
       const data = readFileSync(url)
       if (path === '/') studentId(req,res)
-      if (['/','/instructor','/agent-logs','/instructor.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
+      if (['/','/instructor','/agent-logs','/instructor.js','/app.js','/style.css'].includes(path)) res.setHeader('Cache-Control','no-cache')
       res.writeHead(200,{'Content-Type':type,'Content-Length':data.length})
       return res.end(data)
     } catch { return send(res,404,{error:'파일을 찾을 수 없습니다.'}) }
@@ -744,7 +752,7 @@ createServer(async (req,res) => {
         const previewMarks = firstComparison
           ? {a:firstComparison.seconds[0],b:firstComparison.seconds[1]} : marks
         const [sceneChecks,visuals,firstRatings] = await Promise.all([
-          traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,records,measured),
+          traceStep(trace,'scene_check','checkAttachedScenes',()=>checkAttachedScenes(session.organism,assessmentNotes ? rowsFor(records,assessmentNotes) : records,measured,true),
             checks=>({scenes:checks?.map(({index,seconds,automaticScene,status,measurementStatus,changeStatus,countClaims})=>({index,seconds,automaticScene,status,measurementStatus,changeStatus,countClaims}))})),
           traceStep(trace,'media','observationMedia',async ()=>{
             if (mode==='guide' && media==='video') return []
@@ -778,7 +786,7 @@ createServer(async (req,res) => {
           : []
         const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
           notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
-          sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
+          sceneEvidence:media==='video' ? sceneChecks : undefined,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,extraObjectivity:last.output.extraObjectivity,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,

@@ -70,7 +70,7 @@ async function contactSheet(organism,times,context) {
     bytes,detail:'high'}
 }
 
-export async function observationTimeline(organism,selected) {
+export async function observationTimeline(organism,selected,{includeSingleFrame=false}={}) {
   const entry=organisms[organism]
   const [first,second]=[...new Set(selected)].sort((a,b)=>a-b)
   if (first===undefined) return []
@@ -88,7 +88,8 @@ export async function observationTimeline(organism,selected) {
   const next=chapter ? entry.chapters[entry.chapters.indexOf(chapter)+1]?.start : undefined
   const end=Math.min(entry.maxSecond,next===undefined ? entry.maxSecond : next-1)
   const times=[-2,-1,0,1].map(offset=>Math.min(end,Math.max(start,first+offset)))
-  return [await contactSheet(organism,times,`기준 ${first}초 전후${chapter ? ` · ${chapter.title}` : ''}`)]
+  return Promise.all([...(includeSingleFrame ? [observationFrame(organism,first)] : []),
+    contactSheet(organism,times,`기준 ${first}초 전후${chapter ? ` · ${chapter.title}` : ''}`)])
 }
 
 export async function observationMedia(organism,media,marks,sceneSecond) {
@@ -111,5 +112,5 @@ export async function observationFrame(organism,time) {
   const bytes=await cachedImage(`frame:${organism}:${sampled}`,[
     ...videoInput(organism,sampled),'-vf',"scale='min(768,iw)':-2"
   ])
-  return {label:`관찰 영상 ${label}${chapterLabel}`,bytes,detail:'high'}
+  return {second:time,label:`관찰 영상 ${label}${chapterLabel}`,bytes,detail:'high'}
 }

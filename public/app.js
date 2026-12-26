@@ -323,6 +323,33 @@ function renderGoalProgress(turn) {
 }
 
 function renderAgentMessage(agent,turn) {
+function renderSceneRegions(agent,regions=[]) {
+  const svgNamespace='http://www.w3.org/2000/svg'
+  for (const [second,boxes] of Map.groupBy(regions,region=>region.second)) {
+    const figure=append(agent,'figure','')
+    figure.className='scene-grounding'
+    const frame=append(figure,'div','')
+    frame.className='scene-grounding-frame'
+    const image=append(frame,'img','')
+    image.alt='AI가 확인한 위치가 표시된 관찰 장면'
+    image.loading='lazy'
+    image.addEventListener('error',()=>figure.remove())
+    const overlay=document.createElementNS(svgNamespace,'svg')
+    overlay.setAttribute('viewBox','0 0 100 100')
+    overlay.setAttribute('preserveAspectRatio','none')
+    overlay.setAttribute('aria-hidden','true')
+    for (const {x,y,width,height} of boxes) {
+      const rect=document.createElementNS(svgNamespace,'rect')
+      for (const [name,value] of Object.entries({x,y,width,height})) rect.setAttribute(name,value)
+      overlay.append(rect)
+    }
+    frame.append(overlay)
+    image.src=second===null ? `/${organism}.jpg` : '/api/scene-frame?'+new URLSearchParams({organism,second})
+    const time=second===null ? '' : ` · ${Math.floor(second/60)}분 ${String(second%60).padStart(2,'0')}초`
+    append(figure,'figcaption',`AI가 확인한 부근${time}`)
+  }
+}
+
   const message=append(agent,'div','')
   message.className='turn-message'
   if (state.animateTurn!==turn.id || busy) {
@@ -453,6 +480,7 @@ function renderConversation() {
     title.append(turn.help ? '관찰 AI Agent · 질문 답변' : turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
     renderAgentMessage(agent,turn)
     if (turn===completedTurn && state.practices[state.type]?.status==='met') {
+    renderSceneRegions(agent,turn.sceneRegions)
       const nextType=nextPracticeType()
       const allTypesMet=practiceTypeIds.every(id=>state.practices[id]?.status==='met')
       if (nextType) {

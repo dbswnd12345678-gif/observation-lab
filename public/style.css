@@ -236,3 +236,34 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .observation-highlight-detail{margin:.5em 0;padding:.4em .65em;background:#fff;border-radius:6px}
 .observation-highlight-legend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .observation-highlight-legend small{border-radius:4px;padding:2px 6px}
+
+.scene-grounding {
+  margin: .75rem 0 0;
+}
+.scene-grounding-frame {
+  position: relative;
+}
+.scene-grounding-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .5rem;
+}
+.scene-grounding-frame svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene-grounding-frame rect {
+  fill: #fce36b;
+  fill-opacity: .2;
+  stroke: #ffdf57;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+.scene-grounding figcaption {
+  margin-top: .25rem;
+  font-size: .875rem;
+}
