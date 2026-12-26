@@ -221,7 +221,7 @@ test('separates video count classification, verification and the next coaching g
   const unclearDepth=await monarchDepthTurn('unclear')
   assert.equal(unclearDepth.goals.depth.decision.status,'deferred')
   assert.match(unclearDepth.question,/더 잘 보이는 부분에서 특징 하나를 골라.*한 문장에 함께/)
-  assert.equal(achieved.question,'앞서 기록한 특징들을 다시 살펴보고, 그 특징과 더 자세히 확인한 점을 한 문장에 함께 적어 볼까요?')
+  assert.equal(achieved.question,'직접 본 특징 하나를 골라, 그 특징에 대해 구체적으로 확인한 모습까지 한 문장에 함께 적어 볼까요?')
   const wing=await agent.practice({...base,notes:wingNote,previous:depthGoal,rows:[{text:wingNote,seconds:[110]}],
     sceneEvidence:[{index:0,text:wingNote,status:'unclear',seconds:[110],
       detail:'주황색 무늬는 보이지만 날개가 접혀 있어 안쪽 면인지는 확인하기 어렵습니다.'}]})
