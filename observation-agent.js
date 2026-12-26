@@ -101,7 +101,7 @@ export function isRephraseRequest(text) {
     .test(text.replace(/\s+/g,''))
 }
 
-const revisitDepthQuestion='방금 기록한 특징을 다시 살펴보고, 그 특징과 더 자세히 확인한 점을 한 문장에 함께 적어 볼까요?'
+const revisitDepthQuestion='앞서 기록한 특징들을 다시 살펴보고, 그 특징과 더 자세히 확인한 점을 한 문장에 함께 적어 볼까요?'
 const newDepthQuestion='이번에는 더 잘 보이는 부분에서 특징 하나를 골라 볼까요? 그 특징을 살펴보고, 처음 본 모습과 더 자세히 확인한 점을 한 문장에 함께 적어 보세요.'
 
 export function choosePracticeGoal(previous,choice) {
