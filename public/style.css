@@ -369,5 +369,20 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   .observation-workspace .media-card>:is(#photo,#video,#youtube-video){
     max-height:clamp(11rem,calc(100cqh - 13rem),530px);
   }
-  .observation-workspace #observation-pane{height:100%;scrollbar-gutter:stable}
+  .observation-workspace .lesson-shell{grid-template-columns:245px minmax(0,1fr)}
+  .observation-workspace #activity-layout{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+  .observation-workspace #observation-pane{
+    height:100%;
+    scrollbar-gutter:stable;
+    font-size:.95rem;
+    line-height:1.48;
+    padding:16px;
+  }
+  .observation-workspace #practice-history .coach-card{
+    margin-inline-end:8px;
+    padding:10px 12px;
+  }
+  .observation-workspace .coach-card h4{margin:10px 0 4px}
+  .observation-workspace .coach-card p{margin-bottom:8px}
+  .observation-workspace .scene-grounding{max-width:17rem;margin-block:8px}
 }
