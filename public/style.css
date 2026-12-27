@@ -35,11 +35,18 @@ pre{white-space:pre-wrap;font:inherit;margin:8px 0}
 #teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #teacher-status{margin:10px 0 0}
 footer{text-align:center;padding:18px;color:#52615a;border-top:1px solid var(--border);font-size:.85rem}
+.student-page{
+  background:#f7f3fb;
+  --green:#50358b;
+  --border:#e4daf0;
+}
+.student-page header,.student-page footer{background:#fcfaff}
+.student-page .brand-icon,.student-page .login-link:hover{background:#eee6f8}
 @media(max-width:760px){.layout{grid-template-columns:1fr}nav button{font-size:.8rem;padding:7px 4px}main{padding-top:24px}}
 nav button{min-height:44px;text-align:left}
 nav button:disabled{cursor:default}
 blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px solid #467252;border-radius:0 8px 8px 0}
-#first-review{padding:8px 10px;background:#f3f7f0}
+#first-review{padding:8px 10px;border-radius:8px;background:#faf6fd;color:#352052}
 #time-marks{margin-top:10px}
 @media(min-width:1001px){.media-column{position:sticky;top:16px}}
 
@@ -161,7 +168,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .report-quotes{white-space:pre-line}
 
 
-.goal-notice{margin:12px 0;padding:13px 16px;border:1px solid #8bb79a;border-left:5px solid #2a6448;border-radius:12px;background:#e0f0e5;color:#163e2f;overflow-wrap:anywhere}
+.goal-notice{margin:12px 0;padding:13px 16px;border:1px solid #cec0e9;border-left:5px solid #7254a5;border-radius:12px;background:#ece3fa;color:#352052;overflow-wrap:anywhere}
 .goal-notice h3{margin:0;font-size:1.05rem}
 .goal-notice p{margin:6px 0 0}
 .practice-actions,.student-access-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -310,6 +317,15 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .lesson-shell .media-card,.lesson-shell .worksheet{
   box-shadow:0 4px 16px #4c2a7610;
 }
+.lesson-shell .lesson-sidebar nav button{background:transparent;border-color:transparent}
+.lesson-shell .lesson-sidebar nav button:not([aria-current]):not(:disabled):hover{background:#e8ddf6}
+.lesson-shell .lesson-sidebar nav button[aria-current]{background:var(--green);color:#fff}
+.media-sources{margin:8px 15px 12px;font-size:.82rem;color:#56446e}
+.media-sources summary{cursor:pointer;width:fit-content}
+.media-sources .credit{padding:6px 0 0}
+.media-sources ul.credit{padding-inline-start:1.25em}
+.measurement-card{border-top:1px solid var(--border)}
+.lesson-shell .practice-progress{background:transparent;border:0;padding:0 2px}
 .measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
 .conversation-heading{color:#352052;margin-bottom:5px}
 .conversation-type{font-size:.9rem;font-weight:700}
@@ -329,7 +345,13 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   border-radius:16px 3px 16px 16px;
   background:#fce9dd;
 }
-#practice-history .goal-notice{margin:0}
+#practice-history .goal-notice{margin:0;padding:8px 12px;border:0;border-left:3px solid #7254a5;border-radius:4px}
+#practice-history .observation-highlight-detail{
+  padding:0 0 0 10px;
+  border-radius:0;
+  border-left:2px solid #b6a1d5;
+  background:transparent;
+}
 #practice-composer{background:#faf6fd;border-radius:14px}
 #practice-composer .practice-actions>button{flex:1 1 9rem}
 #practice-composer>button[type=submit]{width:100%}

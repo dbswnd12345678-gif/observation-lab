@@ -897,7 +897,7 @@ async function selectOrganism(id) {
   el('current-topic').textContent=entry.title
   el('media-credit').textContent=entry.credit
   el('media-credit').href=entry.source
-  el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))
+  el('first-record-details').open=true
   loadEntries('first',state.firstRecords ?? state.first)
   fillPracticeFields(state.type)
   showMaterial(id,entry)
@@ -915,7 +915,7 @@ el('next').onclick=()=> {
       Object.assign(state,await api('/api/start',{first,organism,...observationSubmission('first'),sceneSecond:activeVideoSecond()}))
       learner.activities[organism]={id:state.id,finished:false}
       state.unlocked = 2
-      el('first-record-details').open=Boolean(state.firstSceneChecks?.some(check=>check.seconds.length))
+      el('first-record-details').open=true
       await enterPractice(firstType)
     })
   }
