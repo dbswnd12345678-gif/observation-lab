@@ -456,14 +456,6 @@ function renderObservationFeedback(panel,turn) {
 
 function renderConversation() {
   const panel=el('practice-history')
-  const scroll=el('practice-scroll')
-  const previousTop=scroll.scrollTop
-  const wasAtBottom=scroll.scrollHeight-scroll.clientHeight-previousTop<=24
-  const latest=state.practiceHistory[state.type]?.at(-1)?.id ?? ''
-  const changedThread=panel.dataset.thread!==`${organism}:${state.type}`
-  const newTurn=panel.dataset.latest!==latest
-  panel.dataset.thread=`${organism}:${state.type}`
-  panel.dataset.latest=latest
   panel.replaceChildren()
   let attempt=0
   const shownGoals=new Set()
@@ -527,8 +519,6 @@ function renderConversation() {
     }
   }
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
-  scroll.scrollTop=changedThread || newTurn || state.pendingObservation || wasAtBottom
-    ? scroll.scrollHeight : previousTop
 }
 
 function renderReport() {
@@ -725,22 +715,8 @@ function render() {
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
   }
-  const stageSummary=el('lesson-stage-summary')
-  stageSummary.hidden=!state.id
-  stageSummary.replaceChildren()
-  if (state.id) {
-    for (const id of practiceTypeIds) {
-      const completed=state.practices[id]?.status==='met'
-      const current=state.step===2 && id===state.type
-      const label=observationTypes[id].label.replace(/,\s*/g,'·')
-      const marker=append(stageSummary,'li',completed ? `✓ ${label}` : label)
-      if (completed) {
-        marker.dataset.completed='true'
-        marker.setAttribute('aria-label',`${label} 완료`)
-      }
-      if (current) marker.setAttribute('aria-current','true')
-    }
-  }
+  document.body.classList.toggle('observation-workspace',state.step===2)
+  el('page-scroll-controls').hidden=state.step!==2
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
@@ -910,6 +886,17 @@ async function selectOrganism(id) {
   showMaterial(id,entry)
 }
 
+function moveToObservationEdge(bottom) {
+  const pane=el('observation-pane')
+  if (getComputedStyle(pane).overflowY==='auto') {
+    pane.scrollTop=bottom ? pane.scrollHeight : 0
+  } else {
+    window.scrollTo({top:bottom ? document.documentElement.scrollHeight : 0})
+  }
+}
+
+el('page-scroll-top').onclick=()=>moveToObservationEdge(false)
+el('page-scroll-bottom').onclick=()=>moveToObservationEdge(true)
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 el('first-add').onclick=()=>addEntry('first').focus()
