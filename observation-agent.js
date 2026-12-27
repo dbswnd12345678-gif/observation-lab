@@ -983,7 +983,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const changeByPair=new Map()
     for (const {goals} of latestByType) {
       for (const [axis,goal] of Object.entries(goals ?? {})) {
-        if (!goal.achieved || goal.achieved.score<=goal.baseline.score) continue
+        if (!goal.baseline || !goal.achieved || goal.achieved.score<=goal.baseline.score) continue
         const before=goal.baseline.text
         const after=goal.achieved.text
         const key=JSON.stringify([before,after])
