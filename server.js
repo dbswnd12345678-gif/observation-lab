@@ -236,12 +236,15 @@ function publicPractice(id,output,input) {
   const [opening,...details]=(output.text ?? '').split(/\n+/)
   const previousQuestion=[opening,...details].flatMap(line=>line.match(/[^.!?？]+[?？]/g) ?? [])
     .map(line=>line.trim().replace(/^(객관도|관찰 수준)\s*·\s*/, '')).filter(line=>!diagnosisText.test(line)).at(-1)
-  const feedback=output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
-  const question=input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage && !output.typeProgress
+  const independentDepth=Boolean(input.notes && output.nextGoal==='depth' && !output.goals?.depth?.achieved)
+  const feedback=independentDepth ? '직접 본 특징을 기록했어요.' : output.feedback ?? (/^자유 관찰 · “.*”$/.test(opening) ? opening : learnerSummary(opening.replace(/[^.!?？]+[?？]/g,'')))
+  const question=independentDepth
+    ? '직접 본 특징 하나를 골라, 그 특징에 대해 구체적으로 확인한 모습까지 한 문장에 함께 적어 볼까요?'
+    : input.practiceType==='part' && output.status==='ready' && !output.spatialCoverage && !output.typeProgress
     ? '전체 모습이나 더 살펴보고 싶은 한 부분을 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?'
     : learnerSummary(output.question ?? previousQuestion ?? '')
   const text=[output.introduction,/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
-    output.transition && output.nextGoalSupport ? learnerSummary(output.nextGoalSupport) : null,
+    !independentDepth && output.transition && output.nextGoalSupport ? learnerSummary(output.nextGoalSupport) : null,
     output.status==='met' ? output.goals?.depth?.decision?.status==='met'
       ? '관찰 수준 목표를 달성했어요.' : '이 유형의 관찰 목표를 모두 달성했어요.'
       : output.nextGoal==='choice' ? null : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
@@ -251,10 +254,16 @@ function publicPractice(id,output,input) {
     return achieved?.text ? [[axis,{text:achieved.text,summary:studentText(learnerSummary(achieved.summary))}]] : []
   }))
   const observationFeedback=input.notes ? {
-    highlights:output.highlights?.map(spans=>spans.map(span=>({...span,explanation:studentText(span.explanation)}))),
+    highlights:output.highlights?.map(spans=>spans.map(span=>({...span,explanation:independentDepth ? ({
+      observed:'이 표현은 장면에서 확인할 수 있어요.',
+      vague:'무엇을 보았는지 이 표현만으로는 구분하기 어려워요.',
+      inference:'이 표현에는 직접 보이는 모습에 대한 해석이 들어 있어요.',
+      unverified:'이 표현은 지금 장면에서 확실히 확인하기 어려워요.',
+      contradicted:'이 표현은 장면에서 확인한 내용과 달라요.'
+    }[span.kind] ?? '') : studentText(span.explanation)}))),
     sceneLimits:Object.fromEntries((output.sceneChecks ?? [])
       .filter(check=>['unclear','needs-scenes'].includes(check.status))
-      .map(check=>[check.index,studentText(check.detail?.trim()) || (check.status==='needs-scenes'
+      .map(check=>[check.index,(!independentDepth && studentText(check.detail?.trim())) || (check.status==='needs-scenes'
         ? '다른 시점의 장면이 있어야 변화를 확인할 수 있어요.'
         : '이 장면에서는 기록한 내용을 확실히 구분하기 어려워요.')]))
   } : undefined

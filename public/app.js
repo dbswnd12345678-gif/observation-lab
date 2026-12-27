@@ -748,7 +748,7 @@ function render() {
   el('next-topic').disabled=busy
   el('topics-complete').hidden=!state.finished || topicAvailable
   el('download').hidden=!state.report
-  el('back').hidden=state.step===0 || state.step===3
+  el('back').hidden=state.step!==1
   const nextType = state.step===2 ? nextPracticeType() : null
   const mayDefer=state.step===2 && !state.finished && turn?.canContinue
   el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
