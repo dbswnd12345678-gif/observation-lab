@@ -204,7 +204,7 @@ async function checkAttachedScenes(organism,records,measurements=[],includePhoto
             }
             const countClaims=(item.countClaims ?? []).filter(claim=>claim.text.trim() && row.text.includes(claim.text))
             if (countClaims.length) row.countClaims=countClaims
-            if (row.status==='supported' && countClaims.some(claim=>claim.status==='unclear')) row.status='unclear'
+            if (row.status==='supported' && countClaims.some(claim=>['unclear','contradicted'].includes(claim.status))) row.status='unclear'
             row.detail=item.detail.trim().slice(0,350)
             row.regions=(item.regions ?? []).filter(({second,x,y,width,height})=>
               (photo ? second===null : row.seconds.includes(second) && images.some(image=>image.second===second)) &&
@@ -786,7 +786,7 @@ createServer(async (req,res) => {
           : []
         const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
           notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
-          sceneEvidence:media==='video' ? sceneChecks : undefined,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
+          sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
           previous:last ? {text:last.output.text,question:last.output.question,notes:last.input.notes,goals:last.output.goals,extraObjectivity:last.output.extraObjectivity,
             typeAchievement:last.output.typeAchievement,typeProgress:last.output.typeProgress,assessment:last.output.assessment,

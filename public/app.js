@@ -378,7 +378,7 @@ function renderAgentMessage(agent,turn) {
   if (characters.length) requestAnimationFrame(showCharacters)
 }
 
-const highlightLabels={observed:'직접 본 사실',vague:'더 구체화할 표현',inference:'추론·예상',unverified:'장면에서 확인 어려움'}
+const highlightLabels={observed:'직접 본 사실',vague:'더 구체화할 표현',inference:'추론·예상',unverified:'장면에서 확인 어려움',contradicted:'장면과 다름'}
 
 function renderStudentObservation(panel,turn,attempt) {
   const student=append(panel,'section','')
