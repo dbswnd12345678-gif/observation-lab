@@ -385,13 +385,29 @@ function renderStudentObservation(panel,turn,attempt) {
   student.className='student-turn'
   append(student,'h3',`나의 관찰 · ${attempt}번째 제출`)
   const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
+  for (const {text} of rows) append(student,'p',text)
+}
+
+function renderObservationFeedback(panel,turn) {
+  if (!turn.notes || turn.help) return
+  const feedback=turn.observationFeedback
+  const rows=turn.records ?? turn.notes.split('\n').map(text=>({text,seconds:[]}))
+  const paragraphs=new Set((turn.text ?? '').split('\n').map(text=>text.trim()))
+  const details=rows.map((row,index)=>({
+    row,index,
+    spans:feedback?.highlights?.[index] ?? [],
+    sceneLimit:feedback?.sceneLimits?.[index]?.trim()
+  }))
+  if (!details.length) return
+
+  const review=append(panel,'section','')
+  append(review,'h4','문장 피드백')
   const usedKinds=new Set()
-  for (const [index,row] of rows.entries()) {
+  for (const {row,index,spans,sceneLimit} of details) {
     const label=turn.parts ? (index===0 ? '전체 · ' : '부분 · ') : ''
-    const sentence=append(student,'p',label)
+    const sentence=append(review,'p',label)
     let offset=0
     const buttons=[]
-    const spans=turn.observationFeedback?.highlights?.[index] ?? []
     for (const {start,end,quote,kind,explanation} of spans) {
       if (!highlightLabels[kind] || start<offset || !quote || end<=start || row.text.slice(start,end)!==quote) continue
       sentence.append(row.text.slice(offset,start))
@@ -405,9 +421,9 @@ function renderStudentObservation(panel,turn,attempt) {
       offset=end
     }
     sentence.append(row.text.slice(offset))
-    if (row.seconds?.length) append(student,'small',row.seconds.map(sceneLabel).join(' · '))
+    if (row.seconds?.length) append(review,'small',row.seconds.map(sceneLabel).join(' · '))
     if (buttons.length) {
-      const detail=append(student,'p','')
+      const detail=append(review,'p','')
       detail.className='observation-highlight-detail'
       detail.hidden=true
       detail.setAttribute('role','status')
@@ -419,14 +435,14 @@ function renderStudentObservation(panel,turn,attempt) {
           detail.hidden=!open
         }
       }
+      buttons[0].marker.onclick()
     }
-    const sceneLimit=turn.observationFeedback?.sceneLimits?.[index]
-    if (sceneLimit) {
-      append(student,'p',`장면 확인 · ${sceneLimit}`).className='observation-highlight-detail'
+    if (sceneLimit && !paragraphs.has(sceneLimit)) {
+      append(review,'p',`장면 확인 · ${sceneLimit}`).className='observation-highlight-detail'
     }
   }
   if (usedKinds.size) {
-    const legend=append(student,'div','')
+    const legend=append(review,'div','')
     legend.className='observation-highlight-legend'
     for (const kind of usedKinds) append(legend,'small',highlightLabels[kind]).className=`observation-highlight ${kind}`
   }
@@ -478,8 +494,9 @@ function renderConversation() {
     const title=append(agent,'h3','')
     append(title,'span',turn.status==='met' ? '🎉' : turn.notes || turn.help ? '💬' : '🔎').setAttribute('aria-hidden','true')
     title.append(turn.help ? '관찰 AI Agent · 질문 답변' : turn.notes ? '관찰 AI Agent · 기록 확인' : '관찰 AI Agent · 안내')
-    renderAgentMessage(agent,turn)
+    renderObservationFeedback(agent,turn)
     renderSceneRegions(agent,turn.sceneRegions)
+    renderAgentMessage(agent,turn)
     if (turn===completedTurn && state.practices[state.type]?.status==='met') {
       const nextType=nextPracticeType()
       const allTypesMet=practiceTypeIds.every(id=>state.practices[id]?.status==='met')
