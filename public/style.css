@@ -105,7 +105,6 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 
 .media-column{display:grid;gap:14px}
 .practice-progress{padding:12px;border:1px solid var(--border);border-radius:12px;background:#f6f8f4}
-.practice-progress h3{margin:0 0 9px;font-size:1rem}
 #goal-progress{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #goal-progress>li{display:flex;flex-wrap:wrap;align-items:start;gap:6px;padding:6px;border-top:3px solid #ccd4cd;font-size:.85rem}
 #goal-progress>li[data-state=done]{border-color:#28744d;color:#174732}
@@ -324,7 +323,9 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .media-sources .credit{padding:6px 0 0}
 .media-sources ul.credit{padding-inline-start:1.25em}
 .measurement-card{border-top:1px solid var(--border)}
-.lesson-shell .practice-progress{background:transparent;border:0;padding:0 2px}
+.lesson-shell .practice-progress{margin-top:10px;padding:8px 12px;background:#faf6fd}
+.practice-progress summary{cursor:pointer;font-weight:700;color:var(--green)}
+.practice-progress details[open] #goal-progress{margin-top:8px}
 .measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
 .conversation-heading{color:#352052;margin-bottom:5px}
 #first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}

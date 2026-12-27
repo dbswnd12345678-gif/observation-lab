@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=scrolling-observation-chat">
-<script type="module" src="/app.js?v=scrolling-observation-chat"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=goals-below-composer">
+<script type="module" src="/app.js?v=goals-below-composer"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -42,11 +42,6 @@
 <div class="lesson-content">
 <div class="layout" id="activity-layout">
 <div class="media-column">
-<aside id="practice-progress" class="practice-progress" aria-labelledby="goal-progress-title" hidden>
-<h3 id="goal-progress-title">현재 관찰 목표</h3>
-<ol id="goal-progress" aria-live="polite"></ol>
-<div id="goal-options" class="practice-actions" hidden></div>
-</aside>
 <section class="media-card" aria-label="관찰 자료">
 <div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
@@ -128,6 +123,13 @@
 </div>
 <button id="coach" type="submit">관찰 보내기</button>
 </form>
+<aside id="practice-progress" class="practice-progress" aria-labelledby="goal-progress-title" hidden>
+<details>
+<summary id="goal-progress-title">현재 관찰 목표</summary>
+<ol id="goal-progress" aria-live="polite"></ol>
+</details>
+<div id="goal-options" class="practice-actions" hidden></div>
+</aside>
 </div>
 <div data-panel="3" hidden><h2>AI 관찰 보고서</h2>
 <p id="report-intro">첫 관찰과 유형별 관찰을 비교해 달라진 점을 확인합니다.</p>
@@ -141,5 +143,4 @@
 </div>
 
 </main>
-<footer>실습 기록에는 이름과 연락처를 적지 마세요.</footer>
 </body></html>

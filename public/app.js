@@ -272,6 +272,13 @@ function renderGoalProgress(turn) {
   const achieved=turn?.achievedGoals ?? []
   const goals=['type','objectivity','depth']
   const active=turn?.nextGoal ?? (turn?.status==='met' ? null : goals.find(goal=>!achieved.includes(goal)))
+  const stage=turn?.goalStages?.[active]
+  const range=stage?.from!=null && stage?.to!=null
+    ? stage.from===stage.to ? ` ${stage.to}단계 유지` : ` ${stage.from} → ${stage.to}`
+    : ''
+  const label=active==='choice' ? '다음 목표 선택'
+    : goalNames[active] ? goalNames[active]+range : turn?.status==='met' ? '완료' : ''
+  el('goal-progress-title').textContent=label ? `현재 관찰 목표 · ${label}` : '현재 관찰 목표'
   for (const [index,goal] of goals.entries()) {
     const done=achieved.includes(goal) && !(goal==='objectivity' && turn?.extraObjectivity)
     const current=active===goal
