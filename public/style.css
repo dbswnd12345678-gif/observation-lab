@@ -116,8 +116,9 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
-#practice-history{display:grid;gap:12px;min-width:0;margin:14px 0;max-height:clamp(12rem,48dvh,36rem);overflow-y:auto;scrollbar-gutter:stable;padding-inline-end:6px}
-#practice-history:focus-visible{outline:2px solid #7254a5;outline-offset:3px}
+#practice-history{display:grid;gap:12px;min-width:0;margin:12px 0 0}
+#practice-scroll{min-height:7rem;max-height:48dvh;overflow-y:auto;scrollbar-gutter:stable;padding-inline-end:6px}
+#practice-scroll:focus-visible{outline:2px solid #7254a5;outline-offset:3px}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
 .student-turn p{margin:4px 0;white-space:pre-wrap}
@@ -290,8 +291,23 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   gap:12px 24px;
   flex-wrap:wrap;
 }
-.lesson-heading .intro{flex:1 1 360px;margin:0}
-.lesson-heading h1{font-size:clamp(1.85rem,3vw,2.8rem)}
+.lesson-heading:has(#lesson-stage-summary[hidden]){display:none}
+.student-page header{gap:8px 20px;padding-block:8px;flex-wrap:wrap}
+.student-page #lesson-title{flex:1 1 16rem;min-width:0;margin:0;font-size:clamp(1.1rem,2vw,1.6rem);letter-spacing:-.03em}
+.student-page main{padding-top:16px}
+.lesson-navigation{margin-top:12px}
+.lesson-navigation summary{cursor:pointer;font-weight:700;color:var(--green)}
+.lesson-navigation nav{margin-top:8px}
+.media-card>#photo,.media-card>#video{max-height:min(530px,48dvh)}
+.media-card>#youtube-video{max-height:48dvh}
+@media(min-width:1001px){
+  [data-panel="2"]{display:flex;flex-direction:column;max-height:max(24rem,calc(100dvh - 11rem))}
+  #practice-scroll{flex:1 1 auto}
+  #practice-composer{flex:none}
+}
+@media(max-width:640px){
+  .student-page #lesson-title{order:1;flex-basis:100%}
+}
 #lesson-stage-summary{
   display:flex;
   flex-wrap:wrap;

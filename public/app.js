@@ -456,8 +456,9 @@ function renderObservationFeedback(panel,turn) {
 
 function renderConversation() {
   const panel=el('practice-history')
-  const previousTop=panel.scrollTop
-  const wasAtBottom=panel.scrollHeight-panel.clientHeight-previousTop<=24
+  const scroll=el('practice-scroll')
+  const previousTop=scroll.scrollTop
+  const wasAtBottom=scroll.scrollHeight-scroll.clientHeight-previousTop<=24
   const latest=state.practiceHistory[state.type]?.at(-1)?.id ?? ''
   const changedThread=panel.dataset.thread!==`${organism}:${state.type}`
   const newTurn=panel.dataset.latest!==latest
@@ -526,8 +527,8 @@ function renderConversation() {
     }
   }
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
-  panel.scrollTop=changedThread || newTurn || state.pendingObservation || wasAtBottom
-    ? panel.scrollHeight : previousTop
+  scroll.scrollTop=changedThread || newTurn || state.pendingObservation || wasAtBottom
+    ? scroll.scrollHeight : previousTop
 }
 
 function renderReport() {
@@ -714,6 +715,8 @@ function render() {
     else button.removeAttribute('aria-current')
   })
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
+  el('lesson-step-summary').textContent=state.step===2
+    ? observationTypes[state.type].label : steps[state.step].textContent
   el('organism').disabled = busy
   lockEntries('first',busy || Boolean(state.id))
   const turn = state.practices[state.type]
@@ -1065,6 +1068,7 @@ async function openLearning() {
     el('student-access').hidden=true
     el('teacher-login-link').hidden=true
     el('student-profile').hidden=false
+    el('lesson-title').hidden=false
     el('current-student').textContent=learner.login
     document.querySelector('.lesson-shell').hidden=false
   } finally {busy=false}
