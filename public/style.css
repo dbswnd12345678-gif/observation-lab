@@ -268,3 +268,71 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   margin-top: .25rem;
   font-size: .875rem;
 }
+
+.lesson-shell{
+  --green:#50358b;
+  --border:#ded3f0;
+  column-gap:clamp(14px,2vw,28px);
+  row-gap:18px;
+}
+.lesson-heading{
+  grid-column:1/-1;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:12px 24px;
+  flex-wrap:wrap;
+}
+.lesson-heading .intro{flex:1 1 360px;margin:0}
+.lesson-heading h1{font-size:clamp(1.85rem,3vw,2.8rem)}
+.lesson-heading #lesson-description{margin:0}
+.lesson-heading .subject{color:#654e89}
+#lesson-stage-summary{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:6px;
+  margin:0 0 0 auto;
+  padding:0;
+  list-style:none;
+}
+#lesson-stage-summary li{
+  border:1px solid var(--border);
+  border-radius:999px;
+  padding:4px 9px;
+  background:#f6f0fc;
+  color:#412d68;
+  font-size:.8rem;
+}
+#lesson-stage-summary [data-completed]{background:#e4f2e5;color:#214b32}
+#lesson-stage-summary [aria-current]{outline:2px solid #7254a5;outline-offset:1px}
+.lesson-shell .lesson-sidebar{background:#f0e9fa}
+.lesson-shell .media-card,.lesson-shell .worksheet{
+  box-shadow:0 4px 16px #4c2a7610;
+}
+.measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
+.conversation-heading{color:#352052;margin-bottom:5px}
+.conversation-type{font-size:.9rem;font-weight:700}
+#first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}
+#first-record-details summary{cursor:pointer;font-weight:700;color:#412d68}
+#practice-history .coach-card{
+  margin-inline-end:clamp(8px,4%,26px);
+  border:1px solid #ded3f0;
+  border-radius:3px 16px 16px 16px;
+  background:#f0e9fa;
+}
+#practice-history .coach-card h3{margin:0 0 10px;color:#412d68;font-size:1rem}
+#practice-history .student-turn{
+  justify-self:end;
+  max-width:90%;
+  border-color:#f1d6c6;
+  border-radius:16px 3px 16px 16px;
+  background:#fce9dd;
+}
+#practice-history .goal-notice{margin:0}
+#practice-composer{background:#faf6fd;border-radius:14px}
+#practice-composer .practice-actions>button{flex:1 1 9rem}
+#practice-composer>button[type=submit]{width:100%}
+@media(max-width:640px){
+  #lesson-stage-summary{justify-content:flex-start;margin-inline-start:0}
+}

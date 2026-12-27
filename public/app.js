@@ -690,7 +690,7 @@ function remainingTopics(from=organism) {
 }
 
 function render() {
-  el('angle-tools').hidden = ![1,2].includes(state.step) || Boolean(organisms[organism].youtubeId)
+  el('measurement-card').hidden = ![1,2].includes(state.step) || Boolean(organisms[organism].youtubeId)
   el('angle-start').disabled = busy
   el('ruler-start').disabled = busy
   steps.forEach((button,i)=>{
@@ -708,6 +708,22 @@ function render() {
     button.textContent=observationTypes[id].label + (state.practices[id]?.status==='met' ? ' ✓' : '')
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
+  }
+  const stageSummary=el('lesson-stage-summary')
+  stageSummary.hidden=!state.id
+  stageSummary.replaceChildren()
+  if (state.id) {
+    for (const id of practiceTypeIds) {
+      const completed=state.practices[id]?.status==='met'
+      const current=state.step===2 && id===state.type
+      const label=observationTypes[id].label.replace(/,\s*/g,'·')
+      const marker=append(stageSummary,'li',completed ? `✓ ${label}` : label)
+      if (completed) {
+        marker.dataset.completed='true'
+        marker.setAttribute('aria-label',`${label} 완료`)
+      }
+      if (current) marker.setAttribute('aria-current','true')
+    }
   }
   el('type-title').textContent=observationTypes[state.type].label
   el('practice-progress').hidden=state.step!==2
