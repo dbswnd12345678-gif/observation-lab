@@ -345,7 +345,7 @@ function renderSceneRegions(agent,regions=[]) {
     frame.append(overlay)
     image.src=second===null ? `/${organism}.jpg` : '/api/scene-frame?'+new URLSearchParams({organism,second})
     const time=second===null ? '' : ` · ${Math.floor(second/60)}분 ${String(second%60).padStart(2,'0')}초`
-    append(figure,'figcaption',`AI가 확인한 부근${time}`)
+    append(figure,'figcaption',`관찰 위치 확인${time}`)
   }
 }
 
@@ -421,7 +421,6 @@ function renderObservationFeedback(panel,turn) {
       offset=end
     }
     sentence.append(row.text.slice(offset))
-    if (row.seconds?.length) append(review,'small',row.seconds.map(sceneLabel).join(' · '))
     if (buttons.length) {
       const detail=append(review,'p','')
       detail.className='observation-highlight-detail'
@@ -450,6 +449,13 @@ function renderObservationFeedback(panel,turn) {
 
 function renderConversation() {
   const panel=el('practice-history')
+  const previousTop=panel.scrollTop
+  const wasAtBottom=panel.scrollHeight-panel.clientHeight-previousTop<=24
+  const latest=state.practiceHistory[state.type]?.at(-1)?.id ?? ''
+  const changedThread=panel.dataset.thread!==`${organism}:${state.type}`
+  const newTurn=panel.dataset.latest!==latest
+  panel.dataset.thread=`${organism}:${state.type}`
+  panel.dataset.latest=latest
   panel.replaceChildren()
   let attempt=0
   const shownGoals=new Set()
@@ -513,6 +519,8 @@ function renderConversation() {
     }
   }
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
+  panel.scrollTop=changedThread || newTurn || state.pendingObservation || wasAtBottom
+    ? panel.scrollHeight : previousTop
 }
 
 function renderReport() {
@@ -725,7 +733,6 @@ function render() {
       if (current) marker.setAttribute('aria-current','true')
     }
   }
-  el('type-title').textContent=observationTypes[state.type].label
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
@@ -734,12 +741,6 @@ function render() {
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
   el('first-scene-guide').textContent=canAttach ? sceneAttachmentGuide : ''
-  const mediaScope=state.type==='manipulation' ? '이 주제는 사진 또는 영상으로 제공되어 단순 관찰을 진행합니다.'
-    : state.type==='temporal' && (state.media!=='video' || embedded) ? '이 자료에서는 한 장면에서 볼 수 있는 시간 독립 관찰을 진행합니다.'
-    : embedded ? 'AI는 입력한 시점과 관찰 기록을 바탕으로 안내합니다. 영상 장면은 직접 확인하지 않습니다.'
-    : state.media==='video' ? 'AI가 관찰 문장과 첨부한 영상 장면을 함께 확인합니다.'
-    : 'AI가 아래 기록과 함께 관찰 사진을 확인합니다.'
-  el('media-scope').textContent=canAttach ? `${mediaScope} ${sceneAttachmentGuide}` : mediaScope
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===3)
   el('activity-layout').classList.toggle('report-with-media',state.step===3)

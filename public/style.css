@@ -117,7 +117,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
-#practice-history{display:grid;gap:12px;min-width:0;margin:14px 0}
+#practice-history{display:grid;gap:12px;min-width:0;margin:14px 0;max-height:clamp(12rem,48dvh,36rem);overflow-y:auto;scrollbar-gutter:stable;padding-inline-end:6px}
+#practice-history:focus-visible{outline:2px solid #7254a5;outline-offset:3px}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
 .student-turn p{margin:4px 0;white-space:pre-wrap}
@@ -326,7 +327,6 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .lesson-shell .practice-progress{background:transparent;border:0;padding:0 2px}
 .measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
 .conversation-heading{color:#352052;margin-bottom:5px}
-.conversation-type{font-size:.9rem;font-weight:700}
 #first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}
 #first-record-details summary{cursor:pointer;font-weight:700;color:#412d68}
 #practice-history .coach-card{
