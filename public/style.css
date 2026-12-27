@@ -18,7 +18,7 @@ button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #997124;outline-offset:2px}
 .quiet,nav button,.media-tools button{background:#fff;color:var(--green);border-color:var(--border)}
 nav [aria-current],.media-tools [aria-pressed=true]{background:var(--green);color:white}
-.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
 .media-card,.worksheet{border:1px solid var(--border);border-radius:16px;background:#fff;overflow:hidden}
 .media-tools{padding:12px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #youtube-video{display:block;width:100%;aspect-ratio:16/9;border:0;background:#15211c}
@@ -50,7 +50,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #time-marks{margin-top:10px}
 @media(min-width:1001px){.media-column{position:sticky;top:16px}}
 
-.lesson-shell{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.lesson-shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 .lesson-sidebar{padding:16px;border:1px solid var(--border);border-radius:16px;background:#fafbf6}
 .lesson-sidebar label{display:block;margin-bottom:6px}
 .lesson-sidebar select{width:100%}
@@ -58,7 +58,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .lesson-content,.layout>*{min-width:0}
 @media(min-width:901px){.lesson-sidebar{position:sticky;top:16px}}
 @media(max-width:1000px){.layout{grid-template-columns:1fr}}
-@media(max-width:640px){
+@media(max-width:760px){
   .lesson-shell{grid-template-columns:minmax(0,1fr)}
   nav{grid-template-columns:repeat(2,minmax(0,1fr))}
   nav button{padding:8px}
@@ -117,7 +117,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
 #practice-history{display:grid;gap:12px;min-width:0;margin:12px 0 0}
-#practice-scroll{min-height:7rem;max-height:48dvh;overflow-y:auto;scrollbar-gutter:stable;padding-inline-end:6px}
+#practice-scroll{max-height:clamp(16rem,55dvh,42rem);overflow-y:auto;scrollbar-gutter:stable;padding-inline-end:6px}
 #practice-scroll:focus-visible{outline:2px solid #7254a5;outline-offset:3px}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
@@ -295,16 +295,8 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .student-page header{gap:8px 20px;padding-block:8px;flex-wrap:wrap}
 .student-page #lesson-title{flex:1 1 16rem;min-width:0;margin:0;font-size:clamp(1.1rem,2vw,1.6rem);letter-spacing:-.03em}
 .student-page main{padding-top:16px}
-.lesson-navigation{margin-top:12px}
-.lesson-navigation summary{cursor:pointer;font-weight:700;color:var(--green)}
-.lesson-navigation nav{margin-top:8px}
 .media-card>#photo,.media-card>#video{max-height:min(530px,48dvh)}
 .media-card>#youtube-video{max-height:48dvh}
-@media(min-width:1001px){
-  [data-panel="2"]{display:flex;flex-direction:column;max-height:max(24rem,calc(100dvh - 11rem))}
-  #practice-scroll{flex:1 1 auto}
-  #practice-composer{flex:none}
-}
 @media(max-width:640px){
   .student-page #lesson-title{order:1;flex-basis:100%}
 }
@@ -339,9 +331,8 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .media-sources .credit{padding:6px 0 0}
 .media-sources ul.credit{padding-inline-start:1.25em}
 .measurement-card{border-top:1px solid var(--border)}
-.lesson-shell .practice-progress{margin-top:10px;padding:8px 12px;background:#faf6fd}
-.practice-progress summary{cursor:pointer;font-weight:700;color:var(--green)}
-.practice-progress details[open] #goal-progress{margin-top:8px}
+.lesson-shell .practice-progress{padding:8px 12px;background:#faf6fd}
+.practice-progress h3{margin:0 0 8px;font-size:1rem;color:var(--green)}
 .measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
 .conversation-heading{color:#352052;margin-bottom:5px}
 #first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}

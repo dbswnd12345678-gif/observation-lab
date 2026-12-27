@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=compact-lesson">
-<script type="module" src="/app.js?v=compact-lesson"></script>
+<title>관찰 학습 | 날개를 펼친 공작나비</title><link rel="stylesheet" href="/style.css?v=compact-sidebar">
+<script type="module" src="/app.js?v=compact-sidebar"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -30,8 +30,7 @@
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>
 <select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="monarch-life">제왕나비의 변태 · 영상</option><option value="lima-bean">리마콩의 발아와 생장 · 영상</option></select>
-<details class="lesson-navigation">
-<summary id="lesson-step-summary">관찰 대상 안내</summary>
+<h2>관찰 단계</h2>
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 관찰 대상 안내</button>
 <button data-step="1">2. 자유 관찰</button>
@@ -39,18 +38,10 @@
 <div id="type-menu" class="type-menu" aria-label="관찰 유형" hidden></div>
 <button data-step="3">4. 관찰 보고서</button>
 </nav>
-</details>
 </aside>
 <div class="lesson-content">
 <div class="layout" id="activity-layout">
 <div class="media-column">
-<aside id="practice-progress" class="practice-progress" aria-labelledby="goal-progress-title" hidden>
-<details>
-<summary id="goal-progress-title">현재 관찰 목표</summary>
-<ol id="goal-progress" aria-live="polite"></ol>
-</details>
-<div id="goal-options" class="practice-actions" hidden></div>
-</aside>
 <section class="media-card" aria-label="관찰 자료">
 <div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
@@ -101,6 +92,11 @@
 <p id="angle-status" class="credit" role="status" hidden></p>
 </section>
 </section>
+<aside id="practice-progress" class="practice-progress" aria-labelledby="goal-progress-title" hidden>
+<h3 id="goal-progress-title">현재 관찰 목표</h3>
+<ol id="goal-progress" aria-live="polite"></ol>
+<div id="goal-options" class="practice-actions" hidden></div>
+</aside>
 </div>
 <section class="worksheet" aria-label="관찰 활동">
 <div data-panel="0"><h2 id="lesson-opening">공작나비 사진을 살펴볼까요?</h2><h3>관찰학습 목표</h3><p>생물의 특징을 다양한 방법으로 관찰할 수 있도록 합니다.</p><p>왼쪽에서 관찰 주제를 선택할 수 있습니다. 현재 주제는 <span id="current-topic">날개를 펼친 공작나비</span> 입니다.</p></div>

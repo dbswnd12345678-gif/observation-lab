@@ -715,8 +715,6 @@ function render() {
     else button.removeAttribute('aria-current')
   })
   panels.forEach((panel,i)=>{panel.hidden=i!==state.step})
-  el('lesson-step-summary').textContent=state.step===2
-    ? observationTypes[state.type].label : steps[state.step].textContent
   el('organism').disabled = busy
   lockEntries('first',busy || Boolean(state.id))
   const turn = state.practices[state.type]
