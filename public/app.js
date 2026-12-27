@@ -716,7 +716,6 @@ function render() {
     else button.removeAttribute('aria-current')
   }
   document.body.classList.toggle('observation-workspace',state.step===2)
-  el('page-scroll-controls').hidden=state.step!==2
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
@@ -886,17 +885,6 @@ async function selectOrganism(id) {
   showMaterial(id,entry)
 }
 
-function moveToObservationEdge(bottom) {
-  const pane=el('observation-pane')
-  if (getComputedStyle(pane).overflowY==='auto') {
-    pane.scrollTop=bottom ? pane.scrollHeight : 0
-  } else {
-    window.scrollTo({top:bottom ? document.documentElement.scrollHeight : 0})
-  }
-}
-
-el('page-scroll-top').onclick=()=>moveToObservationEdge(false)
-el('page-scroll-bottom').onclick=()=>moveToObservationEdge(true)
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 el('first-add').onclick=()=>addEntry('first').focus()

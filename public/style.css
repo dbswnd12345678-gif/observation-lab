@@ -280,18 +280,7 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   row-gap:18px;
 }
 .student-page header{gap:8px 20px;padding-block:8px;flex-wrap:wrap}
-#page-scroll-controls{
-  position:fixed;
-  inset-inline-end:max(4px,env(safe-area-inset-right));
-  bottom:max(16px,env(safe-area-inset-bottom));
-  z-index:6;
-  display:grid;
-  gap:6px;
-}
-#page-scroll-controls button{width:36px;min-height:40px;padding:4px;box-shadow:0 2px 8px #4c2a7624}
-@media(max-width:760px){
-  .student-page:has(#page-scroll-controls:not([hidden])) main{padding-inline-end:46px}
-}
+.student-page body{font-size:.9rem}
 .student-page #lesson-title{flex:1 1 16rem;min-width:0;margin:0;font-size:clamp(1.1rem,2vw,1.6rem);letter-spacing:-.03em}
 .student-page main{padding-top:16px}
 .media-card>#photo,.media-card>#video{max-height:min(530px,48dvh)}
@@ -353,6 +342,7 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
     min-height:0;
     margin:0 auto;
     padding-bottom:16px;
+    padding-inline:clamp(16px,2vw,32px);
   }
   .observation-workspace :is(.lesson-shell,.lesson-content,#activity-layout){height:100%;min-height:0}
   .observation-workspace :is(.lesson-sidebar,.media-column,#observation-pane){
@@ -374,14 +364,14 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   .observation-workspace #observation-pane{
     height:100%;
     scrollbar-gutter:stable;
-    font-size:.95rem;
-    line-height:1.48;
+    line-height:1.45;
     padding:16px;
   }
   .observation-workspace #practice-history .coach-card{
     margin-inline-end:8px;
     padding:10px 12px;
   }
+  .observation-workspace #practice-history .coach-card h3{font-size:.95rem}
   .observation-workspace .coach-card h4{margin:10px 0 4px}
   .observation-workspace .coach-card p{margin-bottom:8px}
   .observation-workspace .scene-grounding{max-width:17rem;margin-block:8px}
