@@ -890,9 +890,7 @@ async function selectOrganism(id) {
     } catch (error) {drafts.delete(id);throw error}
   }
   drafts.set(id,state)
-  el('subject').textContent='생명 과학 · '+entry.name
   el('lesson-title').textContent=entry.title
-  el('lesson-description').textContent=entry.description
   el('lesson-opening').textContent=entry.opening
   el('current-topic').textContent=entry.title
   el('media-credit').textContent=entry.credit

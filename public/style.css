@@ -9,7 +9,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:16p
 .login-link:hover{background:#e9f1e2}
 .login-link:focus-visible{outline:3px solid #997124;outline-offset:2px}
 main{max-width:1500px;margin:auto;padding:35px max(4vw,16px) 45px}
-.intro{margin-bottom:30px}.subject{font-size:.86rem;color:#467252;font-weight:750}
+.intro{margin-bottom:30px}
 h1{font-size:clamp(2rem,5vw,3.6rem);letter-spacing:-.06em;line-height:1.1;margin:8px 0 14px}
 h2{line-height:1.3;margin-top:0;font-size:1.35rem}p{margin:0 0 15px}
 nav{display:grid;gap:6px}
@@ -292,8 +292,6 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 }
 .lesson-heading .intro{flex:1 1 360px;margin:0}
 .lesson-heading h1{font-size:clamp(1.85rem,3vw,2.8rem)}
-.lesson-heading #lesson-description{margin:0}
-.lesson-heading .subject{color:#654e89}
 #lesson-stage-summary{
   display:flex;
   flex-wrap:wrap;
