@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=activity-introduction">
-<script type="module" src="/app.js?v=activity-introduction"></script>
+<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-input-tabs">
+<script type="module" src="/app.js?v=revision-input-tabs"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -125,6 +125,7 @@
 <div data-panel="1" hidden><h2>자유 관찰</h2><ol class="observation-directions">
 <li>자세히 관찰하여 발견한 사실들을 기록해보세요.</li>
 <li>새로 발견한 점은 <strong>관찰 기록 추가</strong>를 눌러 하나씩 적으세요.</li>
+<li>관찰 기록을 마쳤다면 <strong>관찰 기록 최종 제출</strong>을 클릭하세요.</li>
 <li id="first-scene-guide" hidden>‘현재 장면 첨부하기’ 버튼으로 관찰한 장면을 첨부할 수 있으며 문장마다 최대 2장까지 가능합니다.</li>
 <li id="first-measurement-guide" hidden>‘측정 장면 첨부하기’ 버튼으로 측정 도구를 사용하여 측정한 장면을 첨부할 수 있습니다.</li>
 </ol>
@@ -155,30 +156,35 @@
 <div data-panel="3" hidden><h2>객관도와 수준 높이기</h2>
 <p>관찰 기록을 골라 검토하고, 문장의 객관도와 수준을 높여 보세요.</p>
 <div id="revision-result" aria-live="polite"></div>
-<form id="revision-form">
+<div id="revision-choice">
 <label id="revision-source-label" for="revision-source">객관도를 높일 관찰 기록</label>
 <select id="revision-source" required></select>
 <div id="revision-guidance" hidden aria-live="polite">
 <section class="student-turn"><h3>고른 관찰 문장</h3><p id="revision-selected"></p></section>
-<section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-diagnosis"></p><p id="revision-question"></p></section>
+<section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-guidance-status" role="status"></p><p id="revision-diagnosis"></p><p id="revision-question"></p></section>
 </div>
-<div id="revision-editor" hidden>
-<label for="revision-after">다듬은 관찰 기록</label>
-<textarea id="revision-after" rows="4" maxlength="2500" required></textarea>
-<button id="revision-attach" class="quiet" type="button">측정 장면 첨부하기</button>
-<div id="revision-measurement" aria-label="첨부한 측정 장면" hidden></div>
-<button id="revision-submit" type="submit">객관도 검토하기</button>
 </div>
-</form>
 <div id="revision-help-history" aria-live="polite"></div>
-<details id="revision-help">
-<summary>질문·도움 요청</summary>
-<form id="revision-help-form">
+<div id="revision-composer">
+<div class="practice-actions" role="group" aria-label="입력 종류">
+<button id="revision-write-tab" class="quiet" type="button" aria-pressed="true">관찰 제출</button>
+<button id="revision-help-tab" class="quiet" type="button" aria-pressed="false">질문·도움 요청</button>
+</div>
+<form id="revision-form">
+<div id="revision-editor" hidden>
+<label for="revision-after">수정한 관찰 기록</label>
+<textarea id="revision-after" rows="4" maxlength="2500" required></textarea>
+<div class="scene-tools"><button id="revision-attach" class="quiet measurement-attach" type="button">측정 장면 첨부하기</button></div>
+<div id="revision-measurement" aria-label="첨부한 측정 장면" hidden></div>
+</div>
+<button id="revision-submit" type="submit" hidden>객관도 검토하기</button>
+</form>
+<form id="revision-help-form" hidden>
 <label for="revision-help-question">무엇이 궁금하거나 어려운가요?</label>
 <textarea id="revision-help-question" rows="3" maxlength="1000" required></textarea>
 <button type="submit">질문 보내기</button>
 </form>
-</details>
+</div>
 <button id="revision-load" type="button" hidden>다듬을 기록 불러오기</button>
 <button id="revision-skip" type="button" hidden>선택할 기록이 없어 다음으로 이동</button>
 </div>

@@ -4,7 +4,6 @@ import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const measurementTool = createMeasurementTool(el,renderMeasurementAttachment,attachable=>{
-  el('revision-attach').disabled=!attachable
   for (const button of document.querySelectorAll('.measurement-attach')) {
     button.disabled=!attachable || button.closest('.scene-tools').parentElement.querySelector('textarea').readOnly
   }
@@ -253,14 +252,6 @@ function validatedRecords(kind) {
   return field.reportValidity() ? text : null
 }
 
-const nextObservationGuidance={
-  measurement:'다음에는 직접 본 모습을 말로 설명하고, 세거나 잴 수 있는 특징은 숫자로 나타내 볼 거예요.',
-  manipulation:'다음에는 대상을 그대로 살펴보고, 눈으로 확인한 특징을 기록해 볼 거예요.',
-  part:'다음에는 대상을 한눈에 살펴본 뒤, 더 자세히 보고 싶은 한 부분을 골라 볼 거예요.',
-  quantity:'다음에는 대상 하나를 먼저 살펴보고, 이어서 둘 이상을 골라 각각에서 보이는 특징을 살펴볼 거예요.',
-  temporal:'다음에는 한 장면에서 그 순간에 보이는 특징을 살펴볼 거예요.'
-}
-
 function nextPracticeType() {
   const ids=practiceTypeIds
   const index = ids.indexOf(state.type)
@@ -486,9 +477,9 @@ function renderConversation() {
         append(agent,'p',reason)
       }
       if (nextType) {
-        append(agent,'p',nextObservationGuidance[nextType])
+        append(agent,'p',`다음으로 ${observationTypes[nextType].label}을 같이 해볼게요.`)
       } else {
-        const message='기록 하나를 골라 다듬어 볼까요?'
+        const message='이어서 관찰의 객관도와 수준을 높여볼게요.'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
         const reportButton=append(agent,'button','객관도와 수준 높이기')
         reportButton.type='button'
@@ -571,18 +562,21 @@ function selectedRevision() {
 function renderRevisionQuestion() {
   const choice=selectedRevision()
   el('revision-editor').hidden=!choice
+  el('revision-submit').hidden=!choice
   el('revision-guidance').hidden=!choice
   if (!choice) return
   el('revision-selected').textContent=choice.text
   const depth=revisionAxis()==='depth'
   el('revision-guidance-title').textContent=depth
     ? '관찰 AI Agent · 관찰 수준 높이기' : '관찰 AI Agent · 객관도 높이기'
-  const description=depth ? '직접 본 특징을 하나 기록했어요.' : [
-    '직접 확인한 모습이 문장에 아직 드러나지 않아요.',
-    '무엇을 봤는지는 일부 드러나지만 다른 사람이 같은 모습을 찾기 어려워요.',
-    '직접 본 특징을 다른 사람도 알아볼 수 있게 기록했어요.'
-  ][choice.baseline]
-  el('revision-diagnosis').textContent=`현재 ${depth ? '관찰 수준' : '객관도'} ${choice.baseline}단계 · ${choice.diagnosis || description}`
+  const ready=Boolean(choice.diagnosis)
+  const status=el('revision-guidance-status')
+  status.hidden=ready
+  status.textContent=choice.diagnosisFailed ? 'AI 안내를 받지 못했어요. 문장을 다시 선택해 주세요.' : 'AI가 관찰 기록을 확인하고 있어요…'
+  el('revision-diagnosis').hidden=!ready
+  el('revision-question').hidden=!ready
+  if (!ready) return
+  el('revision-diagnosis').textContent=`현재 ${depth ? '관찰 수준' : '객관도'} ${choice.baseline}단계 · ${choice.diagnosis}`
   const toolHint=organisms[organism].youtubeId ? '' : ' 재어 보고 싶다면 측정 도구를 사용해도 좋아요.'
   el('revision-question').textContent=depth
     ? '처음 본 특징에서 새로 확인한 세부 모습이나 관계를 연결하면 관찰 수준을 높일 수 있어요. 선택한 문장을 다시 읽고, 더 자세히 확인할 점 하나를 직접 골라 함께 적어 볼까요?'
@@ -605,7 +599,16 @@ function renderRevisionStep() {
   select.disabled=busy
   el('revision-source-label').textContent=axis==='depth' ? '관찰 수준을 높일 관찰 기록' : '객관도를 높일 관찰 기록'
   el('revision-after').value=state.revisionDraft ?? ''
-  el('revision-form').hidden=revisionComplete() || !candidates?.length
+  const complete=revisionComplete()
+  const questionMode=Boolean(state.revisionHelpOpen)
+  el('revision-choice').hidden=complete || !candidates?.length
+  el('revision-composer').hidden=complete || state.finished
+  el('revision-form').hidden=questionMode
+  el('revision-help-form').hidden=!questionMode
+  el('revision-write-tab').disabled=busy || !candidates?.length
+  el('revision-help-tab').disabled=busy
+  el('revision-write-tab').setAttribute('aria-pressed',String(!questionMode))
+  el('revision-help-tab').setAttribute('aria-pressed',String(questionMode))
   const submit=el('revision-submit')
   submit.textContent=axis==='depth' ? '관찰 수준 검토하기' : '객관도 검토하기'
   submit.disabled=busy || !connected
@@ -629,9 +632,6 @@ function renderRevisionStep() {
     append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 도움말`)
     append(agent,'p',reply)
   }
-  const help=el('revision-help')
-  help.hidden=revisionComplete() || state.finished
-  help.open=Boolean(state.revisionHelpOpen)
   el('revision-help-question').value=state.revisionHelpDraft ?? ''
   el('revision-help-question').disabled=busy
   el('revision-help-form').querySelector('button').disabled=busy || !connected
@@ -890,7 +890,7 @@ function render() {
   el('next').hidden=state.step===4 || (state.step===3 && !revisionComplete()) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 객관도와 수준 높이기')
-    : nextType && !state.finished ? '다음 관찰로 이동'
+    : nextType && !state.finished ? `${observationTypes[nextType].label}하기`
     : ['관찰 시작','관찰 기록 최종 제출','객관도와 수준 높이기','관찰 보고서 보기'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
@@ -1127,8 +1127,15 @@ el('practice-composer').onsubmit=event=>{
     field.value=''
   })
 }
-el('revision-help').ontoggle=event=>{
-  if (state?.step===3) state.revisionHelpOpen=event.currentTarget.open
+el('revision-write-tab').onclick=()=>{
+  state.revisionHelpOpen=false
+  renderRevisionStep()
+  if (selectedRevision()) el('revision-after').focus()
+}
+el('revision-help-tab').onclick=()=>{
+  state.revisionHelpOpen=true
+  renderRevisionStep()
+  el('revision-help-question').focus()
 }
 el('revision-help-question').oninput=event=>{state.revisionHelpDraft=event.target.value}
 el('revision-help-form').onsubmit=event=>{
@@ -1156,11 +1163,19 @@ el('revision-source').onchange=event=>{
   if (choice && choice.diagnosis===undefined) {
     const activity=state.id
     choice.diagnosis=''
+    choice.diagnosisFailed=false
+    renderRevisionQuestion()
     api('/api/revision',{activity,action:'guidance',axis:revisionAxis(),source:choice.source,index:choice.index})
       .then(({diagnosis})=>{
+        if (!diagnosis) throw new Error('Empty guidance')
         choice.diagnosis=diagnosis
+        choice.diagnosisFailed=false
+      }).catch(()=>{
+        delete choice.diagnosis
+        choice.diagnosisFailed=true
+      }).finally(()=>{
         if (state.id===activity && state.step===3 && selectedRevision()===choice) renderRevisionQuestion()
-      }).catch(()=>{delete choice.diagnosis})
+      })
   }
 }
 el('revision-after').oninput=event=>{state.revisionDraft=event.target.value}

@@ -254,7 +254,7 @@ function publicPractice(id,output,input) {
   const text=[output.introduction,/^자유 관찰 · “.*”$/.test(feedback) ? feedback : learnerSummary(feedback),output.transition,
     output.transition && output.nextGoalSupport ? learnerSummary(output.nextGoalSupport) : null,
     output.status==='met' ? output.goals?.depth?.decision?.status==='met'
-      ? '관찰 수준 목표를 달성했어요.' : '이 유형의 관찰 목표를 모두 달성했어요.'
+      ? '관찰 수준 목표를 달성했어요.' : `${observationTypes[input.practiceType]?.label ?? '이 유형의 관찰'} 목표를 모두 달성했어요.`
       : output.nextGoal==='choice' ? null : question || '자료를 다시 살펴보고 지금 직접 확인한 내용을 관찰 문장으로 적어 볼까요?']
     .filter(Boolean).join('\n\n')
   const goalEvidence=Object.fromEntries(achievedGoals.flatMap(axis=>{
