@@ -459,6 +459,22 @@ function renderConversation() {
     if (turn===completedTurn && state.practices[state.type]?.status==='met') {
       const nextType=nextPracticeType()
       const allTypesMet=practiceTypeIds.every(id=>state.practices[id]?.status==='met')
+      const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
+      const skipped=observationTypes[state.type].steps.filter(step=>!available.includes(step))
+      for (const step of skipped) {
+        const reason=step==='조작'
+          ? '이 자료에서는 실제 대상을 직접 조작해 그 결과를 관찰할 수 없어요.'
+          : state.media==='photo'
+            ? '사진은 한 순간을 보여 주기 때문에, 서로 다른 시점의 모습을 비교할 수 없어요.'
+            : '이 영상은 두 시점의 장면을 첨부할 수 없어, 장면을 나란히 비교하는 활동은 건너뛰어요.'
+        append(agent,'p',reason)
+      }
+      if (nextType && state.type==='quantity') {
+        const guidance=nextType==='temporal'
+          ? '다음에는 한 장면에서 그 순간에 보이는 특징을 살펴볼 거예요.'
+          : `다음 관찰에서는 이렇게 살펴봐요. ${observationTypes[nextType].goal}`
+        append(agent,'p',guidance)
+      }
       if (!nextType) {
         const message='기록 하나를 골라 다듬어 볼까요?'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)

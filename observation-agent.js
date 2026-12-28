@@ -74,14 +74,16 @@ function section(doc, heading) {
 
 export const simpleObservationGuidance='대상을 그대로 두고, 눈으로 확인할 수 있는 특징을 살펴봐요.'
 
+export const singleTargetGuidance='이번 관찰에서는 대상 하나를 골라 그 대상에서 보이는 특징을 살펴볼 거예요.'
+export const multipleTargetsQuestion='대상을 둘 이상 골라, 어느 대상에서 어떤 특징을 직접 확인했는지 구분해 적어 볼까요?'
+
 const observationStepGuidance={
   정성:'직접 본 모습을 숫자 없이 말로 표현해 볼 거예요.',
   정량:'직접 본 특징을 개수나 크기처럼 숫자로 나타내 볼 거예요.',
   단순:simpleObservationGuidance,
   전체:'대상을 한눈에 보고 전체 모습에서 어떤 특징이 보이는지 살펴볼 거예요.',
   부분:'더 자세히 보고 싶은 부분을 골라 그곳에서 보이는 특징을 찾아볼 거예요.',
-  단일:'대상 하나를 골라 그 대상에서 보이는 특징을 살펴볼 거예요.',
-  다수:'둘 이상을 골라 각각에서 무엇이 보이는지 살펴볼 거예요.',
+  단일:singleTargetGuidance,
   시간독립적:'한 장면을 골라 그 순간에 보이는 모습을 살펴볼 거예요.',
   시간의존적:'영상에서 서로 다른 두 장면을 골라, 두 장면에서 무엇이 달라졌는지 살펴볼 거예요.',
   비교:'두 대상이나 부분을 골라 서로 닮은 점이나 다른 점을 살펴볼 거예요.'
@@ -94,7 +96,7 @@ const videoSceneQuestions={
   전체:'대상의 전체 모습에서 직접 본 특징을 관찰 문장으로 적어 볼까요?',
   부분:'더 보고 싶은 부분을 골라 그곳에서 직접 본 특징을 관찰 문장으로 적어 볼까요?',
   단일:'대상 하나를 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?',
-  다수:'둘 이상을 골라 각각에서 직접 본 특징을 관찰 문장으로 적어 볼까요?',
+  다수:multipleTargetsQuestion,
   비교:'두 대상이나 부분에서 직접 확인한 공통점이나 차이점을 관찰 문장으로 적어 볼까요?'
 }
 
@@ -857,7 +859,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
       : submittedType && nextGoal==='objectivity'
         ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
-        : !met && nextTypeStep && (firstPrompt || completionChanged)
+        : !met && nextTypeStep && nextTypeStep!=='다수' && (firstPrompt || completionChanged)
           ? observationStepGuidance[nextTypeStep] ?? target.goal : ''
     const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&
       activeType==='시간의존적'
@@ -878,6 +880,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const firstInvitation=firstQuestion
       ? `${repeatsMethod ? '이번에도' : '이번에는'} ${wholeVideoQuestion || firstQuestion}` : ''
     const fixedQuestion=photoObjectivityQuestion || comparisonQuestion || firstInvitation || sceneQuestion || scopeQuestion ||
+      (nextTypeStep==='다수' ? multipleTargetsQuestion : '') ||
       (nextGoal==='depth' && !changeFocus ? revisitDepthQuestion : '')
     const useScopeQuestion=Boolean(fixedQuestion && !quantitativeFallback && !measuredChangeUnclear)
     if (useScopeQuestion) question=fixedQuestion

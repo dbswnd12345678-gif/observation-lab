@@ -67,6 +67,7 @@ test('separates video count classification, verification and the next coaching g
     assert.match(firstGuide.question,/^이번에도/)
     assert.doesNotMatch(firstGuide.text,/(정성|정량|단순|전체|부분|단일|다수|시간 독립|시간 의존) 관찰/)
     assert.equal(requests.at(-1).name,'observation_evaluation')
+    if (step==='단일') assert.match(firstGuide.text,/이번 관찰에서는 대상 하나를 골라/)
     if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
     if (step==='단순') {
       assert.match(firstGuide.text,/대상을 그대로 두고/)
