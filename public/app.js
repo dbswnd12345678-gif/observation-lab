@@ -267,69 +267,19 @@ const goalNames={type:'관찰 유형',objectivity:'객관도',depth:'관찰 수�
 function renderGoalProgress(turn) {
   const list=el('goal-progress')
   list.replaceChildren()
-  const achieved=turn?.achievedGoals ?? []
-  const goals=['type','objectivity','depth']
-  const active=turn?.nextGoal ?? (turn?.status==='met' ? null : goals.find(goal=>!achieved.includes(goal)))
-  const stage=turn?.goalStages?.[active]
+  const done=turn?.achievedGoals?.includes('type')
   const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
-  const currentType=active==='type' ? available.find(step=>!turn?.typeProgress?.[step]) : null
-  const range=stage?.from!=null && stage?.to!=null
-    ? stage.from===stage.to ? ` ${stage.to}단계 유지` : ` ${stage.from} → ${stage.to}`
-    : ''
-  const label=active==='choice' ? '다음 목표 선택'
-    : goalNames[active] ? goalNames[active]+(currentType ? ` · ${typeStepLabel(currentType)}` : range) : turn?.status==='met' ? '완료' : ''
-  el('goal-progress-title').textContent=label ? `현재 관찰 목표 · ${label}` : '현재 관찰 목표'
-  for (const [index,goal] of goals.entries()) {
-    const done=achieved.includes(goal) && !(goal==='objectivity' && turn?.extraObjectivity)
-    const current=active===goal
-    const step=append(list,'li','')
-    step.dataset.state=done ? 'done' : current ? 'current' : 'pending'
-    if (current) step.setAttribute('aria-current','step')
-    append(step,'span',done ? '✓' : String(index+1)).className='progress-marker'
-    const content=append(step,'div','')
-    const heading=append(content,'div','')
-    heading.className='goal-stage-heading'
-    append(heading,'strong',goalNames[goal])
-    const {from,to,reached}=turn?.goalStages?.[goal] ?? {}
-    if (from!=null && to!=null && (!done || reached==null || reached===to)) {
-      const label=from===to ? `${to}단계 유지` : `${from} → ${to}`
-      append(heading,'span',label).className='goal-stage-badge'
-    } else if (done && reached!=null) {
-      append(heading,'span',`${reached}단계 달성`).className='goal-stage-badge'
-    }
-    const progressLabel=current && goal!=='type' && from==null ? '기준 기록 확인 중'
-      : done ? '완료' : current ? '진행 중' : '대기'
-    append(content,'small',progressLabel)
-    if (goal==='type') {
-      const steps=append(content,'ul','')
-      for (const label of observationTypes[state.type].steps) {
-        const confirmed=done || Boolean(turn?.typeProgress?.[label])
-        const status=!available.includes(label) ? ' · 자료 없음' : confirmed ? ' ✓' : ''
-        const item=append(steps,'li',typeStepLabel(label)+status)
-        if (label===currentType) {
-          item.setAttribute('aria-current','step')
-          append(item,'span',' · 진행 중')
-        }
-      }
-    }
+  const current=done ? null : available.find(step=>!turn?.typeProgress?.[step])
+  const label=done ? '완료' : current ? typeStepLabel(current) : '관찰 유형'
+  el('goal-progress-title').textContent=`현재 관찰 목표 · ${label}`
+  for (const step of observationTypes[state.type].steps) {
+    const unavailable=!available.includes(step)
+    const confirmed=!unavailable && (done || turn?.typeProgress?.[step])
+    const stateLabel=unavailable ? '자료 없음' : confirmed ? '완료 ✓' : step===current ? '진행 중' : '대기'
+    const item=append(list,'li',`${typeStepLabel(step)} · ${stateLabel}`)
+    item.dataset.state=confirmed ? 'done' : step===current ? 'current' : 'pending'
+    if (step===current) item.setAttribute('aria-current','step')
   }
-  const choices=el('goal-options')
-  choices.replaceChildren()
-  const waiting=turn?.nextGoal==='choice'
-  choices.hidden=state.finished || !(waiting || turn?.extraObjectivity)
-  if (choices.hidden) return
-  const reached=turn.goalStages.objectivity.reached
-  const options=waiting ? [
-    ['objectivity',`객관도 한 단계 더 높이기 · ${reached} → ${reached+1}`],
-    ['depth','관찰 수준 높이기']
-  ] : [['depth','관찰 수준 높이기로 이동']]
-  for (const [choice,label] of options) {
-    const button=append(choices,'button',label)
-    button.type='button'
-    button.disabled=busy || !connected
-    button.onclick=()=>perform(()=>requestPractice('',undefined,undefined,choice))
-  }
-
 }
 
 function renderSceneRegions(agent,regions=[]) {
@@ -512,9 +462,9 @@ function renderConversation() {
       if (nextType) {
         append(agent,'p',`다음으로 ‘${observationTypes[nextType].label}’을 해 볼까요?`)
       } else {
-        const message='관찰 보고서에서 첫 기록과 지금의 기록이 어떻게 달라졌는지 확인해 볼까요?'
+        const message='기록 하나를 골라 다듬어 볼까요?'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
-        const reportButton=append(agent,'button','관찰 보고서 보기')
+        const reportButton=append(agent,'button','관찰 기록 다듬기')
         reportButton.type='button'
         reportButton.disabled=busy
         reportButton.onclick=()=>el('next').click()
@@ -524,11 +474,39 @@ function renderConversation() {
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
 }
 
+function renderRevision(panel) {
+  panel.replaceChildren()
+  if (!state.revision) return
+  for (const [label,key] of [['처음 문장','before'],['다듬은 문장','after'],['객관도','objectivity'],['관찰 수준','depth']]) {
+    append(panel,'h3',label)
+    append(panel,'p',state.revision[key])
+  }
+}
+function renderRevisionStep() {
+  const select=el('revision-source')
+  const selected=state.revisionSource ?? ''
+  select.replaceChildren()
+  for (const history of Object.values(state.practiceHistory)) {
+    for (const turn of history.filter(turn=>turn.notes)) {
+      const rows=turn.records ?? turn.notes.split('\n').map(text=>({text}))
+      rows.forEach(({text},index)=>{
+        const option=append(select,'option',text)
+        option.value=JSON.stringify({source:turn.id,index})
+      })
+    }
+  }
+  if ([...select.options].some(option=>option.value===selected)) select.value=selected
+  el('revision-after').value=state.revisionDraft ?? ''
+  el('revision-form').hidden=Boolean(state.revision)
+  el('revision-form').querySelector('button').disabled=busy || !connected || !select.options.length
+  renderRevision(el('revision-result'))
+}
 function renderReport() {
   const panel=el('report-body')
   panel.replaceChildren()
   const report=state.report
   if (!report) return
+  if (state.revision) renderRevision(append(panel,'section',''))
   const groups=[
     ['자유 관찰',report.firstRatings ?? report.first.map(text=>({text}))],
     ...report.later.map(({label,notes,ratings},index)=>[
@@ -703,7 +681,7 @@ function render() {
   el('angle-start').disabled = busy
   el('ruler-start').disabled = busy
   steps.forEach((button,i)=>{
-    button.disabled = busy || i>state.unlocked
+    button.disabled = busy || i>state.unlocked || (i===3 && state.finished && !state.revision)
     if (i===state.step) button.setAttribute('aria-current','step')
     else button.removeAttribute('aria-current')
   })
@@ -718,7 +696,7 @@ function render() {
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
   }
-  document.body.classList.toggle('observation-workspace',state.step===1 || state.step===2)
+  document.body.classList.toggle('observation-workspace',state.step>=1 && state.step<=3)
   el('next').parentElement.classList.toggle('free-observation-actions',state.step===1)
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
@@ -729,9 +707,10 @@ function render() {
   el('first-scene-guide').hidden=!canAttach
   el('first-measurement-guide').hidden=!canAttach
   el('first-review').textContent=state.first
-  el('activity-layout').classList.toggle('report-layout',state.step===3)
-  el('activity-layout').classList.toggle('report-with-media',state.step===3)
-  if (state.step===3) renderReport()
+  el('activity-layout').classList.toggle('report-layout',state.step===4)
+  el('activity-layout').classList.toggle('report-with-media',state.step===4)
+  if (state.step===4) renderReport()
+  if (state.step===3) renderRevisionStep()
   const questionMode=Boolean(state.helpOpen || turn?.status==='met')
   el('practice-composer').hidden=state.finished || !turn || turn.nextGoal==='choice'
   el('observation-fields').hidden=questionMode
@@ -754,11 +733,11 @@ function render() {
   el('download').hidden=!state.report
   const nextType = state.step===2 ? nextPracticeType() : null
   const mayDefer=state.step===2 && !state.finished && turn?.canContinue
-  el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
+  el('next').hidden=state.step===4 || (state.step===3 && !state.revision) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
-  el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 보고서 보기')
+  el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 관찰 기록 다듬기')
     : nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
-    : ['관찰 시작','관찰 기록 최종 제출','관찰 보고서'][state.step] || ''
+    : ['관찰 시작','관찰 기록 최종 제출','관찰 기록 다듬기','관찰 보고서 보기'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
   el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
@@ -869,9 +848,9 @@ async function selectOrganism(id) {
   if (!drafts.has(id) && saved) {
     try {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
-      state.step=state.finished || Object.hasOwn(state.checks ?? {},'pattern') ? 3 : 2
+      state.step=state.finished ? 4 : state.revision ? 3 : 2
       if (practiceTypeIds.includes(state.practiceType)) state.type=state.practiceType
-      state.unlocked=state.step===3 || Object.values(state.practiceHistory).some(history=>history.some(turn=>turn.notes)) ? 3 : 2
+      state.unlocked=state.finished || state.revision ? 4 : practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue) ? 3 : 2
     } catch (error) {drafts.delete(id);throw error}
   }
   drafts.set(id,state)
@@ -942,7 +921,7 @@ async function requestPractice(notes='',submission,help,goalChoice) {
       saveRecordDraft('notes')
     } else if (notes) {
       measurementTool.clear()
-      state.unlocked=Math.max(state.unlocked,3)
+      if (practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue)) state.unlocked=Math.max(state.unlocked,3)
       delete state.typeDrafts[state.type]
       fillPracticeFields(state.type)
     }
@@ -991,6 +970,19 @@ el('practice-composer').onsubmit=event=>{
   return perform(async()=>{
     await requestPractice('',undefined,help)
     field.value=''
+  })
+}
+el('revision-source').onchange=event=>{state.revisionSource=event.target.value}
+el('revision-after').oninput=event=>{state.revisionDraft=event.target.value}
+el('revision-form').onsubmit=event=>{
+  event.preventDefault()
+  const source=el('revision-source').value
+  const notes=el('revision-after').value.trim()
+  if (!source || !notes) return
+  state.revisionSource=source
+  return perform(async()=>{
+    state.revision=await api('/api/revision',{...currentInput(),...JSON.parse(source),notes})
+    state.unlocked=4
   })
 }
 el('report').onclick=()=>perform(async()=>{

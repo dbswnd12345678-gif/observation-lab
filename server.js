@@ -225,10 +225,13 @@ function learnerSummary(text='') {
   return text.split(/(?<=[.!?。])\s+|\n+/).filter(line=>!diagnosisText.test(line)).join(' ').trim()
 }
 function publicPractice(id,output,input) {
+  if (!input.help && output.typeAchievement) {
+    output={...output,status:'met',nextGoal:null,transition:'',nextGoalSupport:'',extraObjectivity:false}
+  }
   output=restoreObjectiveBaseline(output)
   const studentText=input.media==='video' ? studentVideoText : text=>text
   if (input.help) return {id,help:input.help,text:studentText(output.text),scene:input.scene}
-  const achievedGoals=['objectivity','depth'].filter(axis=>output.goals?.[axis]?.achieved)
+  const achievedGoals=[]
   if (output.typeAchievement) achievedGoals.unshift('type')
   const legacyGoal=output.learningGoal?.dimension
   if (!output.goals && output.status==='met' && ['objectivity','depth'].includes(legacyGoal)) achievedGoals.push(legacyGoal)
@@ -583,12 +586,12 @@ createServer(async (req,res) => {
     const savedReport = report ? JSON.parse(report.output) : null
     return send(res,200,{id:row.id,first:row.first,sceneSecond:scene?.videoSecond,latest:row.finished ? row.latest : draft || row.latest,finished:Boolean(row.finished),
       checks,practiceType,firstRecords:initialInput.records,
-      practices,practiceHistory,
+      practices,practiceHistory,revision:checks.revision ? JSON.parse(checks.revision) : null,
       ...(turn ? {media:used.media,marks:used.marks || {a:null,b:null}} : {}),
       ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
         history.filter(turn=>turn.notes).map(turn=>({label:observationTypes[type].label,notes:rowsFor(turn.records,turn.notes)}))))} : {})})
   }
-  if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice'].includes(path)) {
+  if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice','/api/revision'].includes(path)) {
     const student = studentId(req,res)
     let raw
     try {raw = await body(req,['/api/start','/api/practice'].includes(path) ? 1000000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
@@ -803,7 +806,7 @@ createServer(async (req,res) => {
             .filter(turn=>turn.input.practiceType===type && turn.input.notes)
             .flatMap(turn=>turn.output.ratings ?? [])
           : []
-        const output = await agent.practice({type,subject:entry.title,first:session.first,trace,
+        const output = await agent.practice({type,typeOnly:true,subject:entry.title,first:session.first,trace,
           notes:assessmentNotes,spatialCoverage,media,canAttachScenes:!entry.youtubeId,marks,visuals,scene:mode==='guide' && media==='video' ? undefined : scene,markedScenes,firstScene,otherFocuses,learning,
           sceneEvidence:sceneChecks,firstSceneEvidence,pairedRecords,firstComparison,initialRatings:firstRatings,priorPracticeRatings,
           rows:rowsFor(records,assessmentNotes),measurementFollowup:followup ? practiceNotes : undefined,
@@ -831,13 +834,41 @@ createServer(async (req,res) => {
         return send(res,502,{error:'AI 안내를 받지 못했어요. 잠시 후 다시 시도해 주세요.'})
       } finally {active.delete(session.id)}
     }
+    if (path === '/api/revision') {
+      const existing=readChecks.all(session.id).find(check=>check.kind==='revision')
+      if (existing) return send(res,200,JSON.parse(existing.notes))
+      const source=readPracticeHistory.all(student,session.id).find(record=>record.id===raw.source)
+      const original=source ? JSON.parse(source.input) : null
+      const before=original?.notes && Number.isInteger(raw.index) ? rowsFor(original.records,original.notes)[raw.index] : null
+      if (!before || !notes || notes.length>2500 || notes===before.text) {
+        return send(res,400,{error:'관찰 기록 하나를 고르고 다듬은 문장을 적어 주세요.'})
+      }
+      if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
+      active.add(session.id)
+      try {
+        const seconds=before.seconds?.length ? before.seconds : sceneSecond===null ? [] : [sceneSecond]
+        const visuals=media==='video' ? entry.youtubeId ? [] : await observationTimeline(session.organism,seconds,{includeSingleFrame:true})
+          : await observationMedia(session.organism,media)
+        const measured=(measurementVisuals(original.measurement,entry) ?? [])
+          .filter(image=>media==='photo' || seconds.includes(image.second))
+        const feedback=await agent.reviewRevision({subject:entry.title,before:before.text,after:notes,visuals:[...visuals,...measured]})
+        const revision={before:before.text,after:notes,...feedback}
+        writeCheck.run(session.id,'revision',JSON.stringify(revision))
+        return send(res,200,revision)
+      } catch (error) {
+        console.error('Observation revision failed:',error.message)
+        return send(res,502,{error:'기록을 확인하지 못했어요. 다시 시도해 주세요.'})
+      } finally {
+        active.delete(session.id)
+      }
+    }
     const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks}
     const saved = session.latest_turn ? readTurn.get(session.latest_turn,student) : null
     const prior = saved ? JSON.parse(saved.output) : null
     const id = randomUUID()
     logStudentImages(id,[])
     const date = new Date().toISOString()
-    const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && !['draft','reflection'].includes(c.kind)).map(c=>[c.kind,c.notes]))
+    const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && !['draft','reflection','revision'].includes(c.kind)).map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
     if (path === '/api/report') {
       const submitted = readPracticeHistory.all(student,session.id).map(parsedPractice).filter(item=>item.input.notes)

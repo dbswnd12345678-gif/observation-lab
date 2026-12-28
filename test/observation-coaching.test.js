@@ -93,6 +93,12 @@ test('separates video count classification, verification and the next coaching g
   assert.equal(unverified.typeDecision.status,'deferred')
   assert.match(unverified.question,/장면.*첨부/)
 
+  const typeOnly=await agent.practice({...base,typeOnly:true,notes:text,previous:unverified,
+    rows:[{text,seconds:[75]}],sceneEvidence:[{index:0,text,status:'supported'}]})
+  assert.equal(typeOnly.status,'met')
+  assert.equal(typeOnly.nextGoal,null)
+  assert.equal(typeOnly.question,null)
+
   const quantitative = await submit(text,unverified,'supported')
   assert.ok(unverified.highlights.flat().every(span=>span.kind!=='observed'))
   assert.deepEqual(quantitative.highlights[0].map(({quote,kind})=>({quote,kind})),[{quote:'두 장',kind:'observed'}])
