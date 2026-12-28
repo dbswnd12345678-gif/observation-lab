@@ -27,6 +27,7 @@ img,video{display:block;width:100%;background:#15211c;max-height:530px;object-fi
 .worksheet{padding:23px}.worksheet>div>p{color:#45564e}
 textarea{width:100%;resize:vertical;margin:6px 0 12px}textarea,input[type=password],select{border:1px solid #a9b8ad;border-radius:8px;padding:9px;font:inherit;background:#fbfcf8;color:inherit}
 label,legend{font-weight:650}fieldset{border:1px solid var(--border);border-radius:10px;margin:0 0 14px}fieldset label{display:block;margin:9px 0}
+.actions.free-observation-actions{margin-top:32px;padding-top:16px;border-top:1px solid var(--border)}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
 #mode{margin:12px 0 0}article{border:1px solid var(--border);border-radius:10px;background:#f3f7f0;padding:14px;margin-top:13px;overflow-wrap:anywhere}
 pre{white-space:pre-wrap;font:inherit;margin:8px 0}
@@ -108,6 +109,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 #goal-progress>li[data-state=done]{border-color:#28744d;color:#174732}
 #goal-progress>li[data-state=current]{border-color:#9b6a1f;background:#fff4d9;color:#553600}
 #goal-progress small{display:block}
+#goal-progress ul [aria-current=step]{font-weight:700}
 #goal-progress ul{list-style:none;margin:4px 0 0;padding:0;font-size:.76rem}
 .goal-stage-heading{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
 .goal-stage-badge{display:inline-block;border:1px solid #b8d1bc;border-radius:999px;padding:0 8px;background:#e7f2e7;color:#214a35;font-size:.85em;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}

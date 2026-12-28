@@ -271,11 +271,13 @@ function renderGoalProgress(turn) {
   const goals=['type','objectivity','depth']
   const active=turn?.nextGoal ?? (turn?.status==='met' ? null : goals.find(goal=>!achieved.includes(goal)))
   const stage=turn?.goalStages?.[active]
+  const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
+  const currentType=active==='type' ? available.find(step=>!turn?.typeProgress?.[step]) : null
   const range=stage?.from!=null && stage?.to!=null
     ? stage.from===stage.to ? ` ${stage.to}단계 유지` : ` ${stage.from} → ${stage.to}`
     : ''
   const label=active==='choice' ? '다음 목표 선택'
-    : goalNames[active] ? goalNames[active]+range : turn?.status==='met' ? '완료' : ''
+    : goalNames[active] ? goalNames[active]+(currentType ? ` · ${typeStepLabel(currentType)}` : range) : turn?.status==='met' ? '완료' : ''
   el('goal-progress-title').textContent=label ? `현재 관찰 목표 · ${label}` : '현재 관찰 목표'
   for (const [index,goal] of goals.entries()) {
     const done=achieved.includes(goal) && !(goal==='objectivity' && turn?.extraObjectivity)
@@ -300,11 +302,14 @@ function renderGoalProgress(turn) {
     append(content,'small',progressLabel)
     if (goal==='type') {
       const steps=append(content,'ul','')
-      const available=availableTypeSteps(state.type,state.media,!organisms[organism].youtubeId)
       for (const label of observationTypes[state.type].steps) {
         const confirmed=done || Boolean(turn?.typeProgress?.[label])
         const status=!available.includes(label) ? ' · 자료 없음' : confirmed ? ' ✓' : ''
-        append(steps,'li',typeStepLabel(label)+status)
+        const item=append(steps,'li',typeStepLabel(label)+status)
+        if (label===currentType) {
+          item.setAttribute('aria-current','step')
+          append(item,'span',' · 진행 중')
+        }
       }
     }
   }
@@ -713,7 +718,8 @@ function render() {
     if (state.step===2 && id===state.type) button.setAttribute('aria-current','true')
     else button.removeAttribute('aria-current')
   }
-  document.body.classList.toggle('observation-workspace',state.step===2)
+  document.body.classList.toggle('observation-workspace',state.step===1 || state.step===2)
+  el('next').parentElement.classList.toggle('free-observation-actions',state.step===1)
   el('practice-progress').hidden=state.step!==2
   if (state.step===2) renderGoalProgress(turn)
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
@@ -752,7 +758,7 @@ function render() {
   el('next').disabled=busy
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 보고서 보기')
     : nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
-    : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
+    : ['관찰 시작','관찰 기록 최종 제출','관찰 보고서'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
   el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
