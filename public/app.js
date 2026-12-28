@@ -505,47 +505,65 @@ function renderRevision(panel,conversation=false) {
     }
     return
   }
-  for (const axis of revisionAxes) {
+  const entries=revisionAxes.flatMap(axis=>{
     const result=state.revision[axis]
-    if (!result) continue
+    if (!result) return []
+    const attempts=conversation ? [...(result.previousAttempts ?? []),result] : [result]
+    return attempts.map(attempt=>({axis,attempt,order:attempt.order ?? 0}))
+  })
+  if (conversation) {
+    entries.push(...(state.revision.help ?? []).map(help=>({axis:help.axis,help,order:help.order ?? 0})))
+    entries.sort((a,b)=>a.order-b.order)
+  }
+  for (const {axis,attempt:result,help} of entries) {
+    if (help) {
+      const student=append(panel,'section','')
+      student.className='student-turn'
+      append(student,'h3','나의 질문')
+      append(student,'p',help.question)
+      const agent=append(panel,'section','')
+      agent.className='coach-card'
+      append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 도움말`)
+      append(agent,'p',help.reply)
+      continue
+    }
     if (conversation && !result.skipped) {
-      for (const attempt of [...(result.previousAttempts ?? []),result]) {
-        const student=append(panel,'section','')
-        student.className='student-turn'
-        append(student,'h3','나의 관찰 · 수정한 문장')
-        append(student,'p',attempt.after)
-        if (attempt.met) {
-          const milestone=append(panel,'section','')
-          milestone.className='goal-notice'
-          append(milestone,'h3',`✓ ${goalNames[axis]} 목표 달성`)
-          append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계`)
-        }
-        const agent=append(panel,'section','')
-        agent.className='coach-card'
-        append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 기록 확인`)
-        if (attempt.highlights?.length) {
-          renderObservationFeedback(agent,{notes:attempt.after,records:[{text:attempt.after}],
-            observationFeedback:{highlights:[attempt.highlights]}})
-        }
-        for (const {label,digest,regions=[]} of attempt.images ?? []) {
-          if (label.startsWith('2×2 필름스트립')) continue
-          const figure=append(agent,'figure','')
-          figure.className='scene-grounding'
-          const frame=append(figure,'div','')
-          frame.className='scene-grounding-frame'
-          const image=append(frame,'img','')
-          if (regions.length) renderSceneOverlay(frame,regions)
-          image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+label : label
-          image.loading='lazy'
-          image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
-          append(figure,'figcaption',`관찰 위치 확인 · ${label}`)
-        }
-        const retryDepth=axis==='depth' && !attempt.met
-        const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
-        if (feedback) append(agent,'p',feedback)
-        if (retryDepth) {
-          append(agent,'p','처음 기록한 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 처음 본 특징과 함께 적어 볼까요?')
-        }
+      const attempt=result
+      const student=append(panel,'section','')
+      student.className='student-turn'
+      append(student,'h3','나의 관찰 · 수정한 문장')
+      append(student,'p',attempt.after)
+      if (attempt.met) {
+        const milestone=append(panel,'section','')
+        milestone.className='goal-notice'
+        append(milestone,'h3',`✓ ${goalNames[axis]} 목표 달성`)
+        append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계`)
+      }
+      const agent=append(panel,'section','')
+      agent.className='coach-card'
+      append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 기록 확인`)
+      if (attempt.highlights?.length) {
+        renderObservationFeedback(agent,{notes:attempt.after,records:[{text:attempt.after}],
+          observationFeedback:{highlights:[attempt.highlights]}})
+      }
+      for (const {label,digest,regions=[]} of attempt.images ?? []) {
+        if (label.startsWith('2×2 필름스트립')) continue
+        const figure=append(agent,'figure','')
+        figure.className='scene-grounding'
+        const frame=append(figure,'div','')
+        frame.className='scene-grounding-frame'
+        const image=append(frame,'img','')
+        if (regions.length) renderSceneOverlay(frame,regions)
+        image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+label : label
+        image.loading='lazy'
+        image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
+        append(figure,'figcaption',`관찰 위치 확인 · ${label}`)
+      }
+      const retryDepth=axis==='depth' && !attempt.met
+      const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
+      if (feedback) append(agent,'p',feedback)
+      if (retryDepth) {
+        append(agent,'p','처음 기록한 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 처음 본 특징과 함께 적어 볼까요?')
       }
       continue
     }
@@ -629,18 +647,6 @@ function renderRevisionStep() {
   el('revision-skip').disabled=busy
   renderRevisionQuestion()
   renderRevision(el('revision-result'),true)
-  const helpHistory=el('revision-help-history')
-  helpHistory.replaceChildren()
-  for (const {axis,question,reply} of state.revision?.help ?? []) {
-    const student=append(helpHistory,'section','')
-    student.className='student-turn'
-    append(student,'h3','나의 질문')
-    append(student,'p',question)
-    const agent=append(helpHistory,'section','')
-    agent.className='coach-card'
-    append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 도움말`)
-    append(agent,'p',reply)
-  }
   el('revision-help-question').value=state.revisionHelpDraft ?? ''
   el('revision-help-question').disabled=busy
   el('revision-help-form').querySelector('button').disabled=busy || !connected
@@ -1157,6 +1163,7 @@ el('revision-help-form').onsubmit=event=>{
       ...(choice ? {source:choice.source,index:choice.index} : {})})
     state.revision=result.revision
     state.revisionHelpDraft=''
+    requestAnimationFrame(showLatestRevisionReply)
   })
 }
 el('revision-source').onchange=event=>{
@@ -1190,10 +1197,14 @@ el('revision-source').onchange=event=>{
 el('revision-after').oninput=event=>{state.revisionDraft=event.target.value}
 el('revision-load').onclick=()=>perform(loadRevisionChoices)
 el('revision-attach').onclick=()=>measurementTool.attachCompleted()
+function showLatestRevisionReply() {
+  if (state.step===3) el('revision-result').lastElementChild?.scrollIntoView({block:'nearest'})
+}
 async function submitRevision(input) {
   const axis=revisionAxis()
   const result=await api('/api/revision',{...currentInput(),axis,...input})
   state.revision=result.revision
+  requestAnimationFrame(showLatestRevisionReply)
   state.revisionDraft=''
   state.revisionSource=''
   measurementTool.clear()

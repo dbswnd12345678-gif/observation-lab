@@ -862,6 +862,11 @@ createServer(async (req,res) => {
       const existing=readChecks.all(session.id).find(check=>check.kind==='revision')
       const revision=existing ? JSON.parse(existing.notes) : {}
       const complete=result=>result?.met || result?.skipped
+      const nextOrder=1+Math.max(0,...(revision.help ?? []).map(turn=>turn.order ?? 0),
+        ...['objectivity','depth'].flatMap(key=>{
+          const last=revision[key]
+          return last ? [last,...(last.previousAttempts ?? [])].map(turn=>turn.order ?? 0) : []
+        }))
       const axis=complete(revision.objectivity) ? 'depth' : 'objectivity'
       if (typeof revision.before==='string' || complete(revision.depth)) return send(res,200,{revision,candidates:[]})
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
@@ -884,7 +889,7 @@ createServer(async (req,res) => {
         if (raw.action==='options') return send(res,200,{revision,candidates})
         if (raw.axis!==axis) return send(res,409,{error:'현재 목표를 다시 확인해 주세요.'})
         if (raw.action==='skip' && !choices.length) {
-          revision[axis]={skipped:true}
+          revision[axis]={skipped:true,order:nextOrder}
         } else {
           const choice=choices.find(item=>item.source===raw.source && item.index===raw.index)
           if (guidance) {
@@ -897,10 +902,13 @@ createServer(async (req,res) => {
             if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
               return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
             }
+            const last=revision[axis]
+            const previousReview=last && !last.skipped && (!choice || (last.source===choice.source && last.index===choice.index))
+              ? {text:last.after,score:last.score,feedback:last.feedback,highlights:last.highlights} : undefined
             const {reply}=await agent.helpRevision({axis,text:choice?.text,baseline:choice?.baseline,
-              question,canMeasure:!entry.youtubeId})
+              question,previousReview,canMeasure:!entry.youtubeId})
             if (!reply.trim()) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
-            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim()}]
+            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim(),order:nextOrder}]
             writeCheck.run(session.id,'revision',JSON.stringify(revision))
             return send(res,200,{revision})
           }
@@ -936,7 +944,7 @@ createServer(async (req,res) => {
           })
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
-          revision[axis]={previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
+          revision[axis]={order:nextOrder,previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
             baseline:choice.baseline,target,score,feedback,highlights:spans,images,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
