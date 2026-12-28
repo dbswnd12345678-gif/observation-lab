@@ -597,7 +597,7 @@ createServer(async (req,res) => {
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice','/api/revision'].includes(path)) {
     const student = studentId(req,res)
     let raw
-    try {raw = await body(req,['/api/start','/api/practice'].includes(path) ? 1000000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
+    try {raw = await body(req,['/api/start','/api/practice','/api/revision'].includes(path) ? 1000000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
     if (!raw || typeof raw !== 'object') return send(res,400,{error:'입력 형식을 확인해 주세요.'})
     if (path === '/api/start') {
       const first = typeof raw.first === 'string' ? raw.first.trim() : ''
@@ -846,6 +846,8 @@ createServer(async (req,res) => {
       if (!before || !notes || notes.length>2500 || notes===before.text) {
         return send(res,400,{error:'관찰 기록 하나를 고르고 다듬은 문장을 적어 주세요.'})
       }
+      const revisionMeasured=measurementVisuals(raw.measurement,entry)
+      if (!revisionMeasured) return send(res,400,{error:'측정 장면을 확인해 주세요.'})
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       active.add(session.id)
       try {
@@ -854,7 +856,8 @@ createServer(async (req,res) => {
           : await observationMedia(session.organism,media)
         const measured=(measurementVisuals(original.measurement,entry) ?? [])
           .filter(image=>media==='photo' || seconds.includes(image.second))
-        const feedback=await agent.reviewRevision({subject:entry.title,before:before.text,after:notes,visuals:[...visuals,...measured]})
+        const feedback=await agent.reviewRevision({subject:entry.title,before:before.text,after:notes,
+          visuals:[...visuals,...measured,...revisionMeasured.map(image=>({...image,label:`다듬는 중 다시 잰 ${image.label}`}))]})
         const revision={before:before.text,after:notes,...feedback}
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
         return send(res,200,revision)

@@ -12,13 +12,13 @@ const measurementPreviewUrls=[]
 
 function renderMeasurementAttachment(attachments) {
   measurementPreviewUrls.splice(0).forEach(url=>URL.revokeObjectURL(url))
-  for (const kind of ['first','notes']) {
+  for (const kind of ['first','notes','revision']) {
     const preview=el(kind+'-measurement')
     preview.hidden=true
     preview.replaceChildren()
   }
   if (!attachments.length) return
-  const preview=el(state.step===1 ? 'first-measurement' : 'notes-measurement')
+  const preview=el(state.step===1 ? 'first-measurement' : state.step===3 ? 'revision-measurement' : 'notes-measurement')
   for (const [index,attachment] of attachments.entries()) {
     const figure=append(preview,'figure','')
     figure.className='measurement-attachment'
@@ -35,7 +35,7 @@ function renderMeasurementAttachment(attachments) {
     remove.setAttribute('aria-label',caption.firstChild.textContent+' 기록에서 빼기')
     remove.onclick=()=>measurementTool.removeAttachment(attachment.second)
   }
-  append(preview,'p','관찰을 제출하면 위 장면도 AI에게 함께 보내집니다.').className='muted'
+  append(preview,'p',state.step===3 ? '다듬은 기록을 확인하면 위 장면도 AI에게 함께 보내집니다.' : '관찰을 제출하면 위 장면도 AI에게 함께 보내집니다.').className='muted'
   preview.hidden=false
 }
 const steps = [...document.querySelectorAll('[data-step]')]
@@ -675,7 +675,7 @@ function remainingTopics(from=organism) {
 }
 
 function render() {
-  el('measurement-card').hidden = ![1,2].includes(state.step) || Boolean(organisms[organism].youtubeId)
+  el('measurement-card').hidden = !([1,2].includes(state.step) || state.step===3 && !state.revision) || Boolean(organisms[organism].youtubeId)
   el('angle-start').disabled = busy
   el('ruler-start').disabled = busy
   steps.forEach((button,i)=>{
@@ -704,6 +704,7 @@ function render() {
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
   el('first-measurement-guide').hidden=!canAttach
+  el('revision-measurement-guide').hidden=embedded
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===4)
   el('activity-layout').classList.toggle('report-with-media',state.step===4)
@@ -979,8 +980,9 @@ el('revision-form').onsubmit=event=>{
   if (!source || !notes) return
   state.revisionSource=source
   return perform(async()=>{
-    state.revision=await api('/api/revision',{...currentInput(),...JSON.parse(source),notes})
+    state.revision=await api('/api/revision',{...currentInput(),...JSON.parse(source),notes,measurement:measurementTool.attachments})
     state.unlocked=4
+    measurementTool.clear()
   })
 }
 el('report').onclick=()=>perform(async()=>{
