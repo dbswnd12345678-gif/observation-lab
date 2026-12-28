@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-help">
-<script type="module" src="/app.js?v=revision-help"></script>
+<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=activity-introduction">
+<script type="module" src="/app.js?v=activity-introduction"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -23,6 +23,27 @@
 <p id="student-access-status" role="status"></p>
 </section>
 <p id="student-session-status" role="status"></p>
+<section id="activity-intro" class="worksheet activity-intro" aria-labelledby="activity-intro-title" hidden>
+<h1 id="activity-intro-title" tabindex="-1">생물 관찰 활동 안내</h1>
+<p>사진과 영상을 여러 방법으로 살펴보고, 직접 확인한 사실을 관찰 문장으로 기록해 보세요.</p>
+<h2>관찰할 주제</h2>
+<ol class="activity-topics">
+<li>공작나비 <span>(사진)</span></li>
+<li>제왕나비의 변태 과정 <span>(영상)</span></li>
+<li>리마콩의 발아와 생장 <span>(영상)</span></li>
+</ol>
+<h2>주제마다 이렇게 진행해요</h2>
+<ol class="activity-steps">
+<li><strong>자유 관찰</strong> — 사진이나 영상을 보고 발견한 사실을 자유롭게 적어요.</li>
+<li><strong>유형별 관찰</strong> — AI Agent의 안내를 따라 여러 방법으로 관찰하고 기록해요.</li>
+<li><strong>객관도와 수준 높이기</strong> — 기록을 골라 다른 사람도 확인할 수 있게 고치고, 처음 본 특징을 더 자세히 살펴봐요.</li>
+<li><strong>관찰 보고서</strong> — 처음 쓴 문장과 이후 기록을 비교해요.</li>
+</ol>
+<h2>AI Agent는 어떻게 도와주나요?</h2>
+<p>제출한 문장과 관찰 장면을 바탕으로 피드백과 질문을 줘요. 볼 부분과 쓸 문장은 직접 정하고, 막히면 ‘질문·도움 요청’을 이용하세요.</p>
+<div class="actions"><button id="activity-intro-continue" type="button">관찰 활동 시작하기</button></div>
+<p id="activity-intro-status" role="status"></p>
+</section>
 <div class="lesson-shell" hidden>
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>

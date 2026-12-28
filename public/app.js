@@ -1227,20 +1227,40 @@ const coachAvailability = api('/api/status').then(status=>{
   el('mode').textContent=connected ? '' : '기록은 저장할 수 있어요. AI 질문을 준비 중이에요.'
   if (state) render()
 }).catch(error=>{el('mode').textContent=error.message})
+function showActivityIntro() {
+  el('student-access').hidden=true
+  el('teacher-login-link').hidden=true
+  el('student-profile').hidden=false
+  el('current-student').textContent=learner.login
+  el('activity-intro-continue').textContent=Object.keys(learner.activities).length
+    ? '관찰 활동 이어가기' : '관찰 활동 시작하기'
+  el('activity-intro').hidden=false
+  el('activity-intro-title').focus()
+}
+el('activity-intro-continue').onclick=async event=>{
+  const button=event.currentTarget
+  button.disabled=true
+  el('activity-intro-status').textContent=''
+  try {
+    await openLearning()
+    storage('setItem','activity-intro-seen','1')
+  } catch (error) {
+    el('activity-intro-status').textContent=error.message
+  } finally {button.disabled=false}
+}
 async function openLearning() {
   const saved=storage('getItem','selected-organism') || learner.recentOrganism
   const topic=[...el('organism').options].some(option=>option.value===saved) ? saved : defaultOrganism
   busy=true
   try {
     await selectOrganism(topic)
-    el('student-access').hidden=true
-    el('teacher-login-link').hidden=true
-    el('student-profile').hidden=false
+    el('activity-intro').hidden=true
     el('lesson-title').hidden=false
-    el('current-student').textContent=learner.login
     document.querySelector('.lesson-shell').hidden=false
   } finally {busy=false}
   render()
+  window.scrollTo(0,0)
+  el('lesson-title').focus({preventScroll:true})
   await coachAvailability
   if (state.step===3 && !revisionComplete()) await perform(loadRevisionChoices)
   if (state.id && state.step===2 && !state.finished && !state.practices[state.type]) await perform(()=>enterPractice(state.type))
@@ -1255,7 +1275,7 @@ el('student-login').onsubmit=async event=>{
   try {
     const result=await api('/api/learner',{action:'start',login:el('student-id').value})
     learner=result.learner
-    await openLearning()
+    showActivityIntro()
     form.reset()
   } catch (error) {el('student-access-status').textContent=error.message}
   finally {button.disabled=false}
@@ -1264,6 +1284,7 @@ el('student-logout').onclick=async ()=>{
   el('student-logout').disabled=true
   try {
     await api('/api/learner',{action:'logout'})
+    storage('removeItem','activity-intro-seen')
     location.reload()
   } catch (error) {
     el('student-session-status').textContent=error.message
@@ -1273,5 +1294,8 @@ el('student-logout').onclick=async ()=>{
 try {
   const result=await api('/api/learner')
   learner=result.learner
-  if (learner) await openLearning()
+  if (learner) {
+    showActivityIntro()
+    if (storage('getItem','activity-intro-seen')) el('activity-intro-continue').click()
+  }
 } catch (error) {el('student-access-status').textContent=error.message}
