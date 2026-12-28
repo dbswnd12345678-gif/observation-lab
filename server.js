@@ -849,7 +849,8 @@ createServer(async (req,res) => {
       const axis=complete(revision.objectivity) ? 'depth' : 'objectivity'
       if (typeof revision.before==='string' || complete(revision.depth)) return send(res,200,{revision,candidates:[]})
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
-      active.add(session.id)
+      const guidance=raw.action==='guidance'
+      if (!guidance) active.add(session.id)
       try {
         const initial=readTurn.get(session.id,student)
         const firstInput=JSON.parse(initial?.input ?? '{}')
@@ -870,6 +871,11 @@ createServer(async (req,res) => {
           revision[axis]={skipped:true}
         } else {
           const choice=choices.find(item=>item.source===raw.source && item.index===raw.index)
+          if (guidance) {
+            if (!choice) return send(res,400,{error:'현재 목표에 맞는 문장을 골라 주세요.'})
+            const {diagnosis}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
+            return send(res,200,{diagnosis:diagnosis.trim()})
+          }
           const newImages=measurementVisuals(raw.measurement,entry)
           if (!choice || !notes || notes.length>2500 || notes===choice.text || !newImages) {
             return send(res,400,{error:'목표에 맞는 문장을 고르고 다듬은 기록과 첨부 장면을 확인해 주세요.'})
@@ -895,7 +901,7 @@ createServer(async (req,res) => {
         console.error('Observation revision failed:',error.message)
         return send(res,502,{error:'기록을 확인하지 못했어요. 다시 시도해 주세요.'})
       } finally {
-        active.delete(session.id)
+        if (!guidance) active.delete(session.id)
       }
     }
     const input = {activity:session.id,organism:session.organism,first:session.first,notes,media,marks}

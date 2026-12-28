@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-conversation">
-<script type="module" src="/app.js?v=revision-depth-guidance"></script>
+<script type="module" src="/app.js?v=revision-review-actions"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -33,7 +33,7 @@
 <button data-step="1">2. 자유 관찰</button>
 <button data-step="2">3. 유형별 관찰</button>
 <div id="type-menu" class="type-menu" aria-label="관찰 유형" hidden></div>
-<button data-step="3">4. 관찰 기록 다듬기</button>
+<button data-step="3">4. 객관도와 수준 높이기</button>
 <button data-step="4">5. 관찰 보고서</button>
 </nav>
 </aside>
@@ -131,22 +131,22 @@
 <button id="coach" type="submit">관찰 보내기</button>
 </form>
 </div>
-<div data-panel="3" hidden><h2>관찰 기록 다듬기</h2>
+<div data-panel="3" hidden><h2>객관도와 수준 높이기</h2>
 <div id="revision-result" aria-live="polite"></div>
 <form id="revision-form">
-<p>기록 하나를 골라 다시 관찰하고, 문장을 스스로 고쳐 보세요.</p>
+<p>관찰 기록을 골라 검토하고, 문장의 객관도와 수준을 높여 보세요.</p>
 <label for="revision-source">다듬을 관찰 기록</label>
 <select id="revision-source" required></select>
 <div id="revision-guidance" hidden aria-live="polite">
 <section class="student-turn"><h3>고른 관찰 문장</h3><p id="revision-selected"></p></section>
-<section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-question"></p></section>
+<section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-diagnosis"></p><p id="revision-question"></p></section>
 </div>
 <div id="revision-editor" hidden>
 <label for="revision-after">다듬은 관찰 기록</label>
 <textarea id="revision-after" rows="4" maxlength="2500" required></textarea>
 <button id="revision-attach" class="quiet" type="button">측정 장면 첨부하기</button>
 <div id="revision-measurement" aria-label="첨부한 측정 장면" hidden></div>
-<button type="submit">다듬은 기록 확인하기</button>
+<button id="revision-submit" type="submit">객관도 검토하기</button>
 </div>
 </form>
 <button id="revision-load" type="button" hidden>다듬을 기록 불러오기</button>

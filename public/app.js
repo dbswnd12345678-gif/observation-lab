@@ -484,7 +484,7 @@ function renderConversation() {
       } else {
         const message='기록 하나를 골라 다듬어 볼까요?'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
-        const reportButton=append(agent,'button','관찰 기록 다듬기')
+        const reportButton=append(agent,'button','객관도와 수준 높이기')
         reportButton.type='button'
         reportButton.disabled=busy
         reportButton.onclick=()=>el('next').click()
@@ -543,13 +543,20 @@ function renderRevisionQuestion() {
   const depth=revisionAxis()==='depth'
   el('revision-guidance-title').textContent=depth
     ? '관찰 AI Agent · 관찰 수준 높이기' : '관찰 AI Agent · 객관도 높이기'
+  const description=depth ? '직접 본 특징을 하나 기록했어요.' : [
+    '직접 확인한 모습이 문장에 아직 드러나지 않아요.',
+    '무엇을 봤는지는 일부 드러나지만 다른 사람이 같은 모습을 찾기 어려워요.',
+    '직접 본 특징을 다른 사람도 알아볼 수 있게 기록했어요.'
+  ][choice.baseline]
+  el('revision-diagnosis').textContent=`현재 ${depth ? '관찰 수준' : '객관도'} ${choice.baseline}단계 · ${choice.diagnosis || description}`
+  const toolHint=organisms[organism].youtubeId ? '' : ' 재어 보고 싶다면 측정 도구를 사용해도 좋아요.'
   el('revision-question').textContent=depth
-    ? '이번에는 선택한 문장에 적힌 특징을 다시 살펴볼 거예요. 그 특징의 모양이 어떻게 이어지는지, 주변과 어떤 관계가 있는지처럼 더 자세히 봐야 알 수 있는 점 하나를 찾아 처음 본 특징과 함께 한 문장에 적어 볼까요?'
+    ? '처음 본 특징에서 새로 확인한 세부 모습이나 관계를 연결하면 관찰 수준을 높일 수 있어요. 선택한 문장을 다시 읽고, 더 자세히 확인할 점 하나를 직접 골라 함께 적어 볼까요?'
     : choice.baseline===2
-      ? '같은 특징을 다시 보고, 다른 사람도 확인할 수 있도록 무엇을 세거나 쟀는지와 그 값을 적어 볼까요?'
+      ? `확인할 수 있는 점을 숫자나 비율 등으로 나타내면 객관도를 높일 수 있어요.${toolHint} 같은 장면에서 숫자로 표현할 수 있는 점을 직접 골라 적어 볼까요?`
       : choice.baseline===1
-        ? '어느 부분에서 어떤 모습이 보였는지 구체적으로 적어 볼까요? 다른 사람도 같은 곳을 찾아 확인할 수 있게 써 보세요.'
-        : '같은 대상을 다시 살펴보고, 눈으로 직접 확인한 모습 하나를 골라 문장으로 적어 볼까요?'
+        ? '어디에서 무엇을 봤는지 구체적으로 쓰면 다른 사람도 같은 장면에서 확인할 수 있어요. 어떤 점을 더 분명하게 적을 수 있을까요?'
+        : '생각이나 느낌을 직접 확인한 사실로 바꾸면 객관도를 높일 수 있어요. 같은 대상을 다시 보고, 눈으로 확인한 모습 하나를 골라 적어 볼까요?'
 }
 function renderRevisionStep() {
   const axis=revisionAxis()
@@ -564,7 +571,9 @@ function renderRevisionStep() {
   select.disabled=busy
   el('revision-after').value=state.revisionDraft ?? ''
   el('revision-form').hidden=revisionComplete() || !candidates?.length
-  el('revision-form').querySelector('[type=submit]').disabled=busy || !connected
+  const submit=el('revision-submit')
+  submit.textContent=axis==='depth' ? '관찰 수준 검토하기' : '객관도 검토하기'
+  submit.disabled=busy || !connected
   el('revision-attach').hidden=Boolean(organisms[organism].youtubeId)
   el('revision-attach').disabled=busy || !measurementTool.canAttach()
   el('revision-load').hidden=revisionComplete() || Boolean(candidates)
@@ -573,7 +582,7 @@ function renderRevisionStep() {
   el('revision-skip').disabled=busy
   renderRevisionQuestion()
   renderRevision(el('revision-result'),true)
-  el('goal-progress-title').textContent='현재 관찰 목표 · 관찰 기록 다듬기'
+  el('goal-progress-title').textContent='현재 관찰 목표 · 객관도와 수준 높이기'
   const goals=el('goal-progress')
   goals.replaceChildren()
   for (const step of revisionAxes) {
@@ -826,9 +835,9 @@ function render() {
   const mayDefer=state.step===2 && !state.finished && turn?.canContinue
   el('next').hidden=state.step===4 || (state.step===3 && !revisionComplete()) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
-  el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 관찰 기록 다듬기')
+  el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 객관도와 수준 높이기')
     : nextType && !state.finished ? '다음 관찰로 이동'
-    : ['관찰 시작','관찰 기록 최종 제출','관찰 기록 다듬기','관찰 보고서 보기'][state.step] || ''
+    : ['관찰 시작','관찰 기록 최종 제출','객관도와 수준 높이기','관찰 보고서 보기'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
   el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
@@ -1073,6 +1082,16 @@ el('revision-source').onchange=event=>{
     el('video').currentTime=second
   }
   renderRevisionStep()
+  const choice=selectedRevision()
+  if (choice && choice.diagnosis===undefined) {
+    const activity=state.id
+    choice.diagnosis=''
+    api('/api/revision',{activity,action:'guidance',axis:revisionAxis(),source:choice.source,index:choice.index})
+      .then(({diagnosis})=>{
+        choice.diagnosis=diagnosis
+        if (state.id===activity && state.step===3 && selectedRevision()===choice) renderRevisionQuestion()
+      }).catch(()=>{delete choice.diagnosis})
+  }
 }
 el('revision-after').oninput=event=>{state.revisionDraft=event.target.value}
 el('revision-load').onclick=()=>perform(loadRevisionChoices)
