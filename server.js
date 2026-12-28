@@ -905,17 +905,26 @@ createServer(async (req,res) => {
             .filter(image=>media==='photo' || seconds.includes(image.second))
           const reviewedImages=[...visuals,...originalImages,...newImages]
           const target=choice.baseline+1
-          const {score,feedback}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
+          const {score,feedback,highlights=[],regions=[]}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
             before:choice.text,after:notes,visuals:reviewedImages})
-          const images=reviewedImages.map(({label,bytes})=>{
+          const spans=highlights.flatMap(({quote,kind,explanation})=>{
+            const start=quote.trim() ? notes.indexOf(quote) : -1
+            return start<0 ? [] : [{start,end:start+quote.length,quote,kind,explanation}]
+          }).sort((a,b)=>a.start-b.start)
+          const boxes=regions.filter(({imageIndex,x,y,width,height})=>
+            Number.isInteger(imageIndex) && imageIndex>=0 && imageIndex<reviewedImages.length &&
+            [x,y,width,height].every(Number.isFinite) && x>=0 && y>=0 &&
+            width>0 && height>0 && x+width<=100 && y+height<=100
+          ).slice(0,2)
+          const images=reviewedImages.map(({label,bytes},index)=>{
             const digest=createHash('sha256').update(bytes).digest('hex')
             insertImage.run(digest,bytes)
-            return {label,digest}
+            return {label,digest,regions:boxes.filter(box=>box.imageIndex===index)}
           })
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
           revision[axis]={previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
-            baseline:choice.baseline,target,score,feedback,images,met:score>=target}
+            baseline:choice.baseline,target,score,feedback,highlights:spans,images,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
         return send(res,200,{revision})

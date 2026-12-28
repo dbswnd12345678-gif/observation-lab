@@ -292,8 +292,21 @@ function renderGoalProgress(turn) {
   }
 }
 
-function renderSceneRegions(agent,regions=[]) {
+function renderSceneOverlay(frame,boxes) {
   const svgNamespace='http://www.w3.org/2000/svg'
+  const overlay=document.createElementNS(svgNamespace,'svg')
+  overlay.setAttribute('viewBox','0 0 100 100')
+  overlay.setAttribute('preserveAspectRatio','none')
+  overlay.setAttribute('aria-hidden','true')
+  for (const {x,y,width,height} of boxes) {
+    const rect=document.createElementNS(svgNamespace,'rect')
+    for (const [name,value] of Object.entries({x,y,width,height})) rect.setAttribute(name,value)
+    overlay.append(rect)
+  }
+  frame.append(overlay)
+}
+
+function renderSceneRegions(agent,regions=[]) {
   for (const [second,boxes] of Map.groupBy(regions,region=>region.second)) {
     const figure=append(agent,'figure','')
     figure.className='scene-grounding'
@@ -303,19 +316,12 @@ function renderSceneRegions(agent,regions=[]) {
     image.alt='AI가 확인한 위치가 표시된 관찰 장면'
     image.loading='lazy'
     image.addEventListener('error',()=>figure.remove())
-    const overlay=document.createElementNS(svgNamespace,'svg')
-    overlay.setAttribute('viewBox','0 0 100 100')
-    overlay.setAttribute('preserveAspectRatio','none')
-    overlay.setAttribute('aria-hidden','true')
-    for (const {x,y,width,height} of boxes) {
-      const rect=document.createElementNS(svgNamespace,'rect')
-      for (const [name,value] of Object.entries({x,y,width,height})) rect.setAttribute(name,value)
-      overlay.append(rect)
-    }
-    frame.append(overlay)
+    renderSceneOverlay(frame,boxes)
     image.src=second===null ? `/${organism}.jpg` : '/api/scene-frame?'+new URLSearchParams({organism,second})
+    const quotes=[...new Set(boxes.map(box=>box.quote).filter(Boolean))]
     const time=second===null ? '' : ` · ${Math.floor(second/60)}분 ${String(second%60).padStart(2,'0')}초`
-    append(figure,'figcaption',`관찰 위치 확인${time}`)
+    const caption=append(figure,'figcaption',`관찰 위치 확인${time}`)
+    if (quotes.length) append(caption,'div',quotes.map(quote=>`“${quote}”`).join(' · '))
   }
 }
 
@@ -526,11 +532,18 @@ function renderRevision(panel,conversation=false) {
         const agent=append(panel,'section','')
         agent.className='coach-card'
         append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 기록 확인`)
-        for (const {label,digest} of attempt.images ?? []) {
+        if (attempt.highlights?.length) {
+          renderObservationFeedback(agent,{notes:attempt.after,records:[{text:attempt.after}],
+            observationFeedback:{highlights:[attempt.highlights]}})
+        }
+        for (const {label,digest,regions=[]} of attempt.images ?? []) {
           const figure=append(agent,'figure','')
           figure.className='scene-grounding'
-          const image=append(figure,'img','')
-          image.alt=label
+          const frame=append(figure,'div','')
+          frame.className='scene-grounding-frame'
+          const image=append(frame,'img','')
+          if (regions.length) renderSceneOverlay(frame,regions)
+          image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+label : label
           image.loading='lazy'
           image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
           append(figure,'figcaption',`AI가 확인한 이미지 · ${label}`)
@@ -580,7 +593,7 @@ function renderRevisionStep() {
   select.replaceChildren()
   append(select,'option','문장을 선택해 주세요').value=''
   candidates?.forEach((choice,index)=>{
-    append(select,'option',choice.text).value=String(index)
+    append(select,'option',`${choice.text} (${goalNames[axis]} ${choice.baseline})`).value=String(index)
   })
   select.value=state.revisionSource ?? ''
   select.disabled=busy
