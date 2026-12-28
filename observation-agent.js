@@ -23,7 +23,7 @@ const initialEvidence = {
   quantity:'대상 하나에서 본 점 또는 여러 대상을 구분해 각각에서 본 점을 적었다.',
   temporal:'한 장면에서 본 점 또는 두 장면을 관찰해 확인한 공통점이나 차이를 적었다.',
   descriptive:'직접 본 색·모양·위치·배열 등의 특징을 기록했다.',
-  part:'특정한 구조나 부분과 그 특징을 직접 기술했거나, 생물 전체의 윤곽 또는 부분의 배치를 기술했다. 한 부분만 기록했다면 전체와 연결해 확장할 수 있다.',
+  part:'특정한 구조나 부분과 그 특징을 직접 기술했거나, 대상 전체에 걸쳐 확인되는 특징이나 여러 부위의 관계를 기술했다. 한 부분만 기록했다면 전체와 연결해 확장할 수 있다.',
   comparison:'두 대상이나 부분에서 각각 본 특징을 나란히 기록하거나 무엇이 같고 다른지 밝혔다.',
   count:'숫자나 우리말 수량 표현으로 개수 또는 비교 기준이 분명한 비율이나 범위를 기록했다. 많다·적다 또는 각각 있다는 표현만으로는 출발점이 아니다.',
   time:'영상의 특정 장면의 변화나 시점 사이 차이를 기록했다. 영상에 등장하는 정적인 특징만으로는 출발점이 아니다.'
@@ -553,7 +553,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       '수준을 판정할 때 depth의 baseFeature, additionalInformation, connection, verifiedScope에 기본 특징, 새 정보, 둘의 연결, 자료의 확인 범위를 각각 짧게 적는다. 없는 항목은 빈 문자열로 둔다. 새 정보의 구조는 갖췄으나 근거가 불명확하면 detail에서 구분하고, 확인하지 못한 2차 정보만으로 수준 2 목표를 달성 처리하지 않는다.',
       '객관도와 수준 목표는 서로 독립적으로 기준 기록에서 한 단계 높이는 것이다. 상한에 도달한 축은 해당 단계 유지가 목표다. detail에는 학생이 쓴 기록에 근거한 판단 이유를 간단히 쓴다. 객관도 2→3은 한 개의 기준과 범위를 정해 확인 가능한 개수나 비율 등의 근거가 있을 때만 인정한다. 계수하기 어려우면 경계가 뚜렷한 다른 부위나 장면, 또는 기준이 눈에 보이는 화면상 비율을 제안한다. 근거 없는 수치나 실측을 요구하지 않는다. 수준 1→2는 이전 특징에 연결된 세부 정보나 관계를 더 탐색하도록 한다.',
       '제출 후 ratings에는 학생의 최신 rows를 진단한다. previous.question과 previous.questionEvidence를 확인하고 최신 문장이 앞 발문에 대한 답인지 판단한다. 질문에서 합의된 대상·범위는 학생이 답에서 같은 대상을 분명히 가리킬 때 문맥으로 적용할 수 있다. 이때 사진에서 실제 확인되는 관찰만 인정한다. 힌트 요청을 새 관찰로 평가하지 않는다. typeEvidence에는 현재 탭의 유형에 실제 해당하는 기록 인덱스를 적는다. 해당 방법을 쓰지 않았거나 판단하기 어려우면 빈 배열이다. 각 축의 index에는 해당 축을 따로 평가할 수 있고, 기준이 있으면 관련되어 비교 가능한 기록 하나를 선택한다. typeEvidence에 들어 있는 기록을 우선한다. 감상·추론 또는 유형을 충족하지 못한 기록은 다음 지도에 도움이 될 때 index로 지정할 수 있지만 유형 수행의 근거가 되지 않는다. 두 축에 서로 다른 기록을 사용해도 된다. 이전에 달성한 축은 추가 과제를 만들지 않는다. 새로운 정보가 없는 동일 기록은 향상 근거가 될 수 없다.',
-      spatial ? '전체·부분 탭에는 공용 입력란 하나가 있다. 첫 질문은 전체 또는 부분 중 하나만 권하고 칸을 나누어 쓰라고 하지 않는다. spatialEvidence.whole에는 대상 전체의 윤곽·형태·구성 요소 사이의 전체 배치가 직접 기록된 최신 문장 인덱스를, spatialEvidence.part에는 알아볼 수 있는 특정 부위의 특징이 직접 기록된 최신 문장 인덱스를 넣는다. 한 문장에 각각에 해당하는 직접 관찰이 모두 포함되어 있으면 두 배열에 넣을 수 있다. 막연한 개수나 분류 기준만으로 전체나 부분의 특징을 인정하지 않는다. 이미 확인한 범위에 해당하는 특정 부위에서, 셀 대상과 수치가 분명하고 자료가 뒷받침되면 부분의 정량적 특징이다. 예를 들어 윗날개 계수를 물었을 때 학생이 쓴 ‘주황색 윗날개는 2장이다’는 사진에서 확인되면 부분 관찰의 증거다. 사진에서 그 수치와 범위를 확인할 수 있으면 같은 기록을 spatialEvidence.part와 objectivity.index에 지정한다. 앞 발문에서 제시하지 않은 경계 설명이나 새 조건을 뒤늦게 필수로 요구하지 않는다. 기존 제출에서 확인한 범위는 spatialCoverage에 저장되어 있으며 반대 범위를 같은 제출에서 다시 쓰게 하지 않는다. 두 범위가 갖춰지면 최신 기록을 기존 기준과 비교하되 관련 있는 대상·특징의 증거를 우선한다.' : '',
+      spatial ? '전체·부분 탭에는 공용 입력란 하나가 있다. 첫 질문은 전체 또는 부분 중 하나만 권하고 칸을 나누어 쓰라고 하지 않는다. spatialEvidence.whole에는 기준 대상 전체에 걸친 특징이나 여러 부위의 관계를 기록한 문장 인덱스를 넣는다. 전체 형태, 대칭, 배치, 색의 분포, 반복 무늬, 가로세로 비율, 자세, 방향, 영상에서 전체가 움직이거나 위치가 달라지는 모습도 해당한다. spatialEvidence.part에는 기준 대상의 특정 부위에 한정된 특징을 기록한 문장 인덱스를 넣는다. 기준 대상이 나비라면 날개의 색 자체는 부분이고, 몸통을 중심으로 양옆에 색이 어떻게 분포하는지는 전체에 해당한다. 관찰 범위와 장면에서 확인 가능한지는 별개다. 대상 전체를 설명한 문장은 장면 검증에서 세부 설명이 보류되어도 범위는 whole로 분류한다. 학생에게 다시 살펴볼 때 특정 특징을 지정하거나 윤곽만 보도록 권하지 않는다. 한 문장에 각각에 해당하는 직접 관찰이 모두 포함되어 있으면 두 배열에 넣을 수 있다. 막연한 개수나 분류 기준만으로 전체나 부분의 특징을 인정하지 않는다. 이미 확인한 범위에 해당하는 특정 부위에서, 셀 대상과 수치가 분명하고 자료가 뒷받침되면 부분의 정량적 특징이다. 예를 들어 윗날개 계수를 물었을 때 학생이 쓴 ‘주황색 윗날개는 2장이다’는 사진에서 확인되면 부분 관찰의 증거다. 사진에서 그 수치와 범위를 확인할 수 있으면 같은 기록을 spatialEvidence.part와 objectivity.index에 지정한다. 앞 발문에서 제시하지 않은 경계 설명이나 새 조건을 뒤늦게 필수로 요구하지 않는다. 기존 제출에서 확인한 범위는 spatialCoverage에 저장되어 있으며 반대 범위를 같은 제출에서 다시 쓰게 하지 않는다. 두 범위가 갖춰지면 최신 기록을 기존 기준과 비교하되 관련 있는 대상·특징의 증거를 우선한다.' : '',
       '시간 의존적 관찰은 학생이 고른 서로 다른 두 장면을 동일 문장에 붙이고 한 기준으로 차이 또는 공통점을 기록하면 인정한다. “첫 시점보다 둘째 시점에 가지가 더 많이 보인다”는 하나의 기준을 적용한 비교다. 값을 따로 열거하거나 특정 가지 하나를 추적할 필요는 없다. firstComparison은 참고 시점이며 학생의 다른 선택도 유효하다. 대표 프레임 시각과 특정 속성을 필수 조건으로 고정하지 않는다. 챕터가 달라도 비교할 수 있고 서로 다른 개체는 단계별 차이로 설명한다. 여러 문장의 장면 쌍은 각 문장의 sceneEvidence와 대조한다.',
       'quantificationBlocked는 학생이 해당 범위를 세기 어렵다고 했거나 사진·제공된 장면에서 계수 단위를 구별할 수 없을 때 true로 둔다. 해당 부위를 확대하거나 범위를 더 좁혀 같은 특징을 다시 세게 하지 않는다. 앞서 다른 장면이나 부위를 선택할 수 있다고 안내했다면 학생이 새로 고른 범위에서 직접 확인되는 수치를 기존 주제와 다르다는 이유로 배제하지 않는다. 화면상 비율은 전체와 그중 살핀 부분을 문장과 화면에서 알아볼 수 있고, 화면에서 보이는 비중과 대략 맞으면 정량 근거로 인정한다. 정확한 측정값이나 경계선을 요구하지 않는다. 대략 절반, 약 3분의 2, 60~70%처럼 어림값임이 드러나면 인정할 수 있다. 전체나 부분이 모호하거나 화면이 어림값을 뒷받침하지 못하면 보류한다. 영상의 재생 시각만 적은 기록은 정량 관찰에 해당하지 않는다. 정량 탭의 typeEvidence에는 기준을 명시하여 확인할 수 있는 비율 기록도 포함한다. 세기 어렵다는 확인 한계만으로 객관도 3이나 정량 관찰 달성을 인정하지 않는다. 첨부 장면에서 확인되지 않은 수치를 그 문장의 정량 근거로 쓰지 않는다.',
       scoringRules
@@ -601,8 +601,13 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       const objectivity=confirmedQuantities.has(index) ? 3 : row.objectivity
       return {...row,objectivity:(unverifiedCount || missingQuantityEvidence || conflictingCounts.has(index)) && objectivity===3 ? null : objectivity}
     })
+    const wholeSceneLimits=new Map((spatial ? sceneEvidence ?? [] : [])
+      .filter(check=>['unclear','needs-scenes'].includes(check.status) &&
+        result.spatialEvidence?.whole?.includes(check.index))
+      .map(check=>[check.index,check]))
     const scopes=spatial ? Object.fromEntries(['whole','part'].map(scope=>[
       scope,ratings.flatMap((rating,index)=>{
+        if (scope==='whole' && wholeSceneLimits.has(index)) return []
         const label=scope==='whole' ? '전체' : '부분'
         const verifiedCount=Boolean(priorCoverage[scope] && rating.objectivity===3 && rating.types.includes(label))
         const identified=result.spatialEvidence?.[scope]?.includes(index)
@@ -639,13 +644,15 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const nextTypeStep=typeSteps.find(step=>!typeProgress[step]) ?? null
     const typeAchievement=priorType ?? (!nextTypeStep && submittedType
       ? {text:submittedType.text,summary:spatial ? '전체 모습과 한 부분을 각각 관찰했어요.' : ''} : null)
+    const pendingWhole=activeType==='전체' && !submittedType ? wholeSceneLimits.values().next().value : null
     const typeDecision=activeType && notes && !helpRequested ? {
-      step:activeType,status:submittedType ? 'met' : pendingCount ? 'deferred' : 'unmet',
-      evidence:submittedType?.text ?? pendingCount?.text ?? (activeType==='정량' ? conflictingCount?.text : undefined),
+      step:activeType,status:submittedType ? 'met' : pendingCount || pendingWhole ? 'deferred' : 'unmet',
+      evidence:submittedType?.text ?? pendingWhole?.text ?? pendingCount?.text ?? (activeType==='정량' ? conflictingCount?.text : undefined),
       reason:type==='comparison' && !submittedType
         ? '두 대상을 구분하고 각각에서 관찰한 특징을 나란히 기록하면 비교를 확인할 수 있습니다.'
         : submittedType ? '현재 목표에 해당하는 관찰을 학생 기록에서 확인했습니다.'
         : conflictingCount && activeType==='정량' ? '기록한 수량과 단위가 장면에서 확인한 내용과 다릅니다.'
+        : pendingWhole ? '대상 전체를 살핀 기록입니다. 적은 특징이 장면과 일치하는지는 확인을 보류했습니다.'
         : pendingCount ? '정량 표현을 기록했지만 장면에서 수량을 확인하지 못했습니다.' : '이번 기록에서 현재 유형의 근거를 확인하기 어렵습니다.'
     } : null
     const anchor=notes ? null : initialRatings[result.anchor]
@@ -732,7 +739,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const offerGoalChoice=!typeOnly && objectiveMet && goals.objectivity.achieved.score<maximumScore.objectivity && !goals.depth.achieved
     const met=Boolean(typeAchievement) && (typeOnly || Object.values(goals).every(goal=>goal.achieved))
     const status=!notes ? 'ready' : met ? 'met' : 'partial'
-    const assessment=typeDecision ? {type:{status:submittedType ? 'observed' : pendingCount ? 'deferred' : 'insufficient',
+    const assessment=typeDecision ? {type:{status:submittedType ? 'observed' : pendingCount || pendingWhole ? 'deferred' : 'insufficient',
       ...(typeDecision.evidence ? {evidence:typeDecision.evidence} : {}),detail:typeDecision.reason}} : null
     const firstPrompt=!notes && !previous
     const repeatsMethod=firstPrompt && anchor?.types?.includes(activeType)
@@ -766,7 +773,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     }
     const nextGoal=met ? null : nextTypeStep ? 'type' : offerGoalChoice ? 'choice' : extraObjectivity || !goals.objectivity.achieved ? 'objectivity' : 'depth'
     const scopeQuestion=spatial && nextTypeStep==='전체'
-      ? '관찰 대상 하나를 골라 전체를 한눈에 보고, 눈에 띄는 특징을 관찰 문장으로 적어 볼까요?'
+      ? '대상을 한눈에 보고, 전체에서 눈에 띄는 특징 하나를 적어 볼까요?'
       : spatial && nextTypeStep==='부분'
         ? '관찰 대상에서 더 보고 싶은 부분 하나를 골라, 그곳에서 직접 확인한 특징을 새 관찰 문장으로 적어 볼까요?'
         : spatial && nextGoal==='objectivity' && questionRule==='3.3'
@@ -920,6 +927,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         if (!useScopeQuestion) questionReason='coaching_failed'
         console.error('Observation coaching failed:',error.message)
       }
+    }
+    if (pendingWhole && !helpRequested) {
+      feedback='대상 전체를 살펴보셨어요. 적은 특징이 장면과 일치하는지는 아직 확인하기 어려워요.'
     }
     if (startsVideoComparisonObjectivity) {
       feedback='두 장면에서 본 모습을 비교해 시간에 따른 관찰을 기록했어요.'
