@@ -854,6 +854,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           ? `이제 ${observationStepGuidance[nextTypeStep] ?? target.goal}` : ''
     const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&
       activeType==='시간의존적'
+    const photoObjectivityQuestion=media==='photo' && activeType==='정량' && submittedType && nextGoal==='objectivity'
+      ? '사진에서 숫자로 나타낼 수 있는 특징을 하나 골라 보세요. 다른 사람도 같은 곳을 찾아 확인할 수 있도록, 사진에서 어디를 세거나 쟀는지와 그 결과를 한 문장에 적어 볼까요?'
+      : ''
     const comparisonQuestion=startsVideoComparisonObjectivity
       ? questionRule==='3.3' ? pairedQuantitativeQuestion
         : '앞서 고른 두 장면에서 직접 확인한 차이나 공통점 한 가지를, 다른 사람도 확인할 수 있게 관찰 문장으로 적어 볼까요?'
@@ -867,7 +870,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       : ''
     const firstInvitation=firstQuestion
       ? `${repeatsMethod ? '이번에도' : '이번에는'} ${wholeVideoQuestion || firstQuestion}` : ''
-    const fixedQuestion=comparisonQuestion || firstInvitation || sceneQuestion || scopeQuestion ||
+    const fixedQuestion=photoObjectivityQuestion || comparisonQuestion || firstInvitation || sceneQuestion || scopeQuestion ||
       (nextGoal==='depth' && !changeFocus ? revisitDepthQuestion : '')
     const useScopeQuestion=Boolean(fixedQuestion && !quantitativeFallback && !measuredChangeUnclear)
     if (useScopeQuestion) question=fixedQuestion
@@ -904,7 +907,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         const studentFeedback=coached.feedback.trim()
         const studentQuestion=coached.question.trim()
         const support=coached.nextGoalSupport?.trim()
-        if (transition && !startsVideoComparisonObjectivity && nextGoal!=='depth' && support && support.length<=240) nextGoalSupport=support
+        if (transition && !photoObjectivityQuestion && !startsVideoComparisonObjectivity && nextGoal!=='depth' && support && support.length<=240) nextGoalSupport=support
         if (!firstPrompt && studentFeedback && studentFeedback.length<=320) feedback=studentFeedback
         const conciseDepthQuestion=nextGoal!=='depth' || (
           studentQuestion.length<=110 && !/없다면|어렵다면|가려져|라도 좋|해도 좋/u.test(studentQuestion))
