@@ -537,6 +537,7 @@ function renderRevision(panel,conversation=false) {
             observationFeedback:{highlights:[attempt.highlights]}})
         }
         for (const {label,digest,regions=[]} of attempt.images ?? []) {
+          if (label.startsWith('2×2 필름스트립')) continue
           const figure=append(agent,'figure','')
           figure.className='scene-grounding'
           const frame=append(figure,'div','')
@@ -546,9 +547,14 @@ function renderRevision(panel,conversation=false) {
           image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+label : label
           image.loading='lazy'
           image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
-          append(figure,'figcaption',`AI가 확인한 이미지 · ${label}`)
+          append(figure,'figcaption',`관찰 위치 확인 · ${label}`)
         }
-        append(agent,'p',attempt.feedback)
+        const retryDepth=axis==='depth' && !attempt.met
+        const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
+        if (feedback) append(agent,'p',feedback)
+        if (retryDepth) {
+          append(agent,'p','처음 기록한 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 처음 본 특징과 함께 적어 볼까요?')
+        }
       }
       continue
     }
@@ -611,6 +617,25 @@ function renderRevisionStep() {
   el('revision-skip').disabled=busy
   renderRevisionQuestion()
   renderRevision(el('revision-result'),true)
+  const helpHistory=el('revision-help-history')
+  helpHistory.replaceChildren()
+  for (const {axis,question,reply} of state.revision?.help ?? []) {
+    const student=append(helpHistory,'section','')
+    student.className='student-turn'
+    append(student,'h3','나의 질문')
+    append(student,'p',question)
+    const agent=append(helpHistory,'section','')
+    agent.className='coach-card'
+    append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 도움말`)
+    append(agent,'p',reply)
+  }
+  const help=el('revision-help')
+  help.hidden=revisionComplete() || state.finished
+  help.open=Boolean(state.revisionHelpOpen)
+  el('revision-help-question').value=state.revisionHelpDraft ?? ''
+  el('revision-help-question').disabled=busy
+  el('revision-help-form').querySelector('button').disabled=busy || !connected
+
   el('goal-progress-title').textContent='현재 관찰 목표 · 객관도와 수준 높이기'
   const goals=el('goal-progress')
   goals.replaceChildren()
@@ -635,7 +660,6 @@ function renderReport() {
   panel.replaceChildren()
   const report=state.report
   if (!report) return
-  if (state.revision) renderRevision(append(panel,'section',''))
   const groups=[
     ['자유 관찰',report.firstRatings ?? report.first.map(text=>({text}))],
     ...report.later.map(({label,notes,ratings},index)=>[
@@ -705,6 +729,44 @@ function renderReport() {
     append(button,'strong',`${start} → ${end}`)
   }
   append(panel,'p','○ 첫 관찰   ● 이후 기록').className='report-legend'
+  append(panel,'h4','관찰 유형')
+  const matrix=append(panel,'div','')
+  matrix.className='report-types'
+  for (const type of typeIds) {
+    const label=typeStepLabel(type)
+    const [kind,status]=firstTypes.has(type) ? ['first','첫 관찰에서 확인']
+      : laterTypes.has(type) ? ['later','이후 새로 확인']
+      : available.has(type) ? ['missing','확인된 기록 없음'] : ['unavailable','이 자료에서 수행하기 어려움']
+    const tile=['first','later'].includes(kind)
+      ? filterButton(matrix,label,row=>row.types?.includes(type))
+      : append(matrix,'div',label)
+    tile.className=`report-type ${kind}`
+    append(tile,'small',status)
+  }
+  append(panel,'h4','문장별로 확인하기')
+  append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted'
+  const records=append(panel,'div','')
+  const empty=append(panel,'p','해당하는 관찰 문장이 없습니다.')
+  empty.hidden=first.length+later.length>0
+  for (const [title,rows] of groups) {
+    if (!rows.length) continue
+    const group=append(records,'section','')
+    group.className='report-submission'
+    rows.forEach((row,index)=>{
+      const item=append(group,'details','')
+      entries.push({item,row})
+      const summary=append(item,'summary','')
+      append(summary,'span',rows.length===1 ? title : `${title} · 문장 ${index+1}`)
+      for (const label of [objectiveLabels[row.objectivity],row.depth ? `${row.depth}차 정보` : null].filter(Boolean)) {
+        append(summary,'span',label).className='report-score'
+      }
+      append(item,'blockquote',row.text)
+      if (row.types?.length) append(item,'p',row.types.join(' · ')).className='muted'
+      for (const change of report.changes.filter(change=>change.after===row.text && change.explanation)) {
+        append(item,'p',change.explanation)
+      }
+    })
+  }
   for (const {title,key,categories,eligible,highlight} of [
     {
       title:'관찰의 객관도 · 직접 확인할 수 있게 쓴 문장',
@@ -757,44 +819,7 @@ function renderReport() {
     })
     if (key==='depth') append(section,'small','정성·정량 사실 중 관찰 수준을 진단한 문장으로 비교합니다.').className='muted'
   }
-  append(panel,'h4','관찰 유형')
-  const matrix=append(panel,'div','')
-  matrix.className='report-types'
-  for (const type of typeIds) {
-    const label=typeStepLabel(type)
-    const [kind,status]=firstTypes.has(type) ? ['first','첫 관찰에서 확인']
-      : laterTypes.has(type) ? ['later','이후 새로 확인']
-      : available.has(type) ? ['missing','확인된 기록 없음'] : ['unavailable','이 자료에서 수행하기 어려움']
-    const tile=['first','later'].includes(kind)
-      ? filterButton(matrix,label,row=>row.types?.includes(type))
-      : append(matrix,'div',label)
-    tile.className=`report-type ${kind}`
-    append(tile,'small',status)
-  }
-  append(panel,'h4','문장별로 확인하기')
-  append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted'
-  const records=append(panel,'div','')
-  const empty=append(panel,'p','해당하는 관찰 문장이 없습니다.')
-  empty.hidden=first.length+later.length>0
-  for (const [title,rows] of groups) {
-    if (!rows.length) continue
-    const group=append(records,'section','')
-    group.className='report-submission'
-    rows.forEach((row,index)=>{
-      const item=append(group,'details','')
-      entries.push({item,row})
-      const summary=append(item,'summary','')
-      append(summary,'span',rows.length===1 ? title : `${title} · 문장 ${index+1}`)
-      for (const label of [objectiveLabels[row.objectivity],row.depth ? `${row.depth}차 정보` : null].filter(Boolean)) {
-        append(summary,'span',label).className='report-score'
-      }
-      append(item,'blockquote',row.text)
-      if (row.types?.length) append(item,'p',row.types.join(' · ')).className='muted'
-      for (const change of report.changes.filter(change=>change.after===row.text && change.explanation)) {
-        append(item,'p',change.explanation)
-      }
-    })
-  }
+  if (state.revision) renderRevision(append(panel,'section',''))
   if (report.limits) append(panel,'p',report.limits).className='muted'
 }
 
@@ -1100,6 +1125,22 @@ el('practice-composer').onsubmit=event=>{
   return perform(async()=>{
     await requestPractice('',undefined,help)
     field.value=''
+  })
+}
+el('revision-help').ontoggle=event=>{
+  if (state?.step===3) state.revisionHelpOpen=event.currentTarget.open
+}
+el('revision-help-question').oninput=event=>{state.revisionHelpDraft=event.target.value}
+el('revision-help-form').onsubmit=event=>{
+  event.preventDefault()
+  const question=el('revision-help-question').value.trim()
+  if (!question) return
+  const choice=selectedRevision()
+  return perform(async()=>{
+    const result=await api('/api/revision',{activity:state.id,action:'help',axis:revisionAxis(),question,
+      ...(choice ? {source:choice.source,index:choice.index} : {})})
+    state.revision=result.revision
+    state.revisionHelpDraft=''
   })
 }
 el('revision-source').onchange=event=>{

@@ -892,6 +892,18 @@ createServer(async (req,res) => {
             const {diagnosis}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
             return send(res,200,{diagnosis:diagnosis.trim()})
           }
+          if (raw.action==='help') {
+            const question=typeof raw.question==='string' ? raw.question.trim() : ''
+            if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
+              return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
+            }
+            const {reply}=await agent.helpRevision({axis,text:choice?.text,baseline:choice?.baseline,
+              question,canMeasure:!entry.youtubeId})
+            if (!reply.trim()) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
+            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim()}]
+            writeCheck.run(session.id,'revision',JSON.stringify(revision))
+            return send(res,200,{revision})
+          }
           const newImages=measurementVisuals(raw.measurement,entry)
           if (!choice || !notes || notes.length>2500 || notes===choice.text || !newImages) {
             return send(res,400,{error:'목표에 맞는 문장을 고르고 다듬은 기록과 첨부 장면을 확인해 주세요.'})
@@ -916,10 +928,11 @@ createServer(async (req,res) => {
             [x,y,width,height].every(Number.isFinite) && x>=0 && y>=0 &&
             width>0 && height>0 && x+width<=100 && y+height<=100
           ).slice(0,2)
-          const images=reviewedImages.map(({label,bytes},index)=>{
+          const images=reviewedImages.flatMap(({label,bytes},index)=>{
+            if (label.startsWith('2×2 필름스트립')) return []
             const digest=createHash('sha256').update(bytes).digest('hex')
             insertImage.run(digest,bytes)
-            return {label,digest,regions:boxes.filter(box=>box.imageIndex===index)}
+            return [{label,digest,regions:boxes.filter(box=>box.imageIndex===index)}]
           })
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
