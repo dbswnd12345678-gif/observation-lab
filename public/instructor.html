@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>선생님 로그인 | 관찰 학습</title>
 <link rel="stylesheet" href="/style.css?v=login-labels">
-<script type="module" src="/instructor.js?v=agent-log-view"></script>
+<script type="module" src="/instructor.js?v=agent-log-pages"></script>
 </head>
 <body>
 <header>
@@ -31,6 +31,10 @@
 <input id="agent-log-search" type="search" autocomplete="off">
 </div>
 <div id="records"></div>
+<div id="agent-log-pagination" class="actions" role="group" aria-label="실행 로그 페이지 이동" hidden>
+<button id="agent-log-previous" type="button" class="quiet">이전 페이지</button>
+<button id="agent-log-next" type="button" class="quiet">다음 페이지</button>
+</div>
 </section>
 </main>
 </body>

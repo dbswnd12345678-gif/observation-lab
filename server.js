@@ -503,20 +503,39 @@ createServer(async (req,res) => {
       return send(res,200,db.prepare(`SELECT call_number AS call,details FROM observation_agent_calls
         WHERE record_id=? ORDER BY call_number`).all(id).map(({call,details})=>({call,...JSON.parse(details)})))
     }
-    const rows=db.prepare(`SELECT recent.*, CASE WHEN recent.mode='coach' THEN (
+    const paged=url.searchParams.has('page') || url.searchParams.has('q')
+    const query=(url.searchParams.get('q') ?? '').trim().toLowerCase()
+    const requestedPage=Math.max(1,Math.trunc(Number(url.searchParams.get('page'))) || 1)
+    const candidates=db.prepare(`SELECT recent.id,recent.student,recent.date,recent.mode,recent.record_order,
+      learners.login AS studentLogin,json_extract(recent.input,'$.organism') AS organism,
+      json_extract(recent.input,'$.practiceType') AS practiceType, CASE WHEN recent.mode='coach' THEN (
       SELECT count(*) FROM records AS prior
       WHERE prior.student=recent.student AND prior.mode='coach'
         AND json_extract(prior.input,'$.activity')=json_extract(recent.input,'$.activity')
         AND json_extract(prior.input,'$.practiceType')=json_extract(recent.input,'$.practiceType')
         AND (prior.date<recent.date OR (prior.date=recent.date AND prior.rowid<=recent.record_order))
     ) END AS turn FROM (
-      SELECT rowid AS record_order,id,student,date,mode,input,output
-      FROM records ORDER BY date DESC,rowid DESC LIMIT 200
-    ) AS recent ORDER BY date DESC,record_order DESC`).all()
-    return send(res,200,rows.map(row=>{
-      const {measurement,...input}=JSON.parse(row.input)
-      return {...row,input,output:JSON.parse(row.output)}
-    }))
+      SELECT rowid AS record_order,id,student,date,mode,input
+      FROM records ORDER BY date DESC,rowid DESC LIMIT ?
+    ) AS recent LEFT JOIN learners ON learners.student=recent.student
+    ORDER BY recent.date DESC,recent.record_order DESC`).all(paged ? 5000 : 200)
+    const matching=query ? candidates.filter(row=>{
+      const topic=organisms[row.organism]
+      const type=observationTypes[row.practiceType]?.label
+      return [row.id,row.student,row.studentLogin,topic?.name,topic?.title,type,row.turn && `${row.turn}번째 제출`]
+        .filter(Boolean).join(' ').toLowerCase().includes(query)
+    }) : candidates
+    const total=matching.length
+    const pageSize=100
+    const page=Math.min(requestedPage,Math.max(1,Math.ceil(total/pageSize)))
+    const selected=paged ? matching.slice((page-1)*pageSize,page*pageSize) : matching
+    const readPayload=db.prepare('SELECT input,output FROM records WHERE id=?')
+    const rows=selected.map(({organism,practiceType,...row})=>{
+      const payload=readPayload.get(row.id)
+      const {measurement,...input}=JSON.parse(payload.input)
+      return {...row,input,output:JSON.parse(payload.output)}
+    })
+    return send(res,200,paged ? {rows,total,page,pageSize} : rows)
   }
   if (path === '/api/teacher') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})

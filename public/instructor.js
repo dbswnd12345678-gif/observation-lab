@@ -9,7 +9,7 @@ const logView=location.pathname==='/agent-logs'
 if (logView) {
   document.title='Agent 실행 로그 | 관찰 학습'
   el('teacher-title').textContent='Agent 실행 로그'
-  el('teacher-intro').textContent='선생님 key로 최근 200건의 실행 단계, AI 입력 및 판정 근거를 조회합니다.'
+  el('teacher-intro').textContent='선생님 key로 최근 5,000건의 실행 단계, AI 입력 및 판정 근거를 조회합니다.'
   el('agent-log-link').textContent='선생님 로그인'
   el('agent-log-link').href='/instructor'
 }
@@ -289,86 +289,110 @@ function imageDetails(card,id,authorization) {
   }
 }
 
-async function teacherRequest(authorization) {
-  const response = await fetch(logView ? '/api/agent-logs' : '/api/teacher',{headers:{Authorization:authorization}})
+async function teacherRequest(authorization,page=1,q='') {
+  const path=logView ? '/api/agent-logs?'+new URLSearchParams({page,q}) : '/api/teacher'
+  const response = await fetch(path,{headers:{Authorization:authorization}})
   const result = await response.json()
   if (!response.ok) throw new Error(result.error)
   return result
 }
 
-el('teacher-form').onsubmit = async event => {
-  event.preventDefault()
-  const submit = event.currentTarget.querySelector('button')
-  submit.disabled = true
-  const status = el('teacher-status')
-  const records = el('records')
-  records.replaceChildren()
-  el('agent-log-filter').hidden=true
-  status.textContent = '기록 조회 중…'
-  const authorization = 'Bearer ' + el('teacher-key').value
+function renderRows(records,rows,authorization) {
+  if (!rows.length) return
+  const columns=['상세','일시',logView ? '학생 ID' : '학생','관찰 대상·활동','학생 입력','진행 상태']
+  const list=table(records,'관찰 기록 목록',columns,'teacher-records')
+  for (const row of rows) {
+    const type=observationTypes[row.input.practiceType]?.label
+    const tr=append(list,'tr','')
+    const toggle=append(append(tr,'td',''),'button','상세 보기')
+    toggle.type='button'
+    toggle.className='teacher-detail-button'
+    toggle.setAttribute('aria-expanded','false')
+    toggle.setAttribute('aria-controls',`record-${row.id}`)
+    append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
+    append(tr,'td',(logView && row.studentLogin) || row.student.slice(0,8))
+    append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
+    if (logView && row.turn) append(tr.lastElementChild,'small',` · ${row.turn}번째 제출`)
+    const studentInput=row.mode==='initial' ? row.input.first
+      : ['help','error'].includes(row.mode) && row.input.help ? row.input.help
+        : ['coach','error'].includes(row.mode) ? submittedObservation(row.input) : ''
+    append(tr,'td',studentInput || '—')
+    append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
+    const detailRow=append(list,'tr','')
+    detailRow.className='teacher-record-detail'
+    detailRow.hidden=true
+    const cell=append(detailRow,'td','')
+    cell.colSpan=columns.length
+    const card=append(cell,'section','')
+    card.id=`record-${row.id}`
+    toggle.onclick=()=>{
+      if (!card.childElementCount) {
+        renderDetails(card,row)
+        if (logView) {
+          callDetails(card,row.id,authorization)
+          imageDetails(card,row.id,authorization)
+        }
+      }
+      detailRow.hidden=!detailRow.hidden
+      toggle.textContent=detailRow.hidden ? '상세 보기' : '상세 닫기'
+      toggle.setAttribute('aria-expanded',String(!detailRow.hidden))
+    }
+  }
+}
+
+let requestVersion=0
+let searchTimer
+const status=el('teacher-status')
+const records=el('records')
+const search=el('agent-log-search')
+const pagination=el('agent-log-pagination')
+const previousPage=el('agent-log-previous')
+const nextPage=el('agent-log-next')
+
+async function loadRecords(authorization,page=1) {
+  const version=++requestVersion
+  status.textContent='기록 조회 중…'
+  pagination.hidden=true
   try {
-    const rows = await teacherRequest(authorization)
-    status.textContent = `${rows.length}건`
-    if (!rows.length) return
-    const columns=['상세','일시','학생','관찰 대상·활동','학생 입력','진행 상태']
-    const searchable=[]
-    const list=table(records,'관찰 기록 목록',columns,'teacher-records')
-    for (const row of rows) {
-      const type=observationTypes[row.input.practiceType]?.label
-      const tr=append(list,'tr','')
-      const toggle=append(append(tr,'td',''),'button','상세 보기')
-      toggle.type='button'
-      toggle.className='teacher-detail-button'
-      toggle.setAttribute('aria-expanded','false')
-      toggle.setAttribute('aria-controls',`record-${row.id}`)
-      append(tr,'td',new Date(row.date).toLocaleString('ko-KR'))
-      append(tr,'td',row.student.slice(0,8))
-      append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
-      if (logView && row.turn) append(tr.lastElementChild,'small',` · ${row.turn}번째 제출`)
-      const studentInput=row.mode==='initial' ? row.input.first
-        : ['help','error'].includes(row.mode) && row.input.help ? row.input.help
-          : ['coach','error'].includes(row.mode) ? submittedObservation(row.input) : ''
-      append(tr,'td',studentInput || '—')
-      append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
-      const detailRow=append(list,'tr','')
-      detailRow.className='teacher-record-detail'
-      detailRow.hidden=true
-      const cell=append(detailRow,'td','')
-      cell.colSpan=columns.length
-      const card=append(cell,'section','')
-      card.id=`record-${row.id}`
-      if (logView) searchable.push({tr,detailRow,toggle,text:[
-        row.id,row.student,organisms[row.input.organism]?.name,type,row.turn && `${row.turn}번째 제출`
-      ].filter(Boolean).join(' ').toLowerCase()})
-      toggle.onclick=()=>{
-        if (!card.childElementCount) {
-          renderDetails(card,row)
-          if (logView) {
-            callDetails(card,row.id,authorization)
-            imageDetails(card,row.id,authorization)
-          }
-        }
-        detailRow.hidden=!detailRow.hidden
-        toggle.textContent=detailRow.hidden ? '상세 보기' : '상세 닫기'
-        toggle.setAttribute('aria-expanded',String(!detailRow.hidden))
-      }
+    const result=await teacherRequest(authorization,page,logView ? search.value : '')
+    if (version!==requestVersion) return
+    records.replaceChildren()
+    if (!logView) {
+      status.textContent=`${result.length}건`
+      renderRows(records,result,authorization)
+      return
     }
-    if (logView) {
-      el('agent-log-filter').hidden=false
-      const search=el('agent-log-search')
-      search.value=''
-      search.oninput=()=>{
-        const query=search.value.trim().toLowerCase()
-        let count=0
-        for (const {tr,detailRow,toggle,text} of searchable) {
-          const match=text.includes(query)
-          tr.hidden=!match
-          detailRow.hidden=!match || toggle.getAttribute('aria-expanded')!=='true'
-          if (match) count++
-        }
-        status.textContent=`${count}건`
-      }
+    const pages=Math.max(1,Math.ceil(result.total/result.pageSize))
+    status.textContent=`${result.total.toLocaleString('ko-KR')}건 · ${result.page} / ${pages}쪽`
+    el('agent-log-filter').hidden=false
+    renderRows(records,result.rows,authorization)
+    pagination.hidden=pages<=1
+    previousPage.disabled=result.page<=1
+    nextPage.disabled=result.page>=pages
+    previousPage.onclick=()=>loadRecords(authorization,result.page-1)
+    nextPage.onclick=()=>loadRecords(authorization,result.page+1)
+    search.oninput=()=>{
+      clearTimeout(searchTimer)
+      ++requestVersion
+      pagination.hidden=true
+      searchTimer=setTimeout(()=>loadRecords(authorization),250)
     }
-  } catch (error) { status.textContent = error.message }
-  finally { submit.disabled = false }
+  } catch (error) {
+    if (version===requestVersion) status.textContent=error.message
+  }
+}
+
+el('teacher-form').onsubmit=async event=>{
+  event.preventDefault()
+  const submit=event.currentTarget.querySelector('button')
+  submit.disabled=true
+  clearTimeout(searchTimer)
+  el('agent-log-filter').hidden=true
+  search.value=''
+  records.replaceChildren()
+  try {
+    await loadRecords('Bearer '+el('teacher-key').value)
+  } finally {
+    submit.disabled=false
+  }
 }
