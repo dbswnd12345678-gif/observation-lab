@@ -6,7 +6,7 @@ export const organisms = {
     title: '날개를 펼친 공작나비',
     media: 'photo',
     description: '날개를 펼친 공작나비의 전체와 각 부분을 사진으로 살펴보세요.',
-    opening: '공작나비 사진을 살펴볼까요?',
+    opening: '공작나비 사진을 관찰해 보세요.',
     alt: '날개를 펼친 공작나비를 위에서 본 사진',
     credit: 'Helmmet · Wikimedia Commons · CC BY 4.0 · 크기 조정',
     source: 'https://commons.wikimedia.org/wiki/File:10_Peacock_eye_(Aglais_io).jpg'
@@ -14,9 +14,9 @@ export const organisms = {
   'monarch-life': {
     name: '제왕나비',
     media: 'video',
-    title: '제왕나비의 변태',
+    title: '제왕나비의 변태 과정',
     description: '부화 직후, 번데기 형성, 성충이 나오는 장면을 순서대로 살펴보세요. 같은 종의 서로 다른 개체를 촬영한 영상입니다.',
-    opening: '변태의 각 단계를 관찰해볼까요?',
+    opening: '제왕나비의 변태 과정을 관찰해 보세요.',
     maxSecond: 179,
     videoNote: '',
     chapters: [
@@ -31,9 +31,9 @@ export const organisms = {
   monarch: {
     name: '제왕나비',
     media: 'video',
-    title: '제왕나비의 변태',
+    title: '제왕나비의 변태 과정',
     description: '애벌레가 번데기가 되고 성충이 나오는 과정에서 몸의 형태와 움직임이 어떻게 달라지는지 살펴보세요.',
-    opening: '변태 과정에서 어떤 변화를 직접 확인할 수 있나요?',
+    opening: '제왕나비의 변태 과정을 관찰해 보세요.',
     credit: '플로리다 자연사박물관 · A monarch metamorphosis',
     source: 'https://www.floridamuseum.ufl.edu/exhibits/blog/monarch-metamorphosis-video/',
     youtubeId: 'o-5es2gjfvU',
