@@ -56,19 +56,24 @@ test('separates video count classification, verification and the next coaching g
   const guide=await agent.practice({...base,notes:'',previous:null,rows:[],
     visuals:[{label:'측정 장면',bytes}]})
   assert.deepEqual(imageLog,[
-    {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]},
-    {stage:'observation_coaching',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
+    {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
   ])
   assert.match(guide.question,/영상에서 잘 보이는 장면 하나를 골라.*숫자 없이/)
-  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n떡잎을 다른 부분과 구분해`))
+  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n이번에는 영상에서`))
   for (const [type,step] of [['measurement','정성'],['manipulation','단순'],['part','전체'],
     ['quantity','단일'],['temporal','시간독립적']]) {
     const firstGuide=await agent.practice({...base,type,notes:'',previous:null,rows:[],
       initialRatings:[{text,types:[step]}]})
     assert.match(firstGuide.question,/^이번에도/)
-    assert.equal(requests.at(-1).input.repeatsMethod,true)
+    assert.equal(requests.at(-1).name,'observation_evaluation')
     if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
   }
+  const wingCount='날개가 두쌍 있다.'
+  const wholeGuide=await agent.practice({...base,type:'part',media:'photo',notes:'',previous:null,rows:[],
+    initialRatings:[{text:wingCount,types:['정량']}]})
+  assert.ok(wholeGuide.text.includes(wingCount))
+  assert.equal(wholeGuide.feedback,'개수를 세어 기록하셨네요.')
+  assert.match(wholeGuide.question,/전체 모습/)
   assert.match(guide.question,/^이번에는/)
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')

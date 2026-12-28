@@ -734,7 +734,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const firstPrompt=!notes && !previous
     const repeatsMethod=firstPrompt && anchor?.types?.includes(activeType)
     const introduction=!notes && anchor?.text ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.` : ''
-    let feedback=''
+    const counted=/((?:\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:개|장|쌍|마디))/u.test(anchor?.text ?? '')
+    let feedback=firstPrompt && anchor?.types?.includes('정량') && counted
+      ? '개수를 세어 기록하셨네요.' : ''
     const fallback = {
       measurement:'직접 본 특징을 자신의 말로 한 문장에 적어 볼까요?',
       manipulation:'대상을 그대로 살펴보고 직접 본 사실을 한 문장으로 써 볼까요?',
@@ -870,7 +872,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     let questionReason=measuredChangeUnclear ? 'measured_change_not_verifiable' : changeFocus ? 'choose_new_observation_feature' : quantitativeFallback ? `quantitative_${quantitativeFallback}`
       : pendingCount && !submittedType ? 'quantity_not_verified'
       : useScopeQuestion ? choosingVideoScene ? 'student_selects_video_scene' : 'student_selects_observation_focus' : 'model_question_unavailable'
-    if (!measuredChangeUnclear && !changeFocus && !quantitativeFallback && !(pendingCount && !submittedType)) {
+    if (!(firstPrompt && useScopeQuestion) && !measuredChangeUnclear && !changeFocus && !quantitativeFallback && !(pendingCount && !submittedType)) {
       try {
         const examples=nextTypeStep ? questionOptions(nextTypeStep) : []
         const coached=await traceStep(trace,'coaching','observation_coaching',()=>respond('observation_coaching',object({
@@ -893,17 +895,17 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           rule.split('발문 예시:')[0]
         ].filter(Boolean).join('\n'),{subject,type:target.label,media,nextGoal,nextType:nextTypeStep,activeType,activeGoal,
           notes,transition,anchor:anchor?.text,repeatsMethod,evidence:questionEvidence,rows:ratings,first,previousQuestion:previous?.question,
-          specificGap:nextGoal===activeGoal && nextTypeStep===activeType ? result.specificGap : null,
+          specificGap:!firstPrompt && nextGoal===activeGoal && nextTypeStep===activeType ? result.specificGap : null,
           typeDecision,objectivityDecision:goals.objectivity.decision,depthDecision:goals.depth.decision,
           learning,examples},visuals))
         const studentFeedback=coached.feedback.trim()
         const studentQuestion=coached.question.trim()
         const support=coached.nextGoalSupport?.trim()
         if (transition && !startsVideoComparisonObjectivity && nextGoal!=='depth' && support && support.length<=240) nextGoalSupport=support
-        if ((!firstPrompt || anchor) && studentFeedback && studentFeedback.length<=(firstPrompt ? 120 : 320)) feedback=studentFeedback
+        if (!firstPrompt && studentFeedback && studentFeedback.length<=320) feedback=studentFeedback
         const conciseDepthQuestion=nextGoal!=='depth' || (
           studentQuestion.length<=110 && !/없다면|어렵다면|가려져|라도 좋|해도 좋/u.test(studentQuestion))
-        if (!met && !useScopeQuestion && studentQuestion && studentQuestion.length<=260 && conciseDepthQuestion) {
+        if (!firstPrompt && !met && !useScopeQuestion && studentQuestion && studentQuestion.length<=260 && conciseDepthQuestion) {
           question=studentQuestion
           questionSource='model'
           questionReason='model_question_accepted'
