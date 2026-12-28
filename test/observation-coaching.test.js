@@ -59,7 +59,7 @@ test('separates video count classification, verification and the next coaching g
     {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
   ])
   assert.match(guide.question,/영상에서 잘 보이는 장면 하나를 골라.*숫자 없이/)
-  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n이번 목표는 정성 관찰이에요.`))
+  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n직접 본 모습을 숫자 없이 말로 표현해 볼 거예요.`))
   for (const [type,step] of [['measurement','정성'],['manipulation','단순'],['part','전체'],
     ['quantity','단일'],['temporal','시간독립적']]) {
     const firstGuide=await agent.practice({...base,type,notes:'',previous:null,rows:[],
@@ -78,7 +78,7 @@ test('separates video count classification, verification and the next coaching g
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')
-  assert.match(qualitative.transition,/정량 관찰.*숫자로 나타내/)
+  assert.equal(qualitative.transition,'직접 본 특징을 개수나 크기처럼 숫자로 나타내 볼 거예요.')
   assert.ok(qualitative.text.indexOf(qualitative.transition)<qualitative.text.indexOf(qualitative.nextGoalSupport))
   assert.ok(qualitative.text.indexOf(qualitative.nextGoalSupport)<qualitative.text.indexOf(qualitative.question))
   assert.match(qualitative.question,/영상에서 잘 보이는 장면 하나를 골라.*직접 세거나 잴/)

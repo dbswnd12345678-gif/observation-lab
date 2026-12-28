@@ -841,15 +841,15 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         : `영상에서 잘 보이는 장면 하나를 골라 보세요. ${videoSceneQuestions[nextTypeStep] ?? '그 장면에서 직접 확인한 특징을 관찰 문장으로 적어 볼까요?'}`
       : ''
     const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
-    const namedTypeStep=nextTypeStep==='정성' || nextTypeStep==='정량'
+    const describeTypeStep=nextTypeStep==='정성' || nextTypeStep==='정량'
     const transition=offerGoalChoice
       ? '객관도 목표를 달성했어요. 다음에 할 관찰을 골라 보세요.'
       : objectiveMet && nextGoal==='depth'
       ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
       : submittedType && nextGoal==='objectivity'
         ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
-        : namedTypeStep && (firstPrompt || completionChanged)
-          ? `이번 목표는 ${typeStepLabel(nextTypeStep)}이에요. ${observationStepGuidance[nextTypeStep]}`
+        : describeTypeStep && (firstPrompt || completionChanged)
+          ? observationStepGuidance[nextTypeStep]
           : completionChanged && !met && nextTypeStep
           ? `이제 ${observationStepGuidance[nextTypeStep] ?? target.goal}` : ''
     const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&

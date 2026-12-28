@@ -190,7 +190,7 @@ async function checkAttachedScenes(organism,records,measurements=[],includePhoto
     await Promise.all(groups.slice(offset,offset+3).map(async group=>{
       try {
         const images = photo ? await observationMedia(organism,entry.media) : await observationTimeline(organism,group.seconds,{includeSingleFrame:true})
-        const matching = measurements.filter(image=>group.seconds.includes(image.second))
+        const matching = photo ? measurements : measurements.filter(image=>group.seconds.includes(image.second))
         const items = group.rows.map(({index,text,seconds})=>({index,text,seconds}))
         const reviewed = await agent.reviewScenes(entry.title,items,[...images,...matching])
         for (const row of group.rows) {
