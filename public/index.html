@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-input-tabs">
-<script type="module" src="/app.js?v=revision-continue-selected-record"></script>
+<script type="module" src="/app.js?v=revision-original-record"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -172,6 +172,7 @@
 </div>
 <form id="revision-form">
 <div id="revision-editor" hidden>
+<section id="revision-original" class="student-turn" hidden><h3>고른 관찰 문장</h3><p id="revision-original-text"></p></section>
 <label for="revision-after">수정한 관찰 기록</label>
 <textarea id="revision-after" rows="4" maxlength="2500" required></textarea>
 <div class="scene-tools"><button id="revision-attach" class="quiet measurement-attach" type="button">측정 장면 첨부하기</button></div>

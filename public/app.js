@@ -499,7 +499,7 @@ function renderRevision(panel,conversation=false) {
   panel.replaceChildren()
   if (!state.revision) return
   if (state.revision.before) {
-    for (const [label,key] of [['처음 문장','before'],['다듬은 문장','after'],['객관도','objectivity'],['관찰 수준','depth']]) {
+    for (const [label,key] of [['처음 문장','before'],['수정한 문장','after'],['객관도','objectivity'],['관찰 수준','depth']]) {
       append(panel,'h3',label)
       append(panel,'p',state.revision[key])
     }
@@ -512,7 +512,7 @@ function renderRevision(panel,conversation=false) {
       for (const attempt of [...(result.previousAttempts ?? []),result]) {
         const student=append(panel,'section','')
         student.className='student-turn'
-        append(student,'h3','나의 관찰 · 다듬은 문장')
+        append(student,'h3','나의 관찰 · 수정한 문장')
         append(student,'p',attempt.after)
         if (attempt.met) {
           const milestone=append(panel,'section','')
@@ -552,7 +552,7 @@ function renderRevision(panel,conversation=false) {
     append(panel,'h3',`${goalNames[axis]} · ${result.skipped ? '선택할 기록 없음' : result.met ? '목표 달성' : '다시 살펴보기'}`)
     if (result.skipped) continue
     append(panel,'p',`처음 문장 · ${result.before}`)
-    append(panel,'p',`다듬은 문장 · ${result.after}`)
+    append(panel,'p',`수정한 문장 · ${result.after}`)
     append(panel,'p',result.feedback)
   }
 }
@@ -570,6 +570,9 @@ function renderRevisionQuestion() {
   el('revision-editor').hidden=!choice
   el('revision-submit').hidden=!choice
   el('revision-guidance').hidden=!choice
+  const retry=revisionRetryChoice()
+  el('revision-original').hidden=!retry
+  el('revision-original-text').textContent=retry?.text ?? ''
   if (!choice) return
   el('revision-selected').textContent=choice.text
   const depth=revisionAxis()==='depth'
