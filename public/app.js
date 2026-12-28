@@ -1185,11 +1185,11 @@ async function submitRevision(input) {
   const axis=revisionAxis()
   const result=await api('/api/revision',{...currentInput(),axis,...input})
   state.revision=result.revision
+  state.revisionDraft=''
+  state.revisionSource=''
+  measurementTool.clear()
   if (revisionDone(state.revision[axis])) {
-    state.revisionDraft=''
-    state.revisionSource=''
     state.revisionCandidates=null
-    measurementTool.clear()
     if (revisionComplete()) state.unlocked=4
     else await loadRevisionChoices()
   }
