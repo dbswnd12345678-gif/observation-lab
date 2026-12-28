@@ -556,8 +556,14 @@ function renderRevision(panel,conversation=false) {
     append(panel,'p',result.feedback)
   }
 }
+function revisionRetryChoice() {
+  const attempt=state.revision?.[revisionAxis()]
+  if (!attempt || revisionDone(attempt)) return undefined
+  return state.revisionCandidates?.find(choice=>choice.source===attempt.source && choice.index===attempt.index)
+}
+
 function selectedRevision() {
-  return state.revisionCandidates?.[el('revision-source').value]
+  return revisionRetryChoice() ?? state.revisionCandidates?.[el('revision-source').value]
 }
 function renderRevisionQuestion() {
   const choice=selectedRevision()
@@ -601,7 +607,7 @@ function renderRevisionStep() {
   el('revision-after').value=state.revisionDraft ?? ''
   const complete=revisionComplete()
   const questionMode=Boolean(state.revisionHelpOpen)
-  el('revision-choice').hidden=complete || !candidates?.length
+  el('revision-choice').hidden=complete || !candidates?.length || Boolean(revisionRetryChoice())
   el('revision-composer').hidden=complete || state.finished
   el('revision-form').hidden=questionMode
   el('revision-help-form').hidden=!questionMode
