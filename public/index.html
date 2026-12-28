@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-conversation">
-<script type="module" src="/app.js?v=revision-review-actions"></script>
+<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-evidence">
+<script type="module" src="/app.js?v=revision-evidence"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -132,10 +132,10 @@
 </form>
 </div>
 <div data-panel="3" hidden><h2>객관도와 수준 높이기</h2>
+<p>관찰 기록을 골라 검토하고, 문장의 객관도와 수준을 높여 보세요.</p>
 <div id="revision-result" aria-live="polite"></div>
 <form id="revision-form">
-<p>관찰 기록을 골라 검토하고, 문장의 객관도와 수준을 높여 보세요.</p>
-<label for="revision-source">다듬을 관찰 기록</label>
+<label id="revision-source-label" for="revision-source">객관도를 높일 관찰 기록</label>
 <select id="revision-source" required></select>
 <div id="revision-guidance" hidden aria-live="polite">
 <section class="student-turn"><h3>고른 관찰 문장</h3><p id="revision-selected"></p></section>

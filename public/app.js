@@ -517,9 +517,24 @@ function renderRevision(panel,conversation=false) {
         student.className='student-turn'
         append(student,'h3','나의 관찰 · 다듬은 문장')
         append(student,'p',attempt.after)
+        if (attempt.met) {
+          const milestone=append(panel,'section','')
+          milestone.className='goal-notice'
+          append(milestone,'h3',`✓ ${goalNames[axis]} 목표 달성`)
+          append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계`)
+        }
         const agent=append(panel,'section','')
         agent.className='coach-card'
-        append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} ${attempt.met ? '목표 달성' : '기록 확인'}`)
+        append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 기록 확인`)
+        for (const {label,digest} of attempt.images ?? []) {
+          const figure=append(agent,'figure','')
+          figure.className='scene-grounding'
+          const image=append(figure,'img','')
+          image.alt=label
+          image.loading='lazy'
+          image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
+          append(figure,'figcaption',`AI가 확인한 이미지 · ${label}`)
+        }
         append(agent,'p',attempt.feedback)
       }
       continue
@@ -569,6 +584,7 @@ function renderRevisionStep() {
   })
   select.value=state.revisionSource ?? ''
   select.disabled=busy
+  el('revision-source-label').textContent=axis==='depth' ? '관찰 수준을 높일 관찰 기록' : '객관도를 높일 관찰 기록'
   el('revision-after').value=state.revisionDraft ?? ''
   el('revision-form').hidden=revisionComplete() || !candidates?.length
   const submit=el('revision-submit')

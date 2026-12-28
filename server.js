@@ -568,6 +568,22 @@ createServer(async (req,res) => {
       } catch { return send(res,400,{error:'평가 내용을 확인해 주세요.'}) }
     }
   }
+  if (req.method==='GET' && path==='/api/revision-image') {
+    const activity=url.searchParams.get('activity')
+    const digest=url.searchParams.get('image')
+    const session=readSession.get(activity,studentId(req,res))
+    const saved=session && readChecks.all(session.id).find(check=>check.kind==='revision')
+    const revision=saved ? JSON.parse(saved.notes) : {}
+    const hasImage=['objectivity','depth'].some(axis=>{
+      const result=revision[axis]
+      return result && [result,...(result.previousAttempts ?? [])].some(attempt=>
+        attempt.images?.some(image=>image.digest===digest))
+    })
+    const image=hasImage && db.prepare('SELECT jpeg FROM observation_image_blobs WHERE digest=?').get(digest)
+    if (!image) return send(res,404,{error:'검토 이미지를 찾을 수 없습니다.'})
+    res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, no-store'})
+    return res.end(image.jpeg)
+  }
   if (req.method === 'GET' && path === '/api/activity') {
     const student = studentId(req,res)
     const row = readSession.get(url.searchParams.get('id'),student)
@@ -887,13 +903,19 @@ createServer(async (req,res) => {
             : await observationMedia(session.organism,media)
           const originalImages=(measurementVisuals(choice.input.measurement,entry) ?? [])
             .filter(image=>media==='photo' || seconds.includes(image.second))
+          const reviewedImages=[...visuals,...originalImages,...newImages]
           const target=choice.baseline+1
           const {score,feedback}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
-            before:choice.text,after:notes,visuals:[...visuals,...originalImages,...newImages]})
+            before:choice.text,after:notes,visuals:reviewedImages})
+          const images=reviewedImages.map(({label,bytes})=>{
+            const digest=createHash('sha256').update(bytes).digest('hex')
+            insertImage.run(digest,bytes)
+            return {label,digest}
+          })
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
           revision[axis]={previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
-            baseline:choice.baseline,target,score,feedback,met:score>=target}
+            baseline:choice.baseline,target,score,feedback,images,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
         return send(res,200,{revision})

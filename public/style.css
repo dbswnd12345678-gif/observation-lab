@@ -322,7 +322,7 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   border-radius:16px 3px 16px 16px;
   background:#fce9dd;
 }
-#practice-history .goal-notice{margin:0;padding:8px 12px;border:0;border-left:3px solid #7254a5;border-radius:4px}
+:is(#practice-history,#revision-result) .goal-notice{margin:0;padding:8px 12px;border:0;border-left:3px solid #7254a5;border-radius:4px}
 #practice-history .observation-highlight-detail{
   padding:0 0 0 10px;
   border-radius:0;
