@@ -1,6 +1,6 @@
-import { observationTypes } from './public/observation-types.js'
+import { availableTypeSteps, observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, simpleObservationGuidance, singleTargetGuidance, multipleTargetsQuestion, studentVideoText, traceStep } from './observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, observationStepGuidance, multipleTargetsQuestion, studentVideoText, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
@@ -231,15 +231,13 @@ function publicPractice(id,output,input) {
   output=restoreObjectiveBaseline(output)
   const studentText=input.media==='video' ? studentVideoText : text=>text
   if (input.help) return {id,help:input.help,text:studentText(output.text),scene:input.scene}
-  if (input.practiceType==='manipulation' && output.status==='ready' && !Object.keys(output.typeProgress ?? {}).length) {
-    output={...output,feedback:'',transition:simpleObservationGuidance}
-  }
-  if (input.practiceType==='quantity') {
-    if (output.status==='ready' && !output.typeProgress?.단일) {
-      output={...output,transition:singleTargetGuidance}
-    } else if (output.nextGoal==='type' && output.typeProgress?.단일 && !output.typeProgress?.다수 && output.transition) {
-      output={...output,transition:'',nextGoalSupport:'',question:multipleTargetsQuestion}
-    }
+  if (output.status==='ready' && Object.hasOwn(observationTypes,input.practiceType)) {
+    const step=availableTypeSteps(input.practiceType,input.media,!organisms[input.organism]?.youtubeId)
+      .find(step=>!output.typeProgress?.[step])
+    if (step) output={...output,transition:observationStepGuidance(step),...(step==='단순' ? {feedback:''} : {})}
+  } else if (input.practiceType==='quantity' && output.nextGoal==='type' &&
+      output.typeProgress?.단일 && !output.typeProgress?.다수 && output.transition) {
+    output={...output,transition:'',nextGoalSupport:'',question:multipleTargetsQuestion}
   }
   const achievedGoals=[]
   if (output.typeAchievement) achievedGoals.unshift('type')
@@ -886,7 +884,9 @@ createServer(async (req,res) => {
           const target=choice.baseline+1
           const {score,feedback}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
             before:choice.text,after:notes,visuals:[...visuals,...originalImages,...newImages]})
-          revision[axis]={before:choice.text,after:notes,source:choice.source,index:choice.index,
+          const previous=revision[axis]
+          const {previousAttempts=[],...lastAttempt}=previous ?? {}
+          revision[axis]={previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
             baseline:choice.baseline,target,score,feedback,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))

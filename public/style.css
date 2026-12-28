@@ -116,7 +116,7 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 .progress-marker{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:50%;font-weight:800}
 [data-state=done]>.progress-marker{background:#28744d;color:#fff;border-color:#28744d}
 .student-turn{background:#fafbf7;border:1px solid var(--border);border-radius:10px;padding:10px 13px;overflow-wrap:anywhere}
-#practice-history{display:grid;gap:12px;min-width:0;margin:12px 0 0}
+:is(#practice-history,#revision-result,#revision-guidance){display:grid;gap:12px;min-width:0;margin:12px 0 0}
 .student-turn{margin-inline-start:18px}
 .student-turn h3{font-size:1rem;margin:0 0 5px}
 .student-turn p{margin:4px 0;white-space:pre-wrap}
@@ -308,14 +308,14 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .conversation-heading{color:#352052;margin-bottom:5px}
 #first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}
 #first-record-details summary{cursor:pointer;font-weight:700;color:#412d68}
-#practice-history .coach-card{
+:is(#practice-history,#revision-result,#revision-guidance) .coach-card{
   margin-inline-end:clamp(8px,4%,26px);
   border:1px solid #ded3f0;
   border-radius:3px 16px 16px 16px;
   background:#f0e9fa;
 }
-#practice-history .coach-card h3{margin:0 0 10px;color:#412d68;font-size:1rem}
-#practice-history .student-turn{
+:is(#practice-history,#revision-result,#revision-guidance) .coach-card h3{margin:0 0 10px;color:#412d68;font-size:1rem}
+:is(#practice-history,#revision-result,#revision-guidance) .student-turn{
   justify-self:end;
   max-width:90%;
   border-color:#f1d6c6;
@@ -334,18 +334,24 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 #practice-composer>button[type=submit]{width:100%}
 
 @media(min-width:1001px) and (min-height:550px){
+  html:has(> body.observation-workspace),
+  body.observation-workspace{overflow:clip}
   .observation-workspace{
     display:grid;
     grid-template-rows:auto minmax(0,1fr);
     height:100dvh;
   }
   .observation-workspace main{
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr);
     width:100%;
     min-height:0;
     margin:0 auto;
     padding-bottom:16px;
     padding-inline:clamp(16px,2vw,32px);
   }
+  .observation-workspace #student-session-status:empty{display:none}
+  .observation-workspace .lesson-shell{grid-row:2}
   .observation-workspace :is(.lesson-shell,.lesson-content,#activity-layout){height:100%;min-height:0}
   .observation-workspace :is(.lesson-sidebar,.media-column,#observation-pane){
     max-height:100%;
@@ -370,11 +376,11 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
     line-height:1.45;
     padding:16px;
   }
-  .observation-workspace #practice-history .coach-card{
+  .observation-workspace :is(#practice-history,#revision-result,#revision-guidance) .coach-card{
     margin-inline-end:8px;
     padding:10px 12px;
   }
-  .observation-workspace #practice-history .coach-card h3{font-size:.95rem}
+  .observation-workspace :is(#practice-history,#revision-result,#revision-guidance) .coach-card h3{font-size:.95rem}
   .observation-workspace .coach-card h4{margin:10px 0 4px}
   .observation-workspace .coach-card p{margin-bottom:8px}
   .observation-workspace .scene-grounding{max-width:17rem;margin-block:8px}

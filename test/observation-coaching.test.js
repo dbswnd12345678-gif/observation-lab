@@ -59,18 +59,18 @@ test('separates video count classification, verification and the next coaching g
     {stage:'observation_evaluation',images:[{label:'측정 장면',jpeg:bytes.toString('base64'),detail:'auto'}]}
   ])
   assert.match(guide.question,/영상에서 잘 보이는 장면 하나를 골라.*숫자 없이/)
-  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n직접 본 모습을 숫자 없이 말로 표현해 볼 거예요.`))
+  assert.ok(guide.text.startsWith(`자유 관찰에서 “${text}”라고 기록하셨어요.\n\n이번 관찰에서는 정성 관찰을 해 볼 거예요.`))
   for (const [type,step] of [['measurement','정성'],['manipulation','단순'],['part','전체'],
     ['quantity','단일'],['temporal','시간독립적']]) {
     const firstGuide=await agent.practice({...base,type,notes:'',previous:null,rows:[],
       initialRatings:[{text,types:step==='단순' ? [step,'정량'] : [step]}]})
     assert.match(firstGuide.question,/^이번에도/)
-    assert.doesNotMatch(firstGuide.text,/(정성|정량|단순|전체|부분|단일|다수|시간 독립|시간 의존) 관찰/)
+    assert.match(firstGuide.text,new RegExp(`이번 관찰에서는 ${step==='시간독립적' ? '시간 독립' : step} 관찰`))
     assert.equal(requests.at(-1).name,'observation_evaluation')
-    if (step==='단일') assert.match(firstGuide.text,/이번 관찰에서는 대상 하나를 골라/)
+    if (step==='단일') assert.match(firstGuide.text,/하나를 골라, 그 대상에서/)
     if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
     if (step==='단순') {
-      assert.match(firstGuide.text,/대상을 그대로 두고/)
+      assert.match(firstGuide.text,/대상을 조작하여서 변형하거나 상태를 바꾸지 않고/)
       assert.doesNotMatch(firstGuide.text,/개수를 세어 기록/)
     }
   }
@@ -84,7 +84,7 @@ test('separates video count classification, verification and the next coaching g
   const qualitative = await submit('떡잎은 연한 초록색이다.',guide,'supported')
   assert.equal(qualitative.typeDecision.status,'met')
   assert.equal(requests.at(-1).input.nextType,'정량')
-  assert.equal(qualitative.transition,'직접 본 특징을 개수나 크기처럼 숫자로 나타내 볼 거예요.')
+  assert.match(qualitative.transition,/이번 관찰에서는 정량 관찰.*숫자와 단위/)
   assert.ok(qualitative.text.indexOf(qualitative.transition)<qualitative.text.indexOf(qualitative.nextGoalSupport))
   assert.ok(qualitative.text.indexOf(qualitative.nextGoalSupport)<qualitative.text.indexOf(qualitative.question))
   assert.match(qualitative.question,/영상에서 잘 보이는 장면 하나를 골라.*직접 세거나 잴/)

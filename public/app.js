@@ -156,6 +156,7 @@ function renderSceneTools(field,kind) {
   const attach=tools.querySelector('.measurement-attach')
   attach.hidden=field.readOnly
   attach.disabled=field.readOnly || !measurementTool.canAttach()
+  add.textContent=seconds.length ? '두 번째 장면 첨부하기' : attachSceneLabel
   add.disabled=seconds.length>=2
   list.replaceChildren()
   for (const second of seconds) {
@@ -250,6 +251,14 @@ function validatedRecords(kind) {
   field.setCustomValidity(!text ? '관찰한 내용을 하나 이상 적어 주세요.'
     : text.length>recordLimit[kind] ? `관찰 기록 전체를 ${recordLimit[kind]}자 이내로 줄여 주세요.` : '')
   return field.reportValidity() ? text : null
+}
+
+const nextObservationGuidance={
+  measurement:'다음에는 직접 본 모습을 말로 설명하고, 세거나 잴 수 있는 특징은 숫자로 나타내 볼 거예요.',
+  manipulation:'다음에는 대상을 그대로 살펴보고, 눈으로 확인한 특징을 기록해 볼 거예요.',
+  part:'다음에는 대상을 한눈에 살펴본 뒤, 더 자세히 보고 싶은 한 부분을 골라 볼 거예요.',
+  quantity:'다음에는 대상 하나를 먼저 살펴보고, 이어서 둘 이상을 골라 각각에서 보이는 특징을 살펴볼 거예요.',
+  temporal:'다음에는 한 장면에서 그 순간에 보이는 특징을 살펴볼 거예요.'
 }
 
 function nextPracticeType() {
@@ -464,19 +473,15 @@ function renderConversation() {
       const skipped=observationTypes[state.type].steps.filter(step=>!available.includes(step))
       for (const step of skipped) {
         const reason=step==='조작'
-          ? '이 자료에서는 실제 대상을 직접 조작해 그 결과를 관찰할 수 없어요.'
+          ? '다음 유형인 조작 관찰은 대상을 직접 변화시켜 그 결과를 살펴보는 관찰인데, 이 자료에서는 실제 대상에 손을 댈 수 없어서 할 수 없어요.'
           : state.media==='photo'
-            ? '사진은 한 순간을 보여 주기 때문에, 서로 다른 시점의 모습을 비교할 수 없어요.'
-            : '이 영상은 두 시점의 장면을 첨부할 수 없어, 장면을 나란히 비교하는 활동은 건너뛰어요.'
+            ? '다음 유형인 시간 의존 관찰은 서로 다른 시점의 모습을 비교하는 관찰인데, 이 사진은 한 순간만 보여 줘서 할 수 없어요.'
+            : '다음 유형인 시간 의존 관찰은 서로 다른 시점의 모습을 비교하는 관찰인데, 이 영상에서는 두 장면을 첨부할 수 없어서 이번 활동에서는 건너뛰어요.'
         append(agent,'p',reason)
       }
-      if (nextType && state.type==='quantity') {
-        const guidance=nextType==='temporal'
-          ? '다음에는 한 장면에서 그 순간에 보이는 특징을 살펴볼 거예요.'
-          : `다음 관찰에서는 이렇게 살펴봐요. ${observationTypes[nextType].goal}`
-        append(agent,'p',guidance)
-      }
-      if (!nextType) {
+      if (nextType) {
+        append(agent,'p',nextObservationGuidance[nextType])
+      } else {
         const message='기록 하나를 골라 다듬어 볼까요?'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
         const reportButton=append(agent,'button','관찰 기록 다듬기')
@@ -493,7 +498,7 @@ const revisionAxes=['objectivity','depth']
 const revisionDone=result=>Boolean(result?.met || result?.skipped)
 const revisionComplete=()=>Boolean(state.revision?.before || revisionDone(state.revision?.depth))
 const revisionAxis=()=>revisionDone(state.revision?.objectivity) ? 'depth' : 'objectivity'
-function renderRevision(panel) {
+function renderRevision(panel,conversation=false) {
   panel.replaceChildren()
   if (!state.revision) return
   if (state.revision.before) {
@@ -506,6 +511,19 @@ function renderRevision(panel) {
   for (const axis of revisionAxes) {
     const result=state.revision[axis]
     if (!result) continue
+    if (conversation && !result.skipped) {
+      for (const attempt of [...(result.previousAttempts ?? []),result]) {
+        const student=append(panel,'section','')
+        student.className='student-turn'
+        append(student,'h3','나의 관찰 · 다듬은 문장')
+        append(student,'p',attempt.after)
+        const agent=append(panel,'section','')
+        agent.className='coach-card'
+        append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} ${attempt.met ? '목표 달성' : '기록 확인'}`)
+        append(agent,'p',attempt.feedback)
+      }
+      continue
+    }
     append(panel,'h3',`${goalNames[axis]} · ${result.skipped ? '선택할 기록 없음' : result.met ? '목표 달성' : '다시 살펴보기'}`)
     if (result.skipped) continue
     append(panel,'p',`처음 문장 · ${result.before}`)
@@ -519,12 +537,19 @@ function selectedRevision() {
 function renderRevisionQuestion() {
   const choice=selectedRevision()
   el('revision-editor').hidden=!choice
+  el('revision-guidance').hidden=!choice
   if (!choice) return
-  el('revision-question').textContent=revisionAxis()==='depth'
-    ? '이미 본 특징을 다시 살펴보고, 그 특징에서 새로 확인한 세부 모습이나 관계를 한 문장에 함께 적어 볼까요?'
+  el('revision-selected').textContent=choice.text
+  const depth=revisionAxis()==='depth'
+  el('revision-guidance-title').textContent=depth
+    ? '관찰 AI Agent · 관찰 수준 높이기' : '관찰 AI Agent · 객관도 높이기'
+  el('revision-question').textContent=depth
+    ? '이번에는 선택한 문장에 적힌 특징을 다시 살펴볼 거예요. 그 특징의 모양이 어떻게 이어지는지, 주변과 어떤 관계가 있는지처럼 더 자세히 봐야 알 수 있는 점 하나를 찾아 처음 본 특징과 함께 한 문장에 적어 볼까요?'
     : choice.baseline===2
       ? '같은 특징을 다시 보고, 다른 사람도 확인할 수 있도록 무엇을 세거나 쟀는지와 그 값을 적어 볼까요?'
-      : '같은 대상을 다시 보고, 다른 사람도 어디에서 무엇을 봤는지 확인할 수 있게 적어 볼까요?'
+      : choice.baseline===1
+        ? '어느 부분에서 어떤 모습이 보였는지 구체적으로 적어 볼까요? 다른 사람도 같은 곳을 찾아 확인할 수 있게 써 보세요.'
+        : '같은 대상을 다시 살펴보고, 눈으로 직접 확인한 모습 하나를 골라 문장으로 적어 볼까요?'
 }
 function renderRevisionStep() {
   const axis=revisionAxis()
@@ -547,7 +572,7 @@ function renderRevisionStep() {
   el('revision-skip').hidden=revisionComplete() || candidates?.length!==0
   el('revision-skip').disabled=busy
   renderRevisionQuestion()
-  renderRevision(el('revision-result'))
+  renderRevision(el('revision-result'),true)
   el('goal-progress-title').textContent='현재 관찰 목표 · 관찰 기록 다듬기'
   const goals=el('goal-progress')
   goals.replaceChildren()
@@ -1101,7 +1126,7 @@ el('next-topic').onclick=()=>perform(async()=>{
   for (const id of remainingTopics(current)) {
     await selectOrganism(id)
     if (!state.finished) {
-      document.querySelector('.lesson-shell').scrollIntoView({block:'start'})
+      window.scrollTo(0,0)
       el('lesson-title').focus({preventScroll:true})
       return
     }

@@ -72,21 +72,22 @@ function section(doc, heading) {
   return lines.slice(start,end === -1 ? undefined : end).join('\n').trim()
 }
 
-export const simpleObservationGuidance='대상을 그대로 두고, 눈으로 확인할 수 있는 특징을 살펴봐요.'
+export const multipleTargetsQuestion='이번 관찰에서는 다수 관찰을 해 볼 거예요. 대상을 둘 이상 골라, 어느 대상에서 어떤 특징을 직접 확인했는지 구분해 적어 볼까요?'
 
-export const singleTargetGuidance='이번 관찰에서는 대상 하나를 골라 그 대상에서 보이는 특징을 살펴볼 거예요.'
-export const multipleTargetsQuestion='대상을 둘 이상 골라, 어느 대상에서 어떤 특징을 직접 확인했는지 구분해 적어 볼까요?'
-
-const observationStepGuidance={
-  정성:'직접 본 모습을 숫자 없이 말로 표현해 볼 거예요.',
-  정량:'직접 본 특징을 개수나 크기처럼 숫자로 나타내 볼 거예요.',
-  단순:simpleObservationGuidance,
-  전체:'대상을 한눈에 보고 전체 모습에서 어떤 특징이 보이는지 살펴볼 거예요.',
-  부분:'더 자세히 보고 싶은 부분을 골라 그곳에서 보이는 특징을 찾아볼 거예요.',
-  단일:singleTargetGuidance,
-  시간독립적:'한 장면을 골라 그 순간에 보이는 모습을 살펴볼 거예요.',
-  시간의존적:'영상에서 서로 다른 두 장면을 골라, 두 장면에서 무엇이 달라졌는지 살펴볼 거예요.',
-  비교:'두 대상이나 부분을 골라 서로 닮은 점이나 다른 점을 살펴볼 거예요.'
+const observationMethods={
+  정성:'색이나 모양처럼 직접 본 특징을 숫자 없이 말로 표현해 보세요.',
+  정량:'직접 확인한 개수, 길이, 비율 같은 특징을 세거나 재어 숫자와 단위로 표현해 보세요.',
+  단순:'대상을 조작하여서 변형하거나 상태를 바꾸지 않고, 지금 눈으로 확인할 수 있는 모습을 살펴보세요.',
+  전체:'대상을 한눈에 보고, 전체에 걸쳐 나타나는 특징이나 여러 부분의 관계를 살펴보세요.',
+  부분:'더 자세히 보고 싶은 한 부분을 골라 그곳에서 보이는 특징을 살펴보세요.',
+  단일:'여러 대상이 보이더라도 하나를 골라, 그 대상에서 확인한 특징에 집중해 보세요.',
+  시간독립적:'한 장면을 골라 그 순간에 보이는 모습을 기록해 보세요.',
+  시간의존적:'서로 다른 두 장면을 골라 같은 부분의 모습이 어떻게 달라졌거나 유지됐는지 비교해 보세요.',
+  비교:'두 대상이나 두 부분에서 같은 특징을 살펴보고 닮은 점이나 다른 점을 기록해 보세요.'
+}
+export function observationStepGuidance(step) {
+  const method=observationMethods[step]
+  return method ? `이번 관찰에서는 ${typeStepLabel(step)}을 해 볼 거예요. ${method}` : ''
 }
 
 const videoSceneQuestions={
@@ -459,7 +460,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       reply:property('string'),difficulty:property('string')
     }),[
       universityGuidance,coachingGuidance,
-      '관찰 유형의 이름은 안내에 쓰지 않고, 학생이 자료에서 무엇을 어떻게 살펴볼지 쉬운 말로 풀어 쓴다.',
+      '현재 관찰 유형을 안내할 때는 정확한 유형 이름과 학생이 자료에서 무엇을 어떻게 살펴볼지 쉬운 말로 설명한다.',
       '무엇을 해야 하는지 묻는 질문이면 학생이 바로 해 볼 행동부터 답한다. 필요한 경우 위치와 발견 내용을 모두 빈칸으로 둔 기록 형식을 보여 준다. 사진 장수나 자료가 충분한지는 학생이 묻는 경우에 다룬다.',
       '현재 상황이나 진행 상태를 묻는 경우 현재 목표, latestAttempt의 직전 제출과 Agent 발문, 확인된 근거와 보류된 점 순서로 답한다. measurement가 있으면 연결된 측정 기록을 직전 답변과 함께 설명한다. 최신 시도에 대한 답을 첫 자유 관찰 기록으로 바꾸지 않는다. 단순 진행 상황 질문에 새 관찰 과제를 자동으로 붙이지 않는다.',
       '객관도 도움에서는 학생이 고르지 않은 시각, 측정 대상이나 비교 대상을 대신 정하지 않는다. 세기 어렵다면 사용할 수 있는 다른 관찰 방법 하나만 제안한다. 이전 발문에 등장했더라도 영상 재생 시간 차이를 정량 근거로 제안하지 않는다. 재생 시각은 장면을 찾는 데 사용한다.',
@@ -860,7 +861,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       : submittedType && nextGoal==='objectivity'
         ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
         : !met && nextTypeStep && nextTypeStep!=='다수' && (firstPrompt || completionChanged)
-          ? observationStepGuidance[nextTypeStep] ?? target.goal : ''
+          ? observationStepGuidance(nextTypeStep) || target.goal : ''
     const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&
       activeType==='시간의존적'
     const photoObjectivityQuestion=media==='photo' && activeType==='정량' && submittedType && nextGoal==='objectivity'
@@ -897,7 +898,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
           universityGuidance,coachingGuidance,
           '서버가 확정한 결과와 nextGoal을 바꾸지 않는다. feedback은 학생 문장을 되풀이하는 대신 무엇을 잘 관찰했는지와 왜 도움이 되는지를 짧게 설명한다. 목표가 바뀌면 다음 질문의 목적을 자연스럽게 이어 준다.',
           '목표 전환 안내가 있는 차례에는 feedback에 완료한 관찰에서 잘한 점만 짧게 쓴다. 보완할 점이 필요하면 nextGoalSupport에 다음 목표와 관련된 한 문장으로 적는다. 아직 충족하지 않은 점을 완료 피드백에 섞지 않는다. 전환이 없거나 보완 설명이 필요 없으면 nextGoalSupport는 빈 문자열이다. 발문에는 행동 하나만 요청하고, 학생이 살필 개체·부위·특징을 대신 선택하지 않는다.',
-          '첫 안내에서는 서버가 자유 관찰 원문을 먼저 보여 준다. repeatsMethod가 참이면 feedback에서 학생이 이미 사용한 관찰 방법을 anchor를 바탕으로 쉬운 말 한 문장으로 짚는다. 거짓이면 anchor에서 실제로 한 관찰을 짧게 인정하되 같은 방법을 이미 사용했다고 단정하지 않는다. anchor가 없으면 feedback은 빈 문자열로 둔다. 원문을 그대로 반복하거나 발문을 앞서 말하지 않는다. 학생에게 보내는 글에는 유형 이름 대신 직접 할 행동을 쉬운 말로 설명한다.',
+          '첫 안내에서는 서버가 자유 관찰 원문을 먼저 보여 준다. repeatsMethod가 참이면 feedback에서 학생이 이미 사용한 관찰 방법을 anchor를 바탕으로 쉬운 말 한 문장으로 짚는다. 거짓이면 anchor에서 실제로 한 관찰을 짧게 인정하되 같은 방법을 이미 사용했다고 단정하지 않는다. anchor가 없으면 feedback은 빈 문자열로 둔다. 원문을 그대로 반복하거나 발문을 앞서 말하지 않는다. 서버의 전환 안내에 이미 유형 이름과 방법이 나오면 feedback에서 되풀이하지 않는다.',
           '시간 의존 유형을 완료한 뒤에는 객관도 목표에 맞는 새 관찰 문장도 활용할 수 있다. 한 장면에서 확인한 측정값으로 앞선 시간 변화를 다시 입증하도록 요구하지 않는다.',
           'sceneEvidence에서 확인된 화면상 측정값은 그 자체로 객관도 근거가 된다. 확인된 측정 위치나 기준을 다시 쓰게 하지 않는다. 변화가 확인되면 그 결론도 인정한다.',
           nextGoal==='objectivity' && questionRule==='3.3' && !canAttachScenes ? '이 영상에서는 앱의 측정 도구와 측정 장면 첨부를 사용할 수 없으므로 제안하지 않는다.' : '',

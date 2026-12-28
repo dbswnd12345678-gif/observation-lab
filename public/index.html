@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=free-observation-workspace">
-<script type="module" src="/app.js?v=sequential-observation-revision"></script>
+<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=revision-conversation">
+<script type="module" src="/app.js?v=revision-depth-guidance"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -132,12 +132,16 @@
 </form>
 </div>
 <div data-panel="3" hidden><h2>관찰 기록 다듬기</h2>
+<div id="revision-result" aria-live="polite"></div>
 <form id="revision-form">
 <p>기록 하나를 골라 다시 관찰하고, 문장을 스스로 고쳐 보세요.</p>
 <label for="revision-source">다듬을 관찰 기록</label>
 <select id="revision-source" required></select>
+<div id="revision-guidance" hidden aria-live="polite">
+<section class="student-turn"><h3>고른 관찰 문장</h3><p id="revision-selected"></p></section>
+<section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-question"></p></section>
+</div>
 <div id="revision-editor" hidden>
-<p id="revision-question"></p>
 <label for="revision-after">다듬은 관찰 기록</label>
 <textarea id="revision-after" rows="4" maxlength="2500" required></textarea>
 <button id="revision-attach" class="quiet" type="button">측정 장면 첨부하기</button>
@@ -147,7 +151,6 @@
 </form>
 <button id="revision-load" type="button" hidden>다듬을 기록 불러오기</button>
 <button id="revision-skip" type="button" hidden>선택할 기록이 없어 다음으로 이동</button>
-<div id="revision-result" aria-live="polite"></div>
 </div>
 <div data-panel="4" hidden><h2>AI 관찰 보고서</h2>
 <p id="report-intro">첫 관찰과 유형별 관찰을 비교해 달라진 점을 확인합니다.</p>
