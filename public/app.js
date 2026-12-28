@@ -546,18 +546,22 @@ function renderRevision(panel,conversation=false) {
         renderObservationFeedback(agent,{notes:attempt.after,records:[{text:attempt.after}],
           observationFeedback:{highlights:[attempt.highlights]}})
       }
-      for (const {label,digest,regions=[]} of attempt.images ?? []) {
-        if (label.startsWith('2×2 필름스트립')) continue
+      const images=attempt.images ?? []
+      const hasMeasurement=images.some(({label})=>label.startsWith('학생이 표시한 측정'))
+      for (const {label,digest,regions=[]} of images) {
+        const measured=label.startsWith('학생이 표시한 측정')
+        if (label.startsWith('2×2 필름스트립') || (hasMeasurement && label==='관찰 사진 한 장')) continue
+        const caption=measured ? '측정 장면' : label
         const figure=append(agent,'figure','')
         figure.className='scene-grounding'
         const frame=append(figure,'div','')
         frame.className='scene-grounding-frame'
         const image=append(frame,'img','')
         if (regions.length) renderSceneOverlay(frame,regions)
-        image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+label : label
+        image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+caption : caption
         image.loading='lazy'
         image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
-        append(figure,'figcaption',`관찰 위치 확인 · ${label}`)
+        append(figure,'figcaption',`관찰 위치 확인 · ${caption}`)
       }
       const retryDepth=axis==='depth' && !attempt.met
       const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
@@ -588,11 +592,9 @@ function renderRevisionQuestion() {
   el('revision-editor').hidden=!choice
   el('revision-submit').hidden=!choice
   el('revision-guidance').hidden=!choice
-  const retry=revisionRetryChoice()
-  el('revision-original').hidden=!retry
-  el('revision-original-text').textContent=retry?.text ?? ''
+  el('revision-original').hidden=!choice || revisionComplete()
+  el('revision-original-text').textContent=choice?.text ?? ''
   if (!choice) return
-  el('revision-selected').textContent=choice.text
   const depth=revisionAxis()==='depth'
   el('revision-guidance-title').textContent=depth
     ? '관찰 AI Agent · 관찰 수준 높이기' : '관찰 AI Agent · 객관도 높이기'
@@ -874,7 +876,14 @@ function render() {
   const embedded = Boolean(organisms[organism].youtubeId)
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
-  el('first-measurement-guide').hidden=!canAttach
+  const measurementGuide=el('first-measurement-guide')
+  measurementGuide.hidden=embedded
+  const guideAnchor=el(state.media==='photo' ? 'first-submit-guide' : 'first-scene-guide')
+  if (state.media==='photo') {
+    if (measurementGuide.nextElementSibling!==guideAnchor) guideAnchor.before(measurementGuide)
+  } else if (guideAnchor.nextElementSibling!==measurementGuide) {
+    guideAnchor.after(measurementGuide)
+  }
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===4)
   el('activity-layout').classList.toggle('report-with-media',state.step===4)
