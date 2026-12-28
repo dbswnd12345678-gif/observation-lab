@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=practice-feedback-space">
-<script type="module" src="/app.js?v=practice-feedback-space"></script>
+<script type="module" src="/app.js?v=free-observation-guide"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -26,7 +26,7 @@
 <div class="lesson-shell" hidden>
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>
-<select id="organism"><option value="peacock">공작나비 날개 · 사진</option><option value="monarch-life">제왕나비의 변태 과정 · 영상</option><option value="lima-bean">리마콩의 발아와 생장 · 영상</option></select>
+<select id="organism"><option value="peacock">공작나비 날개 (사진)</option><option value="monarch-life">제왕나비의 변태 과정 (영상)</option><option value="lima-bean">리마콩의 발아와 생장 (영상)</option></select>
 <h2>관찰 단계</h2>
 <nav aria-label="학습 단계">
 <button data-step="0" aria-current="step">1. 관찰 대상 안내</button>
@@ -40,7 +40,7 @@
 <div class="layout" id="activity-layout">
 <div class="media-column">
 <section class="media-card" aria-label="관찰 자료">
-<div class="media-tools"><strong id="media-kind">관찰 사진</strong><a id="expand-photo" href="/peacock.jpg" target="_blank" rel="noopener">사진 크게 보기</a></div>
+<div class="media-tools"><strong id="media-kind">관찰 사진</strong></div>
 <img id="photo" src="/peacock.jpg" alt="날개를 펼친 공작나비를 위에서 본 사진">
 <video id="video" preload="metadata" controls playsinline hidden></video>
 <iframe id="youtube-video" title="제왕나비의 변태 과정 관찰 영상" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
@@ -100,8 +100,9 @@
 <div data-panel="1" hidden><h2>자유 관찰</h2><ol class="observation-directions">
 <li>자세히 관찰하여 발견한 사실들을 기록해보세요.</li>
 <li>새로 발견한 점은 <strong>관찰 기록 추가</strong>를 눌러 하나씩 적으세요.</li>
+<li id="first-scene-guide" hidden>‘현재 장면 첨부하기’ 버튼으로 관찰한 장면을 첨부할 수 있으며 문장마다 최대 2장까지 가능합니다.</li>
+<li id="first-measurement-guide" hidden>‘측정 장면 첨부하기’ 버튼으로 측정 도구를 사용하여 측정한 장면을 첨부할 수 있습니다.</li>
 </ol>
-<p id="first-scene-guide" hidden></p>
 <div id="first-entries" class="record-entries" role="group" aria-label="자유 관찰 기록"></div>
 <div id="first-measurement" aria-label="첨부한 측정 장면" hidden></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
@@ -131,7 +132,7 @@
 <div id="report-body" aria-live="polite"></div>
 <button id="report">AI 보고서 만들기</button> <button id="download" class="quiet" hidden>보고서 저장</button> <button id="next-topic" type="button" hidden>다음 관찰 주제</button><p id="topics-complete" class="muted" hidden>세 관찰 주제를 모두 마쳤습니다.</p></div>
 <p id="mode" class="muted"></p><p id="activity-status" role="status"></p>
-<div class="actions"><button class="quiet" id="back" hidden>이전</button><button id="next">관찰 시작</button></div>
+<div class="actions"><button id="next">관찰 시작</button></div>
 </section>
 </div>
 </div>

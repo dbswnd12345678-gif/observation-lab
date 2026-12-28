@@ -43,7 +43,6 @@ const panels = [...document.querySelectorAll('[data-panel]')]
 const drafts = new Map()
 const attachments = new WeakMap()
 const attachSceneLabel = '현재 장면 첨부하기'
-const sceneAttachmentGuide = `‘${attachSceneLabel}’ 버튼으로 첨부가 가능합니다. 관찰 문장마다 최대 2장 첨부할 수 있습니다. 첨부하지 않으면 제출할 때 보이는 장면 한 장을 자동으로 확인합니다.`
 const firstType=practiceTypeIds[0]
 const typeButtons = practiceTypeIds.map(id=>{
   const button = append(el('type-menu'),'button',observationTypes[id].label)
@@ -195,8 +194,7 @@ function updateEntryLabels(kind) {
     const number=index+1
     field.id=`${kind}-observation-${number}`
     label.htmlFor=field.id
-    label.textContent=kind==='notes' && state.type==='part' ? '전체 또는 부분 관찰' : `관찰 ${number}`
-    if (kind==='notes' && state.type!=='part' && rows.length===1) label.textContent='관찰 기록'
+    label.textContent=kind==='notes' && rows.length===1 ? '관찰 기록' : `관찰 ${number}`
     remove.setAttribute('aria-label',`관찰 ${number} 삭제`)
     remove.hidden=rows.length===1 || field.readOnly
   })
@@ -723,7 +721,7 @@ function render() {
   const embedded = Boolean(organisms[organism].youtubeId)
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
-  el('first-scene-guide').textContent=canAttach ? sceneAttachmentGuide : ''
+  el('first-measurement-guide').hidden=!canAttach
   el('first-review').textContent=state.first
   el('activity-layout').classList.toggle('report-layout',state.step===3)
   el('activity-layout').classList.toggle('report-with-media',state.step===3)
@@ -748,11 +746,10 @@ function render() {
   el('next-topic').disabled=busy
   el('topics-complete').hidden=!state.finished || topicAvailable
   el('download').hidden=!state.report
-  el('back').hidden=state.step!==1
   const nextType = state.step===2 ? nextPracticeType() : null
   const mayDefer=state.step===2 && !state.finished && turn?.canContinue
   el('next').hidden=state.step===3 || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
-  el('back').disabled=el('next').disabled=busy
+  el('next').disabled=busy
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 보고서 보기')
     : nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
     : ['관찰 시작','첫 기록 제출','관찰 보고서'][state.step] || ''
@@ -815,7 +812,6 @@ function showMaterial(id,entry) {
   player.hidden = !embedded
   photo.hidden = isVideo
   el('media-kind').textContent = isVideo ? '관찰 영상' : '관찰 사진'
-  el('expand-photo').hidden = isVideo
   const videoNote = entry.videoNote ?? (embedded
     ? '영상이 재생되지 않으면 아래 박물관 원문에서 시청할 수 있습니다.'
     : entry.audio ? '원본 소리가 들어 있어요. 재생기의 스피커 버튼으로 음량을 조절할 수 있어요.'
@@ -839,7 +835,6 @@ function showMaterial(id,entry) {
       video.load()
       photo.src = `/${id}.jpg`
       photo.alt = entry.alt
-      el('expand-photo').href = photo.src
     }
   }
   renderChapters(entry)
@@ -888,7 +883,6 @@ async function selectOrganism(id) {
 el('organism').onchange=event=>perform(()=>selectOrganism(event.target.value))
 steps.forEach((button,i)=>{button.onclick=()=>i===2 ? perform(()=>enterPractice(state.type)) : changeStep(i)})
 el('first-add').onclick=()=>addEntry('first').focus()
-el('back').onclick=()=>state.step===3 ? perform(()=>enterPractice(state.type)) : changeStep(state.step-1)
 el('next').onclick=()=> {
   if (state.step===1 && !state.id) {
     const first=validatedRecords('first')
