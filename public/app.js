@@ -4,6 +4,7 @@ import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
 const measurementTool = createMeasurementTool(el,renderMeasurementAttachment,attachable=>{
+  el('revision-attach').disabled=!attachable
   for (const button of document.querySelectorAll('.measurement-attach')) {
     button.disabled=!attachable || button.closest('.scene-tools').parentElement.querySelector('textarea').readOnly
   }
@@ -12,13 +13,13 @@ const measurementPreviewUrls=[]
 
 function renderMeasurementAttachment(attachments) {
   measurementPreviewUrls.splice(0).forEach(url=>URL.revokeObjectURL(url))
-  for (const kind of ['first','notes']) {
+  for (const kind of ['first','notes','revision']) {
     const preview=el(kind+'-measurement')
     preview.hidden=true
     preview.replaceChildren()
   }
   if (!attachments.length) return
-  const preview=el(state.step===1 ? 'first-measurement' : 'notes-measurement')
+  const preview=el(state.step===3 ? 'revision-measurement' : state.step===1 ? 'first-measurement' : 'notes-measurement')
   for (const [index,attachment] of attachments.entries()) {
     const figure=append(preview,'figure','')
     figure.className='measurement-attachment'
@@ -488,32 +489,83 @@ function renderConversation() {
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
 }
 
+const revisionAxes=['objectivity','depth']
+const revisionDone=result=>Boolean(result?.met || result?.skipped)
+const revisionComplete=()=>Boolean(state.revision?.before || revisionDone(state.revision?.depth))
+const revisionAxis=()=>revisionDone(state.revision?.objectivity) ? 'depth' : 'objectivity'
 function renderRevision(panel) {
   panel.replaceChildren()
   if (!state.revision) return
-  for (const [label,key] of [['처음 문장','before'],['다듬은 문장','after'],['객관도','objectivity'],['관찰 수준','depth']]) {
-    append(panel,'h3',label)
-    append(panel,'p',state.revision[key])
+  if (state.revision.before) {
+    for (const [label,key] of [['처음 문장','before'],['다듬은 문장','after'],['객관도','objectivity'],['관찰 수준','depth']]) {
+      append(panel,'h3',label)
+      append(panel,'p',state.revision[key])
+    }
+    return
+  }
+  for (const axis of revisionAxes) {
+    const result=state.revision[axis]
+    if (!result) continue
+    append(panel,'h3',`${goalNames[axis]} · ${result.skipped ? '선택할 기록 없음' : result.met ? '목표 달성' : '다시 살펴보기'}`)
+    if (result.skipped) continue
+    append(panel,'p',`처음 문장 · ${result.before}`)
+    append(panel,'p',`다듬은 문장 · ${result.after}`)
+    append(panel,'p',result.feedback)
   }
 }
+function selectedRevision() {
+  return state.revisionCandidates?.[el('revision-source').value]
+}
+function renderRevisionQuestion() {
+  const choice=selectedRevision()
+  el('revision-editor').hidden=!choice
+  if (!choice) return
+  el('revision-question').textContent=revisionAxis()==='depth'
+    ? '이미 본 특징을 다시 살펴보고, 그 특징에서 새로 확인한 세부 모습이나 관계를 한 문장에 함께 적어 볼까요?'
+    : choice.baseline===2
+      ? '같은 특징을 다시 보고, 다른 사람도 확인할 수 있도록 무엇을 세거나 쟀는지와 그 값을 적어 볼까요?'
+      : '같은 대상을 다시 보고, 다른 사람도 어디에서 무엇을 봤는지 확인할 수 있게 적어 볼까요?'
+}
 function renderRevisionStep() {
+  const axis=revisionAxis()
   const select=el('revision-source')
-  const selected=state.revisionSource ?? ''
+  const candidates=state.revisionCandidates
   select.replaceChildren()
-  for (const history of Object.values(state.practiceHistory)) {
-    for (const turn of history.filter(turn=>turn.notes)) {
-      const rows=turn.records ?? turn.notes.split('\n').map(text=>({text}))
-      rows.forEach(({text},index)=>{
-        const option=append(select,'option',text)
-        option.value=JSON.stringify({source:turn.id,index})
-      })
-    }
-  }
-  if ([...select.options].some(option=>option.value===selected)) select.value=selected
+  append(select,'option','문장을 선택해 주세요').value=''
+  candidates?.forEach((choice,index)=>{
+    append(select,'option',choice.text).value=String(index)
+  })
+  select.value=state.revisionSource ?? ''
+  select.disabled=busy
   el('revision-after').value=state.revisionDraft ?? ''
-  el('revision-form').hidden=Boolean(state.revision)
-  el('revision-form').querySelector('button').disabled=busy || !connected || !select.options.length
+  el('revision-form').hidden=revisionComplete() || !candidates?.length
+  el('revision-form').querySelector('[type=submit]').disabled=busy || !connected
+  el('revision-attach').hidden=Boolean(organisms[organism].youtubeId)
+  el('revision-attach').disabled=busy || !measurementTool.canAttach()
+  el('revision-load').hidden=revisionComplete() || Boolean(candidates)
+  el('revision-load').disabled=busy || !connected
+  el('revision-skip').hidden=revisionComplete() || candidates?.length!==0
+  el('revision-skip').disabled=busy
+  renderRevisionQuestion()
   renderRevision(el('revision-result'))
+  el('goal-progress-title').textContent='현재 관찰 목표 · 관찰 기록 다듬기'
+  const goals=el('goal-progress')
+  goals.replaceChildren()
+  for (const step of revisionAxes) {
+    const result=state.revision?.[step]
+    const current=step===axis && !revisionComplete()
+    const item=append(goals,'li',`${goalNames[step]} · ${result?.skipped ? '선택할 기록 없음' : revisionDone(result) || state.revision?.before ? '완료' : current ? '진행 중' : '대기'}`)
+    item.dataset.state=revisionDone(result) || state.revision?.before ? 'done' : current ? 'current' : 'pending'
+    if (current) item.setAttribute('aria-current','step')
+    const choice=current ? selectedRevision() : null
+    if (choice) append(item,'span',`${choice.baseline} → ${choice.baseline+1}단계`)
+    else if (result?.met) append(item,'span',`${result.baseline} → ${result.score}단계`)
+  }
+}
+async function loadRevisionChoices() {
+  const result=await api('/api/revision',{activity:state.id,action:'options'})
+  state.revision=result.revision
+  state.revisionCandidates=result.candidates
 }
 function renderReport() {
   const panel=el('report-body')
@@ -691,7 +743,7 @@ function remainingTopics(from=organism) {
 }
 
 function render() {
-  el('measurement-card').hidden = ![1,2].includes(state.step) || Boolean(organisms[organism].youtubeId)
+  el('measurement-card').hidden = ![1,2,3].includes(state.step) || Boolean(organisms[organism].youtubeId)
   el('angle-start').disabled = busy
   el('ruler-start').disabled = busy
   steps.forEach((button,i)=>{
@@ -712,7 +764,7 @@ function render() {
   }
   document.body.classList.toggle('observation-workspace',state.step>=1 && state.step<=3)
   el('next').parentElement.classList.toggle('free-observation-actions',state.step===1)
-  el('practice-progress').hidden=state.step!==2
+  el('practice-progress').hidden=![2,3].includes(state.step)
   if (state.step===2) renderGoalProgress(turn)
   const notesLocked = busy || state.finished || !turn || turn.status==='met'
   lockEntries('notes',notesLocked)
@@ -747,7 +799,7 @@ function render() {
   el('download').hidden=!state.report
   const nextType = state.step===2 ? nextPracticeType() : null
   const mayDefer=state.step===2 && !state.finished && turn?.canContinue
-  el('next').hidden=state.step===4 || (state.step===3 && !state.revision) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
+  el('next').hidden=state.step===4 || (state.step===3 && !revisionComplete()) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 관찰 기록 다듬기')
     : nextType && !state.finished ? '다음 관찰로 이동'
@@ -763,6 +815,7 @@ function changeStep(step) {
   state.step=step
   state.status=''
   render()
+  if (step===3 && !revisionComplete() && !state.revisionCandidates) return perform(loadRevisionChoices)
 }
 function renderChapters(entry) {
   const bar=el('video-chapters')
@@ -864,7 +917,7 @@ async function selectOrganism(id) {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
       state.step=state.finished ? 4 : state.revision ? 3 : 2
       if (practiceTypeIds.includes(state.practiceType)) state.type=state.practiceType
-      state.unlocked=state.finished || state.revision ? 4 : practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue) ? 3 : 2
+      state.unlocked=state.finished || revisionComplete() ? 4 : practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue) || state.revision ? 3 : 2
     } catch (error) {drafts.delete(id);throw error}
   }
   drafts.set(id,state)
@@ -986,18 +1039,40 @@ el('practice-composer').onsubmit=event=>{
     field.value=''
   })
 }
-el('revision-source').onchange=event=>{state.revisionSource=event.target.value}
+el('revision-source').onchange=event=>{
+  state.revisionSource=event.target.value
+  measurementTool.clear()
+  const second=selectedRevision()?.second
+  if (Number.isInteger(second)) {
+    el('video').pause()
+    el('video').currentTime=second
+  }
+  renderRevisionStep()
+}
 el('revision-after').oninput=event=>{state.revisionDraft=event.target.value}
+el('revision-load').onclick=()=>perform(loadRevisionChoices)
+el('revision-attach').onclick=()=>measurementTool.attachCompleted()
+async function submitRevision(input) {
+  const axis=revisionAxis()
+  const result=await api('/api/revision',{...currentInput(),axis,...input})
+  state.revision=result.revision
+  if (revisionDone(state.revision[axis])) {
+    state.revisionDraft=''
+    state.revisionSource=''
+    state.revisionCandidates=null
+    measurementTool.clear()
+    if (revisionComplete()) state.unlocked=4
+    else await loadRevisionChoices()
+  }
+}
+el('revision-skip').onclick=()=>perform(()=>submitRevision({action:'skip'}))
 el('revision-form').onsubmit=event=>{
   event.preventDefault()
-  const source=el('revision-source').value
+  const choice=selectedRevision()
   const notes=el('revision-after').value.trim()
-  if (!source || !notes) return
-  state.revisionSource=source
-  return perform(async()=>{
-    state.revision=await api('/api/revision',{...currentInput(),...JSON.parse(source),notes})
-    state.unlocked=4
-  })
+  if (!choice || !notes) return
+  const measurement=measurementTool.attachments
+  return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement}))
 }
 el('report').onclick=()=>perform(async()=>{
   const report=await api('/api/report',currentInput())
@@ -1053,6 +1128,7 @@ async function openLearning() {
   } finally {busy=false}
   render()
   await coachAvailability
+  if (state.step===3 && !revisionComplete()) await perform(loadRevisionChoices)
   if (state.id && state.step===2 && !state.finished && !state.practices[state.type]) await perform(()=>enterPractice(state.type))
 }
 el('student-login').onsubmit=async event=>{

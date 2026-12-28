@@ -604,7 +604,7 @@ createServer(async (req,res) => {
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice','/api/revision'].includes(path)) {
     const student = studentId(req,res)
     let raw
-    try {raw = await body(req,['/api/start','/api/practice'].includes(path) ? 1000000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
+    try {raw = await body(req,['/api/start','/api/practice','/api/revision'].includes(path) ? 1000000 : 25000)} catch {return send(res,400,{error:'입력 형식을 확인해 주세요.'})}
     if (!raw || typeof raw !== 'object') return send(res,400,{error:'입력 형식을 확인해 주세요.'})
     if (path === '/api/start') {
       const first = typeof raw.first === 'string' ? raw.first.trim() : ''
@@ -846,25 +846,51 @@ createServer(async (req,res) => {
     }
     if (path === '/api/revision') {
       const existing=readChecks.all(session.id).find(check=>check.kind==='revision')
-      if (existing) return send(res,200,JSON.parse(existing.notes))
-      const source=readPracticeHistory.all(student,session.id).find(record=>record.id===raw.source)
-      const original=source ? JSON.parse(source.input) : null
-      const before=original?.notes && Number.isInteger(raw.index) ? rowsFor(original.records,original.notes)[raw.index] : null
-      if (!before || !notes || notes.length>2500 || notes===before.text) {
-        return send(res,400,{error:'관찰 기록 하나를 고르고 다듬은 문장을 적어 주세요.'})
-      }
+      const revision=existing ? JSON.parse(existing.notes) : {}
+      const complete=result=>result?.met || result?.skipped
+      const axis=complete(revision.objectivity) ? 'depth' : 'objectivity'
+      if (typeof revision.before==='string' || complete(revision.depth)) return send(res,200,{revision,candidates:[]})
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       active.add(session.id)
       try {
-        const seconds=before.seconds?.length ? before.seconds : sceneSecond===null ? [] : [sceneSecond]
-        const visuals=media==='video' ? entry.youtubeId ? [] : await observationTimeline(session.organism,seconds,{includeSingleFrame:true})
-          : await observationMedia(session.organism,media)
-        const measured=(measurementVisuals(original.measurement,entry) ?? [])
-          .filter(image=>media==='photo' || seconds.includes(image.second))
-        const feedback=await agent.reviewRevision({subject:entry.title,before:before.text,after:notes,visuals:[...visuals,...measured]})
-        const revision={before:before.text,after:notes,...feedback}
+        const initial=readTurn.get(session.id,student)
+        const firstInput=JSON.parse(initial?.input ?? '{}')
+        const firstRatings=await initialRatings(session,entry,initial)
+        const history=readPracticeHistory.all(student,session.id).map(parsedPractice)
+        const sources=[{id:session.id,input:{...firstInput,notes:session.first},ratings:firstRatings},
+          ...history.filter(item=>item.input.notes).map(({id,input,output})=>({id,input,ratings:output.ratings ?? []}))]
+        const choices=sources.flatMap(({id,input,ratings})=>rowsFor(input.records,input.notes).flatMap((row,index)=>{
+          const rating=ratings.find(item=>item.text===row.text)
+          const baseline=rating?.[axis]
+          if (!Number.isInteger(baseline) || (axis==='depth' ? baseline!==1 || row.text===revision.objectivity?.before : baseline<0 || baseline>2)) return []
+          return [{source:id,index,text:row.text,baseline,row,input}]
+        }))
+        const candidates=choices.map(({source,index,text,baseline,row})=>({source,index,text,baseline,second:row.seconds?.[0]}))
+        if (raw.action==='options') return send(res,200,{revision,candidates})
+        if (raw.axis!==axis) return send(res,409,{error:'현재 목표를 다시 확인해 주세요.'})
+        if (raw.action==='skip' && !choices.length) {
+          revision[axis]={skipped:true}
+        } else {
+          const choice=choices.find(item=>item.source===raw.source && item.index===raw.index)
+          const newImages=measurementVisuals(raw.measurement,entry)
+          if (!choice || !notes || notes.length>2500 || notes===choice.text || !newImages) {
+            return send(res,400,{error:'목표에 맞는 문장을 고르고 다듬은 기록과 첨부 장면을 확인해 주세요.'})
+          }
+          const newSeconds=[...new Set(newImages.map(image=>image.second))]
+          const seconds=media==='photo' ? [] : newSeconds.length ? newSeconds
+            : choice.row.seconds?.length ? choice.row.seconds : sceneSecond===null ? [] : [sceneSecond]
+          const visuals=media==='video' ? entry.youtubeId ? [] : await observationTimeline(session.organism,seconds,{includeSingleFrame:true})
+            : await observationMedia(session.organism,media)
+          const originalImages=(measurementVisuals(choice.input.measurement,entry) ?? [])
+            .filter(image=>media==='photo' || seconds.includes(image.second))
+          const target=choice.baseline+1
+          const {score,feedback}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
+            before:choice.text,after:notes,visuals:[...visuals,...originalImages,...newImages]})
+          revision[axis]={before:choice.text,after:notes,source:choice.source,index:choice.index,
+            baseline:choice.baseline,target,score,feedback,met:score>=target}
+        }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
-        return send(res,200,revision)
+        return send(res,200,{revision})
       } catch (error) {
         console.error('Observation revision failed:',error.message)
         return send(res,502,{error:'기록을 확인하지 못했어요. 다시 시도해 주세요.'})
