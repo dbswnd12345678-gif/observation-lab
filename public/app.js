@@ -459,9 +459,7 @@ function renderConversation() {
     if (turn===completedTurn && state.practices[state.type]?.status==='met') {
       const nextType=nextPracticeType()
       const allTypesMet=practiceTypeIds.every(id=>state.practices[id]?.status==='met')
-      if (nextType) {
-        append(agent,'p',`다음으로 ‘${observationTypes[nextType].label}’을 해 볼까요?`)
-      } else {
+      if (!nextType) {
         const message='기록 하나를 골라 다듬어 볼까요?'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
         const reportButton=append(agent,'button','관찰 기록 다듬기')
@@ -736,7 +734,7 @@ function render() {
   el('next').hidden=state.step===4 || (state.step===3 && !state.revision) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 관찰 기록 다듬기')
-    : nextType && !state.finished ? '다음 유형 · '+observationTypes[nextType].label
+    : nextType && !state.finished ? '다음 관찰로 이동'
     : ['관찰 시작','관찰 기록 최종 제출','관찰 기록 다듬기','관찰 보고서 보기'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending

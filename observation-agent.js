@@ -72,15 +72,17 @@ function section(doc, heading) {
   return lines.slice(start,end === -1 ? undefined : end).join('\n').trim()
 }
 
+export const simpleObservationGuidance='대상을 그대로 두고, 눈으로 확인할 수 있는 특징을 살펴봐요.'
+
 const observationStepGuidance={
   정성:'직접 본 모습을 숫자 없이 말로 표현해 볼 거예요.',
   정량:'직접 본 특징을 개수나 크기처럼 숫자로 나타내 볼 거예요.',
-  단순:'대상을 그대로 살펴보고 눈으로 확인한 특징을 찾아볼 거예요.',
+  단순:simpleObservationGuidance,
   전체:'대상을 한눈에 보고 전체 모습에서 어떤 특징이 보이는지 살펴볼 거예요.',
   부분:'더 자세히 보고 싶은 부분을 골라 그곳에서 보이는 특징을 찾아볼 거예요.',
   단일:'대상 하나를 골라 그 대상에서 보이는 특징을 살펴볼 거예요.',
   다수:'둘 이상을 골라 각각에서 무엇이 보이는지 살펴볼 거예요.',
-  시간독립적:'영상에서 장면 하나를 골라, 그때 바로 확인할 수 있는 특징을 살펴볼 거예요.',
+  시간독립적:'한 장면을 골라 그 순간에 보이는 모습을 살펴볼 거예요.',
   시간의존적:'영상에서 서로 다른 두 장면을 골라, 두 장면에서 무엇이 달라졌는지 살펴볼 거예요.',
   비교:'두 대상이나 부분을 골라 서로 닮은 점이나 다른 점을 살펴볼 거예요.'
 }
@@ -88,7 +90,7 @@ const observationStepGuidance={
 const videoSceneQuestions={
   정성:'직접 본 특징을 숫자 없이 관찰 문장으로 적어 볼까요?',
   정량:'직접 세거나 잴 수 있는 특징을 골라 관찰 문장에 숫자로 적어 볼까요?',
-  단순:'대상을 그대로 살펴보고 직접 본 특징을 관찰 문장으로 적어 볼까요?',
+  단순:'직접 본 특징 중 하나를 골라 한 문장으로 적어 볼까요?',
   전체:'대상의 전체 모습에서 직접 본 특징을 관찰 문장으로 적어 볼까요?',
   부분:'더 보고 싶은 부분을 골라 그곳에서 직접 본 특징을 관찰 문장으로 적어 볼까요?',
   단일:'대상 하나를 골라 직접 본 특징을 관찰 문장으로 적어 볼까요?',
@@ -455,6 +457,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
       reply:property('string'),difficulty:property('string')
     }),[
       universityGuidance,coachingGuidance,
+      '관찰 유형의 이름은 안내에 쓰지 않고, 학생이 자료에서 무엇을 어떻게 살펴볼지 쉬운 말로 풀어 쓴다.',
       '무엇을 해야 하는지 묻는 질문이면 학생이 바로 해 볼 행동부터 답한다. 필요한 경우 위치와 발견 내용을 모두 빈칸으로 둔 기록 형식을 보여 준다. 사진 장수나 자료가 충분한지는 학생이 묻는 경우에 다룬다.',
       '현재 상황이나 진행 상태를 묻는 경우 현재 목표, latestAttempt의 직전 제출과 Agent 발문, 확인된 근거와 보류된 점 순서로 답한다. measurement가 있으면 연결된 측정 기록을 직전 답변과 함께 설명한다. 최신 시도에 대한 답을 첫 자유 관찰 기록으로 바꾸지 않는다. 단순 진행 상황 질문에 새 관찰 과제를 자동으로 붙이지 않는다.',
       '객관도 도움에서는 학생이 고르지 않은 시각, 측정 대상이나 비교 대상을 대신 정하지 않는다. 세기 어렵다면 사용할 수 있는 다른 관찰 방법 하나만 제안한다. 이전 발문에 등장했더라도 영상 재생 시간 차이를 정량 근거로 제안하지 않는다. 재생 시각은 장면을 찾는 데 사용한다.',
@@ -735,7 +738,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const repeatsMethod=firstPrompt && anchor?.types?.includes(activeType)
     const introduction=!notes && anchor?.text ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.` : ''
     const counted=/((?:\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:개|장|쌍|마디))/u.test(anchor?.text ?? '')
-    let feedback=firstPrompt && anchor?.types?.includes('정량') && counted
+    let feedback=firstPrompt && activeType!=='단순' && anchor?.types?.includes('정량') && counted
       ? '개수를 세어 기록하셨네요.' : ''
     const fallback = {
       measurement:'직접 본 특징을 자신의 말로 한 문장에 적어 볼까요?',
@@ -841,17 +844,14 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
         : `영상에서 잘 보이는 장면 하나를 골라 보세요. ${videoSceneQuestions[nextTypeStep] ?? '그 장면에서 직접 확인한 특징을 관찰 문장으로 적어 볼까요?'}`
       : ''
     const completionChanged=Boolean(submittedType || goals.objectivity.decision?.status==='met' || goals.depth.decision?.status==='met')
-    const describeTypeStep=nextTypeStep==='정성' || nextTypeStep==='정량'
     const transition=offerGoalChoice
       ? '객관도 목표를 달성했어요. 다음에 할 관찰을 골라 보세요.'
       : objectiveMet && nextGoal==='depth'
       ? '객관도 목표를 달성했어요. 이제 관찰 수준을 높여 볼 차례예요.'
       : submittedType && nextGoal==='objectivity'
         ? '관찰 유형 목표를 달성했어요. 이제 관찰의 객관도를 높여 볼 차례예요.'
-        : describeTypeStep && (firstPrompt || completionChanged)
-          ? observationStepGuidance[nextTypeStep]
-          : completionChanged && !met && nextTypeStep
-          ? `이제 ${observationStepGuidance[nextTypeStep] ?? target.goal}` : ''
+        : !met && nextTypeStep && (firstPrompt || completionChanged)
+          ? observationStepGuidance[nextTypeStep] ?? target.goal : ''
     const startsVideoComparisonObjectivity=media==='video' && submittedType && nextGoal==='objectivity' &&
       activeType==='시간의존적'
     const photoObjectivityQuestion=media==='photo' && activeType==='정량' && submittedType && nextGoal==='objectivity'

@@ -1,6 +1,6 @@
 import { observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
-import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, studentVideoText, traceStep } from './observation-agent.js'
+import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, simpleObservationGuidance, studentVideoText, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createServer } from 'node:http'
@@ -231,6 +231,9 @@ function publicPractice(id,output,input) {
   output=restoreObjectiveBaseline(output)
   const studentText=input.media==='video' ? studentVideoText : text=>text
   if (input.help) return {id,help:input.help,text:studentText(output.text),scene:input.scene}
+  if (input.practiceType==='manipulation' && output.status==='ready' && !Object.keys(output.typeProgress ?? {}).length) {
+    output={...output,feedback:'',transition:simpleObservationGuidance}
+  }
   const achievedGoals=[]
   if (output.typeAchievement) achievedGoals.unshift('type')
   const legacyGoal=output.learningGoal?.dimension

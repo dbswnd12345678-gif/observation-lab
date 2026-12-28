@@ -63,10 +63,15 @@ test('separates video count classification, verification and the next coaching g
   for (const [type,step] of [['measurement','정성'],['manipulation','단순'],['part','전체'],
     ['quantity','단일'],['temporal','시간독립적']]) {
     const firstGuide=await agent.practice({...base,type,notes:'',previous:null,rows:[],
-      initialRatings:[{text,types:[step]}]})
+      initialRatings:[{text,types:step==='단순' ? [step,'정량'] : [step]}]})
     assert.match(firstGuide.question,/^이번에도/)
+    assert.doesNotMatch(firstGuide.text,/(정성|정량|단순|전체|부분|단일|다수|시간 독립|시간 의존) 관찰/)
     assert.equal(requests.at(-1).name,'observation_evaluation')
     if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
+    if (step==='단순') {
+      assert.match(firstGuide.text,/대상을 그대로 두고/)
+      assert.doesNotMatch(firstGuide.text,/개수를 세어 기록/)
+    }
   }
   const wingCount='날개가 두쌍 있다.'
   const wholeGuide=await agent.practice({...base,type:'part',media:'photo',notes:'',previous:null,rows:[],
