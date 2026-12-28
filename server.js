@@ -409,7 +409,7 @@ createServer(async (req,res) => {
       return send(res,400,{error:'학생 ID는 영문, 숫자, 밑줄, 하이픈으로 3~32자 입력해 주세요.'})
     }
     let learner=readLearner.get(login)
-    if (raw.action==='register') {
+    if (raw.action==='register' || (raw.action==='start' && !learner)) {
       if (currentLearner(req)) return send(res,409,{error:'새 계정을 만들려면 먼저 로그아웃해 주세요.'})
       if (learner) return send(res,409,{error:'이미 사용 중인 학생 ID입니다.'})
       const student=randomUUID()
@@ -428,7 +428,7 @@ createServer(async (req,res) => {
         throw error
       }
       learner={student,login}
-    } else if (raw.action!=='login' || !learner) return send(res,401,{error:'등록된 학생 ID를 입력해 주세요.'})
+    } else if (!learner || !['login','start'].includes(raw.action)) return send(res,401,{error:'등록된 학생 ID를 입력해 주세요.'})
     const token=randomBytes(32).toString('hex')
     const maxAge=60*60*24*30
     db.prepare('DELETE FROM learner_sessions WHERE expires<=?').run(Date.now())

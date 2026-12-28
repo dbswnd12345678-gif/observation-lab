@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=free-observation-workspace">
-<script type="module" src="/app.js?v=free-observation-workspace"></script>
+<script type="module" src="/app.js?v=student-start"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -16,9 +16,9 @@
 <form id="student-login">
 <label for="student-id">학생 ID</label>
 <input id="student-id" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]{3,32}">
-<div class="student-access-actions"><button type="submit">학습 이어가기</button><button id="student-register" type="submit" class="quiet">관찰 학습 시작하기</button></div>
-<p class="muted">처음이라면 사용할 ID를 입력하고 ‘관찰 학습 시작하기’를 누르세요.</p>
-<p class="muted">학습 기록을 여는 데 사용하는 ID이므로 다른 사람과 공유하지 마세요.</p>
+<div class="student-access-actions"><button type="submit">관찰 학습 시작하기</button></div>
+<p class="muted">처음이라면 사용할 ID를 입력하세요. 이전에 학습했다면 같은 ID를 입력하면 저장한 기록을 이어갈 수 있어요.</p>
+<p class="muted">본인의 ID만 사용해주세요.</p>
 </form>
 <p id="student-access-status" role="status"></p>
 </section>

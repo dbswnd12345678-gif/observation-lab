@@ -1052,17 +1052,17 @@ async function openLearning() {
 el('student-login').onsubmit=async event=>{
   event.preventDefault()
   const form=event.currentTarget
-  const submitters=[...form.querySelectorAll('button')]
-  const action=event.submitter?.id==='student-register' ? 'register' : 'login'
-  submitters.forEach(button=>{button.disabled=true})
+  const button=form.querySelector('button[type=submit]')
+  if (button.disabled) return
+  button.disabled=true
   el('student-access-status').textContent=''
   try {
-    const result=await api('/api/learner',{action,login:el('student-id').value})
+    const result=await api('/api/learner',{action:'start',login:el('student-id').value})
     learner=result.learner
     await openLearning()
     form.reset()
   } catch (error) {el('student-access-status').textContent=error.message}
-  finally {submitters.forEach(button=>{button.disabled=false})}
+  finally {button.disabled=false}
 }
 el('student-logout').onclick=async ()=>{
   el('student-logout').disabled=true
