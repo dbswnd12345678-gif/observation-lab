@@ -495,14 +495,17 @@ createServer(async (req,res) => {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     res.setHeader('Cache-Control','private, no-store')
     const id=url.searchParams.get('id')
-    if (!id || !db.prepare('SELECT 1 FROM records WHERE id=?').get(id)) return send(res,404,{error:'기록을 찾을 수 없습니다.'})
+    const record=id && db.prepare('SELECT mode,output FROM records WHERE id=?').get(id)
+    if (!record) return send(res,404,{error:'기록을 찾을 수 없습니다.'})
     const digest=url.searchParams.get('image')
     if (digest===null) {
       return send(res,200,db.prepare(`SELECT call_number AS call,stage,label,digest FROM observation_image_log
         WHERE record_id=? ORDER BY call_number,position`).all(id))
     }
-    const image=db.prepare(`SELECT jpeg FROM observation_image_blobs WHERE digest=? AND EXISTS
-      (SELECT 1 FROM observation_image_log WHERE record_id=? AND digest=?)`).get(digest,id,digest)
+    const isReplyImage=record.mode==='revision-review' &&
+      JSON.parse(record.output).images?.some(image=>image.digest===digest)
+    const image=db.prepare(`SELECT jpeg FROM observation_image_blobs WHERE digest=? AND (? OR EXISTS
+      (SELECT 1 FROM observation_image_log WHERE record_id=? AND digest=?))`).get(digest,Number(Boolean(isReplyImage)),id,digest)
     if (!image) return send(res,404,{error:'이미지를 찾을 수 없습니다.'})
     res.writeHead(200,{'Content-Type':'image/jpeg'})
     return res.end(image.jpeg)

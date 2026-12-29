@@ -234,6 +234,58 @@ function callDetails(card,id,authorization) {
   }
 }
 
+function replyImageDetails(card,row,authorization) {
+  const revisionImages=(row.mode==='revision-review' ? row.output.images ?? [] : [])
+    .filter(image=>!image.label.startsWith('2×2 필름스트립'))
+  const marked=revisionImages.filter(image=>image.regions?.length)
+  const measured=revisionImages.some(image=>image.label.startsWith('학생이 표시한 측정'))
+  const displayed=marked.length ? marked : revisionImages.filter(image=>!measured || image.label!=='관찰 사진 한 장')
+  const regions=row.input.notes && row.mode==='coach'
+    ? (row.output.sceneChecks ?? []).flatMap(check=>check.regions ?? []) : []
+  if (!displayed.length && !regions.length) return
+  const section=append(card,'section','')
+  append(section,'h3','AI 답변에 표시된 관찰 위치 이미지')
+  function figureFor(boxes,caption) {
+    const figure=append(section,'figure','')
+    figure.className='scene-grounding'
+    const frame=append(figure,'div','')
+    frame.className='scene-grounding-frame'
+    const image=append(frame,'img','')
+    image.alt=caption
+    const ns='http://www.w3.org/2000/svg'
+    const overlay=document.createElementNS(ns,'svg')
+    overlay.setAttribute('viewBox','0 0 100 100')
+    overlay.setAttribute('preserveAspectRatio','none')
+    overlay.setAttribute('aria-hidden','true')
+    for (const box of boxes) {
+      const rect=document.createElementNS(ns,'rect')
+      for (const key of ['x','y','width','height']) rect.setAttribute(key,box[key])
+      overlay.append(rect)
+    }
+    frame.append(overlay)
+    append(figure,'figcaption',caption)
+    return image
+  }
+  for (const [second,boxes] of Map.groupBy(regions,box=>box.second)) {
+    const organism=row.input.organism
+    const caption=second===null ? '관찰 위치 확인' : `관찰 위치 확인 · 영상 ${second}초`
+    figureFor(boxes,caption).src=second===null ? `/${organism}.jpg`
+      : '/api/scene-frame?'+new URLSearchParams({organism,second})
+  }
+  for (const {digest,regions:boxes=[]} of displayed) {
+    const image=figureFor(boxes,'관찰 위치 확인')
+    const endpoint='/api/teacher/images?'+new URLSearchParams({id:row.id,image:digest})
+    fetch(endpoint,{headers:{Authorization:authorization}}).then(response=>{
+      if (!response.ok) throw new Error('관찰 위치 이미지를 불러오지 못했습니다.')
+      return response.blob()
+    }).then(blob=>{
+      const url=URL.createObjectURL(blob)
+      image.onload=image.onerror=()=>URL.revokeObjectURL(url)
+      image.src=url
+    }).catch(error=>append(image.closest('figure'),'p',error.message))
+  }
+}
+
 function imageDetails(card,id,authorization) {
   const details=append(card,'details','')
   append(details,'summary','학생 첨부 및 AI 입력 이미지')
@@ -330,6 +382,7 @@ function renderRows(records,rows,authorization) {
       if (!card.childElementCount) {
         renderDetails(card,row)
         if (logView) {
+          replyImageDetails(card,row,authorization)
           callDetails(card,row.id,authorization)
           imageDetails(card,row.id,authorization)
         }
