@@ -520,7 +520,20 @@ function renderRevision(panel,conversation=false) {
     entries.push(...(state.revision.help ?? []).map(help=>({axis:help.axis,help,order:help.order ?? 0})))
     entries.sort((a,b)=>a.order-b.order)
   }
+  const shownGuidance=new Set()
   for (const {axis,attempt:result,help} of entries) {
+    const guidance=(help ?? result).shownGuidance
+    if (conversation && guidance) {
+      const key=JSON.stringify([axis,guidance.source,guidance.index])
+      if (!shownGuidance.has(key)) {
+        shownGuidance.add(key)
+        const agent=append(panel,'section','')
+        agent.className='coach-card'
+        append(agent,'h3',`관찰 AI Agent · ${goalNames[axis]} 높이기`)
+        append(agent,'p',guidance.diagnosis)
+        append(agent,'p',guidance.question)
+      }
+    }
     if (help) {
       const student=append(panel,'section','')
       student.className='student-turn'
@@ -570,13 +583,13 @@ function renderRevision(panel,conversation=false) {
         image.alt=regions.length ? 'AI가 확인한 위치 표시 · '+caption : caption
         image.loading='lazy'
         image.src='/api/revision-image?'+new URLSearchParams({activity:state.id,image:digest})
-        append(figure,'figcaption',`관찰 위치 확인 · ${caption}`)
+        append(figure,'figcaption','관찰 위치 확인')
       }
       const retryDepth=axis==='depth' && !attempt.met
       const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
       if (feedback) append(agent,'p',feedback)
       if (retryDepth) {
-        append(agent,'p','관찰한 한 가지 부위나 위치, 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 함께 적어 볼까요?')
+        append(agent,'p','관찰한 한 가지 부위나 위치, 특징을 한 번 더 살펴보고, 그 안에서 새로 확인한 세부 모습을 원래 관찰과 함께 한 문장으로 작성해 볼까요?')
       }
       continue
     }
@@ -596,11 +609,20 @@ function revisionRetryChoice() {
 function selectedRevision() {
   return revisionRetryChoice() ?? state.revisionCandidates?.[el('revision-source').value]
 }
+function revisionGuidanceArchived(choice,axis) {
+  const result=state.revision?.[axis]
+  return [result,...(result?.previousAttempts ?? []),...(state.revision?.help ?? []).filter(turn=>turn.axis===axis)]
+    .some(turn=>turn?.shownGuidance?.source===choice.source && turn.shownGuidance.index===choice.index)
+}
+function shownRevisionGuidance(choice) {
+  if (!choice?.diagnosis || revisionGuidanceArchived(choice,revisionAxis())) return undefined
+  return {diagnosis:el('revision-diagnosis').textContent,question:el('revision-question').textContent}
+}
 function renderRevisionQuestion() {
   const choice=selectedRevision()
   el('revision-editor').hidden=!choice
   el('revision-submit').hidden=!choice
-  el('revision-guidance').hidden=!choice
+  el('revision-guidance').hidden=!choice || revisionGuidanceArchived(choice,revisionAxis())
   el('revision-original').hidden=!choice || revisionComplete()
   el('revision-original-text').textContent=choice?.text ?? ''
   if (!choice) return
@@ -618,8 +640,8 @@ function renderRevisionQuestion() {
   const toolHint=organisms[organism].youtubeId ? '' : ' 재어 보고 싶다면 측정 도구를 사용해도 좋아요.'
   el('revision-question').textContent=depth
     ? choice.limitation
-      ? `${choice.limitation} 관찰한 한 가지 부위나 위치, 특징에서 더 자세히 확인할 점이 있는지 살펴볼까요? 찾기 어렵다면 다른 관찰 기록을 골라도 좋아요.`
-      : '관찰한 한 가지 부위나 위치, 특징에서 새로 확인한 세부 모습이나 관계를 연결하여 문장을 작성하면 관찰 수준을 높일 수 있어요. 더 자세히 확인할 점 하나를 직접 골라 함께 적어 볼까요?'
+      ? `${choice.limitation} 관찰한 한 가지 부위나 위치, 특징 안에서 더 자세히 확인할 점이 있는지 살펴볼까요? 찾기 어렵다면 다른 관찰 기록을 골라도 좋아요.`
+      : '관찰한 한 가지 부위나 위치, 특징을 한 번 더 살펴보세요. 그 안에서 새로 확인한 세부 모습이나 관계를 원래 관찰과 연결하여 한 문장으로 작성하면 관찰 수준을 높일 수 있어요.'
     : choice.baseline===2
       ? `확인할 수 있는 점을 숫자나 비율 등으로 나타내면 객관도를 높일 수 있어요.${toolHint} 같은 장면에서 숫자로 표현할 수 있는 점을 직접 골라 적어 볼까요?`
       : choice.baseline===1
@@ -1181,7 +1203,7 @@ el('revision-help-form').onsubmit=event=>{
   const choice=selectedRevision()
   return perform(async()=>{
     const result=await api('/api/revision',{activity:state.id,action:'help',axis:revisionAxis(),question,
-      ...(choice ? {source:choice.source,index:choice.index} : {})})
+      ...(choice ? {source:choice.source,index:choice.index,shownGuidance:shownRevisionGuidance(choice)} : {})})
     state.revision=result.revision
     state.revisionHelpDraft=''
     requestAnimationFrame(showLatestRevisionReply)
@@ -1242,7 +1264,7 @@ el('revision-form').onsubmit=event=>{
   const notes=el('revision-after').value.trim()
   if (!choice || !notes) return
   const measurement=measurementTool.attachments
-  return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement}))
+  return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement,shownGuidance:shownRevisionGuidance(choice)}))
 }
 el('report').onclick=()=>perform(async()=>{
   const result=await api('/api/report',{...currentInput(),preview:!readyToFinish()})

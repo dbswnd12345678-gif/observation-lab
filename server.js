@@ -901,6 +901,12 @@ createServer(async (req,res) => {
             const question=typeof raw.question==='string' ? raw.question.trim() : ''
             if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
               return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
+          const shownGuidance=choice && ['diagnosis','question'].every(key=>
+            typeof raw.shownGuidance?.[key]==='string' && raw.shownGuidance[key].trim())
+            ? {source:choice.source,index:choice.index,
+                diagnosis:raw.shownGuidance.diagnosis.trim().slice(0,1000),
+                question:raw.shownGuidance.question.trim().slice(0,1000)}
+            : undefined
             }
             const last=revision[axis]
             const previousReview=last && !last.skipped && (!choice || (last.source===choice.source && last.index===choice.index))
@@ -908,7 +914,7 @@ createServer(async (req,res) => {
             const {reply}=await agent.helpRevision({axis,text:choice?.text,baseline:choice?.baseline,
               question,previousReview,canMeasure:!entry.youtubeId})
             if (!reply.trim()) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
-            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim(),order:nextOrder}]
+            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim(),order:nextOrder,shownGuidance}]
             writeCheck.run(session.id,'revision',JSON.stringify(revision))
             return send(res,200,{revision})
           }
@@ -945,7 +951,7 @@ createServer(async (req,res) => {
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
           revision[axis]={order:nextOrder,previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
-            baseline:choice.baseline,target,score,feedback,highlights:spans,images,met:score>=target}
+            baseline:choice.baseline,target,score,feedback,highlights:spans,images,shownGuidance,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
         return send(res,200,{revision})

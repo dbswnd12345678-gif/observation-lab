@@ -283,6 +283,7 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 }
 .student-page header{gap:8px 20px;padding-block:8px;flex-wrap:wrap}
 .student-page body{font-size:.9rem}
+:is(#lesson-title,#activity-intro-title):focus{outline:none}
 .student-page #lesson-title{flex:1 1 16rem;min-width:0;margin:0;font-size:clamp(1.1rem,2vw,1.6rem);letter-spacing:-.03em}
 .student-page main{padding-top:16px}
 .media-card>#photo,.media-card>#video{max-height:min(530px,48dvh)}
