@@ -557,7 +557,7 @@ function renderRevision(panel,conversation=false) {
         const heading=append(milestone,'h3','')
         append(heading,'span','🎉').setAttribute('aria-hidden','true')
         heading.append(` ${goalNames[axis]} 목표 달성`)
-        append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계`)
+        append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계 완료`)
       }
       const agent=append(panel,'section','')
       agent.className='coach-card'
@@ -1201,12 +1201,18 @@ el('revision-help-form').onsubmit=event=>{
   const question=el('revision-help-question').value.trim()
   if (!question) return
   const choice=selectedRevision()
+  const axis=revisionAxis()
   return perform(async()=>{
-    const result=await api('/api/revision',{activity:state.id,action:'help',axis:revisionAxis(),question,
+    const result=await api('/api/revision',{...currentInput(),action:'help',axis,question,measurement:measurementTool.attachments,
       ...(choice ? {source:choice.source,index:choice.index,shownGuidance:shownRevisionGuidance(choice)} : {})})
-    state.revision=result.revision
     state.revisionHelpDraft=''
-    requestAnimationFrame(showLatestRevisionReply)
+    if (result.reviewed) {
+      state.revisionHelpOpen=false
+      await applyRevisionReview(result,axis)
+    } else {
+      state.revision=result.revision
+      requestAnimationFrame(showLatestRevisionReply)
+    }
   })
 }
 el('revision-source').onchange=event=>{
@@ -1247,6 +1253,9 @@ function showLatestRevisionReply() {
 async function submitRevision(input) {
   const axis=revisionAxis()
   const result=await api('/api/revision',{...currentInput(),axis,...input})
+  await applyRevisionReview(result,axis)
+}
+async function applyRevisionReview(result,axis) {
   state.revision=result.revision
   requestAnimationFrame(showLatestRevisionReply)
   state.revisionDraft=''
@@ -1307,6 +1316,13 @@ const coachAvailability = api('/api/status').then(status=>{
   el('mode').textContent=connected ? '' : '기록은 저장할 수 있어요. AI 질문을 준비 중이에요.'
   if (state) render()
 }).catch(error=>{el('mode').textContent=error.message})
+el('open-activity-guide').onclick=()=>{
+  const guide=el('activity-guide')
+  const content=el('activity-guide-content').cloneNode(true)
+  content.removeAttribute('id')
+  el('activity-guide-body').replaceChildren(content)
+  guide.showModal()
+}
 function showActivityIntro() {
   el('student-access').hidden=true
   el('teacher-login-link').hidden=true
@@ -1337,6 +1353,7 @@ async function openLearning() {
     el('activity-intro').hidden=true
     el('lesson-title').hidden=false
     document.querySelector('.lesson-shell').hidden=false
+    el('open-activity-guide').hidden=false
   } finally {busy=false}
   render()
   window.scrollTo(0,0)

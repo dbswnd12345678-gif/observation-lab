@@ -2,14 +2,14 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=heading-focus">
-<script type="module" src="/app.js?v=revision-guidance-history"></script>
+<title>AI Agent 관찰 학습</title><link rel="stylesheet" href="/style.css?v=activity-guide">
+<script type="module" src="/app.js?v=revision-help-context"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
 <h1 id="lesson-title" tabindex="-1" hidden>날개를 펼친 공작나비</h1>
 <a id="teacher-login-link" class="quiet login-link" href="/instructor">선생님 로그인</a>
-<div id="student-profile" hidden><span id="current-student"></span> <button type="button" class="quiet" id="student-logout">로그아웃</button></div></header>
+<div id="student-profile" hidden><span id="current-student"></span> <button type="button" class="quiet" id="open-activity-guide" aria-haspopup="dialog" hidden>안내문 열기</button> <button type="button" class="quiet" id="student-logout">로그아웃</button></div></header>
 <main>
 <section id="student-access" class="worksheet student-access" aria-labelledby="student-access-title">
 <h1 id="student-access-title">학생 로그인</h1>
@@ -25,6 +25,7 @@
 <p id="student-session-status" role="status"></p>
 <section id="activity-intro" class="worksheet activity-intro" aria-labelledby="activity-intro-title" hidden>
 <h1 id="activity-intro-title" tabindex="-1">생물 관찰 활동 안내</h1>
+<div id="activity-guide-content">
 <p>사진과 영상을 여러 방법으로 살펴보고, 직접 확인한 사실을 관찰 문장으로 기록해 보세요.</p>
 <h2>관찰할 주제</h2>
 <ol class="activity-topics">
@@ -41,9 +42,15 @@
 </ol>
 <h2>AI Agent는 어떻게 도와주나요?</h2>
 <p>제출한 문장과 관찰 장면을 바탕으로 피드백과 질문을 줘요. 볼 부분과 쓸 문장은 직접 정하고, 막히면 ‘질문·도움 요청’을 이용하세요.</p>
+</div>
 <div class="actions"><button id="activity-intro-continue" type="button">관찰 활동 시작하기</button></div>
 <p id="activity-intro-status" role="status"></p>
 </section>
+<dialog id="activity-guide" class="worksheet activity-intro" aria-labelledby="activity-guide-title">
+<h1 id="activity-guide-title">생물 관찰 활동 안내</h1>
+<div id="activity-guide-body"></div>
+<form method="dialog" class="actions"><button autofocus>닫기</button></form>
+</dialog>
 <div class="lesson-shell" hidden>
 <aside class="lesson-sidebar" aria-label="관찰 단계 메뉴">
 <label for="organism">관찰 주제</label>

@@ -903,6 +903,7 @@ createServer(async (req,res) => {
                 diagnosis:raw.shownGuidance.diagnosis.trim().slice(0,1000),
                 question:raw.shownGuidance.question.trim().slice(0,1000)}
             : undefined
+          let revisionNotes=notes
           if (raw.action==='help') {
             const question=typeof raw.question==='string' ? raw.question.trim() : ''
             if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
@@ -911,15 +912,29 @@ createServer(async (req,res) => {
             const last=revision[axis]
             const previousReview=last && !last.skipped && (!choice || (last.source===choice.source && last.index===choice.index))
               ? {text:last.after,score:last.score,feedback:last.feedback,highlights:last.highlights} : undefined
-            const {reply}=await agent.helpRevision({axis,text:choice?.text,baseline:choice?.baseline,
-              question,previousReview,canMeasure:!entry.youtubeId})
-            if (!reply.trim()) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
-            revision.help=[...(revision.help ?? []),{axis,question,reply:reply.trim(),order:nextOrder,shownGuidance}]
-            writeCheck.run(session.id,'revision',JSON.stringify(revision))
-            return send(res,200,{revision})
+            const recentHelp=(revision.help ?? []).filter(turn=>turn.axis===axis)
+              .slice(-4).map(({question,reply})=>({question,reply}))
+            const guidance=shownGuidance ?? [last,...(last?.previousAttempts ?? []).slice().reverse(),
+              ...(revision.help ?? []).filter(turn=>turn.axis===axis).slice().reverse()]
+              .map(turn=>turn?.shownGuidance).find(item=>item &&
+                (!choice || (item.source===choice.source && item.index===choice.index)))
+            const {intent,reply}=await agent.helpRevision({axis,text:choice?.text ?? last?.before,baseline:choice?.baseline ?? last?.baseline,
+              question,previousReview,recentHelp,guidance,canMeasure:!entry.youtubeId})
+            if (intent==='observation' && choice && question!==choice.text) {
+              revisionNotes=question
+            } else {
+              const answer=reply.trim() || (intent==='observation'
+                ? choice ? '선택한 원래 문장에 새로 확인한 내용을 덧붙인 뒤 다시 보내 주세요.'
+                  : '검토할 원래 관찰 기록을 먼저 선택한 뒤 이 문장을 보내 주세요.'
+                : '')
+              if (!answer) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
+              revision.help=[...(revision.help ?? []),{axis,question,reply:answer,order:nextOrder,shownGuidance}]
+              writeCheck.run(session.id,'revision',JSON.stringify(revision))
+              return send(res,200,{revision})
+            }
           }
           const newImages=measurementVisuals(raw.measurement,entry)
-          if (!choice || !notes || notes.length>2500 || notes===choice.text || !newImages) {
+          if (!choice || !revisionNotes || revisionNotes.length>2500 || revisionNotes===choice.text || !newImages) {
             return send(res,400,{error:'목표에 맞는 문장을 고르고 다듬은 기록과 첨부 장면을 확인해 주세요.'})
           }
           const newSeconds=[...new Set(newImages.map(image=>image.second))]
@@ -932,9 +947,9 @@ createServer(async (req,res) => {
           const reviewedImages=[...visuals,...originalImages,...newImages]
           const target=choice.baseline+1
           const {score,feedback,highlights=[],regions=[]}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
-            before:choice.text,after:notes,visuals:reviewedImages})
+            before:choice.text,after:revisionNotes,visuals:reviewedImages})
           const spans=highlights.flatMap(({quote,kind,explanation})=>{
-            const start=quote.trim() ? notes.indexOf(quote) : -1
+            const start=quote.trim() ? revisionNotes.indexOf(quote) : -1
             return start<0 ? [] : [{start,end:start+quote.length,quote,kind,explanation}]
           }).sort((a,b)=>a.start-b.start)
           const boxes=regions.filter(({imageIndex,x,y,width,height})=>
@@ -950,11 +965,11 @@ createServer(async (req,res) => {
           })
           const previous=revision[axis]
           const {previousAttempts=[],...lastAttempt}=previous ?? {}
-          revision[axis]={order:nextOrder,previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:notes,source:choice.source,index:choice.index,
+          revision[axis]={order:nextOrder,previousAttempts:previous ? [...previousAttempts,lastAttempt] : [],before:choice.text,after:revisionNotes,source:choice.source,index:choice.index,
             baseline:choice.baseline,target,score,feedback,highlights:spans,images,shownGuidance,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
-        return send(res,200,{revision})
+        return send(res,200,{revision,reviewed:raw.action!=='skip'})
       } catch (error) {
         console.error('Observation revision failed:',error.message)
         return send(res,502,{error:'기록을 확인하지 못했어요. 다시 시도해 주세요.'})
