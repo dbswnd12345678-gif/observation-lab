@@ -897,16 +897,16 @@ createServer(async (req,res) => {
             const {diagnosis,limitation}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
             return send(res,200,{diagnosis:diagnosis.trim(),limitation:limitation?.trim()})
           }
-          if (raw.action==='help') {
-            const question=typeof raw.question==='string' ? raw.question.trim() : ''
-            if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
-              return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
           const shownGuidance=choice && ['diagnosis','question'].every(key=>
             typeof raw.shownGuidance?.[key]==='string' && raw.shownGuidance[key].trim())
             ? {source:choice.source,index:choice.index,
                 diagnosis:raw.shownGuidance.diagnosis.trim().slice(0,1000),
                 question:raw.shownGuidance.question.trim().slice(0,1000)}
             : undefined
+          if (raw.action==='help') {
+            const question=typeof raw.question==='string' ? raw.question.trim() : ''
+            if (!question || question.length>1000 || (raw.source!==undefined && !choice)) {
+              return send(res,400,{error:'질문을 1,000자 이내로 적어 주세요.'})
             }
             const last=revision[axis]
             const previousReview=last && !last.skipped && (!choice || (last.source===choice.source && last.index===choice.index))
