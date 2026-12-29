@@ -541,7 +541,9 @@ function renderRevision(panel,conversation=false) {
       if (attempt.met) {
         const milestone=append(panel,'section','')
         milestone.className='goal-notice'
-        append(milestone,'h3',`✓ ${goalNames[axis]} 목표 달성`)
+        const heading=append(milestone,'h3','')
+        append(heading,'span','🎉').setAttribute('aria-hidden','true')
+        heading.append(` ${goalNames[axis]} 목표 달성`)
         append(milestone,'p',`${attempt.baseline} → ${attempt.score}단계`)
       }
       const agent=append(panel,'section','')
@@ -551,11 +553,13 @@ function renderRevision(panel,conversation=false) {
         renderObservationFeedback(agent,{notes:attempt.after,records:[{text:attempt.after}],
           observationFeedback:{highlights:[attempt.highlights]}})
       }
-      const images=attempt.images ?? []
-      const hasMeasurement=images.some(({label})=>label.startsWith('학생이 표시한 측정'))
-      for (const {label,digest,regions=[]} of images) {
+      const images=(attempt.images ?? []).filter(({label})=>!label.startsWith('2×2 필름스트립'))
+      const markedImages=images.filter(({regions})=>regions?.length)
+      const displayImages=markedImages.length ? markedImages : images
+      const hasMeasurement=displayImages.some(({label})=>label.startsWith('학생이 표시한 측정'))
+      for (const {label,digest,regions=[]} of displayImages) {
         const measured=label.startsWith('학생이 표시한 측정')
-        if (label.startsWith('2×2 필름스트립') || (hasMeasurement && label==='관찰 사진 한 장')) continue
+        if (hasMeasurement && label==='관찰 사진 한 장' && !regions.length) continue
         const caption=measured ? '측정 장면' : label
         const figure=append(agent,'figure','')
         figure.className='scene-grounding'
@@ -572,7 +576,7 @@ function renderRevision(panel,conversation=false) {
       const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
       if (feedback) append(agent,'p',feedback)
       if (retryDepth) {
-        append(agent,'p','처음 기록한 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 처음 본 특징과 함께 적어 볼까요?')
+        append(agent,'p','관찰한 한 가지 부위나 위치, 특징을 다시 살펴보고, 새로 확인한 세부 모습이나 관계를 함께 적어 볼까요?')
       }
       continue
     }
@@ -613,7 +617,9 @@ function renderRevisionQuestion() {
   el('revision-diagnosis').textContent=`현재 ${depth ? '관찰 수준' : '객관도'} ${choice.baseline}단계 · ${choice.diagnosis}`
   const toolHint=organisms[organism].youtubeId ? '' : ' 재어 보고 싶다면 측정 도구를 사용해도 좋아요.'
   el('revision-question').textContent=depth
-    ? '처음 본 특징에서 새로 확인한 세부 모습이나 관계를 연결하면 관찰 수준을 높일 수 있어요. 선택한 문장을 다시 읽고, 더 자세히 확인할 점 하나를 직접 골라 함께 적어 볼까요?'
+    ? choice.limitation
+      ? `${choice.limitation} 관찰한 한 가지 부위나 위치, 특징에서 더 자세히 확인할 점이 있는지 살펴볼까요? 찾기 어렵다면 다른 관찰 기록을 골라도 좋아요.`
+      : '관찰한 한 가지 부위나 위치, 특징에서 새로 확인한 세부 모습이나 관계를 연결하면 관찰 수준을 높일 수 있어요. 더 자세히 확인할 점 하나를 직접 골라 함께 적어 볼까요?'
     : choice.baseline===2
       ? `확인할 수 있는 점을 숫자나 비율 등으로 나타내면 객관도를 높일 수 있어요.${toolHint} 같은 장면에서 숫자로 표현할 수 있는 점을 직접 골라 적어 볼까요?`
       : choice.baseline===1
@@ -1197,9 +1203,10 @@ el('revision-source').onchange=event=>{
     choice.diagnosisFailed=false
     renderRevisionQuestion()
     api('/api/revision',{activity,action:'guidance',axis:revisionAxis(),source:choice.source,index:choice.index})
-      .then(({diagnosis})=>{
+      .then(({diagnosis,limitation})=>{
         if (!diagnosis) throw new Error('Empty guidance')
         choice.diagnosis=diagnosis
+        choice.limitation=limitation
         choice.diagnosisFailed=false
       }).catch(()=>{
         delete choice.diagnosis

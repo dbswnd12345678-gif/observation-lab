@@ -894,8 +894,8 @@ createServer(async (req,res) => {
           const choice=choices.find(item=>item.source===raw.source && item.index===raw.index)
           if (guidance) {
             if (!choice) return send(res,400,{error:'현재 목표에 맞는 문장을 골라 주세요.'})
-            const {diagnosis}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
-            return send(res,200,{diagnosis:diagnosis.trim()})
+            const {diagnosis,limitation}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
+            return send(res,200,{diagnosis:diagnosis.trim(),limitation:limitation?.trim()})
           }
           if (raw.action==='help') {
             const question=typeof raw.question==='string' ? raw.question.trim() : ''
