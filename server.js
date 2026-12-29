@@ -965,6 +965,7 @@ createServer(async (req,res) => {
     const checks = Object.fromEntries(readChecks.all(session.id).filter(c=>c.notes && !['draft','reflection','revision'].includes(c.kind)).map(c=>[c.kind,c.notes]))
     if (!agent) return send(res,503,{error:'AI 코치 설정을 준비 중이에요. 관찰 기록은 작성할 수 있어요.'})
     if (path === '/api/report') {
+      const finished=raw.preview!==true
       const submitted = readPracticeHistory.all(student,session.id).map(parsedPractice).filter(item=>item.input.notes)
       active.add(session.id)
       try {
@@ -984,7 +985,7 @@ createServer(async (req,res) => {
         const output = await agent.report({subject:entry.name,firstRatings,later})
         db.exec('BEGIN')
         try {
-          finishSession.run(session.id,student)
+          if (finished) finishSession.run(session.id,student)
           const reportNotes = later.map(record=>`${record.type}\n${record.notes}`).join('\n\n')
           addRecord.run(id,student,date,'report',JSON.stringify({...input,notes:reportNotes,checks}),JSON.stringify(output))
           db.exec('COMMIT')
@@ -992,7 +993,7 @@ createServer(async (req,res) => {
           db.exec('ROLLBACK')
           throw error
         }
-        return send(res,200,{id,report:publicReport(output,session.first)})
+        return send(res,200,{id,finished,report:publicReport(output,session.first)})
       } catch (error) {
         console.error('Observation report failed:',error.message)
         return send(res,502,{error:'AI 보고서를 만들지 못했어요. 관찰 기록을 유지했으니 다시 시도해 주세요.'})

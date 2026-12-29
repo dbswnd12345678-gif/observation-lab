@@ -443,7 +443,10 @@ function renderConversation() {
       const milestone=append(panel,'section','')
       milestone.className='goal-notice'
       if (turn.id===state.animateTurn && !busy) milestone.setAttribute('role','status')
-      append(milestone,'h3','✓ '+titles.join(' · '))
+      const heading=append(milestone,'h3','')
+      const typeCompleted=newTypes.length>0 || achieved.includes('type')
+      append(heading,'span',typeCompleted ? '🎉' : '✓').setAttribute('aria-hidden','true')
+      heading.append(' '+titles.join(' · '))
       const evidenceRows=newTypes.map(step=>turn.typeProgress[step])
       evidenceRows.push(...achieved.filter(axis=>axis!=='type' || !shownTypes.size && !newTypes.length).map(axis=>turn.goalEvidence?.[axis]))
       for (const evidence of evidenceRows) {
@@ -494,6 +497,8 @@ function renderConversation() {
 const revisionAxes=['objectivity','depth']
 const revisionDone=result=>Boolean(result?.met || result?.skipped)
 const revisionComplete=()=>Boolean(state.revision?.before || revisionDone(state.revision?.depth))
+const readyToFinish=()=>revisionComplete() && practiceTypeIds.every(id=>
+  state.practices[id]?.status==='met' || state.practices[id]?.canContinue)
 const revisionAxis=()=>revisionDone(state.revision?.objectivity) ? 'depth' : 'objectivity'
 function renderRevision(panel,conversation=false) {
   panel.replaceChildren()
@@ -904,6 +909,7 @@ function render() {
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
   el('report').hidden=state.finished
+  el('report').textContent=readyToFinish() ? '관찰 보고서 받기' : '지금까지의 관찰 보고서 받기'
   const topicAvailable=state.finished && remainingTopics().length>0
   el('next-topic').hidden=!topicAvailable
   el('next-topic').disabled=busy
@@ -1029,7 +1035,7 @@ async function selectOrganism(id) {
       Object.assign(state,await api('/api/activity?id='+encodeURIComponent(saved)))
       state.step=state.finished ? 4 : state.revision ? 3 : 2
       if (practiceTypeIds.includes(state.practiceType)) state.type=state.practiceType
-      state.unlocked=state.finished || revisionComplete() ? 4 : practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue) || state.revision ? 3 : 2
+      state.unlocked=4
     } catch (error) {drafts.delete(id);throw error}
   }
   drafts.set(id,state)
@@ -1054,7 +1060,7 @@ el('next').onclick=()=> {
     return perform(async()=>{
       Object.assign(state,await api('/api/start',{first,organism,...observationSubmission('first'),sceneSecond:activeVideoSecond()}))
       learner.activities[organism]={id:state.id,finished:false}
-      state.unlocked = 2
+      state.unlocked = 4
       el('first-record-details').open=true
       await enterPractice(firstType)
     })
@@ -1100,7 +1106,7 @@ async function requestPractice(notes='',submission,help,goalChoice) {
       saveRecordDraft('notes')
     } else if (notes) {
       measurementTool.clear()
-      if (practiceTypeIds.every(id=>state.practices[id]?.status==='met' || state.practices[id]?.canContinue)) state.unlocked=Math.max(state.unlocked,3)
+      state.revisionCandidates=null
       delete state.typeDrafts[state.type]
       fillPracticeFields(state.type)
     }
@@ -1219,8 +1225,7 @@ async function submitRevision(input) {
   measurementTool.clear()
   if (revisionDone(state.revision[axis])) {
     state.revisionCandidates=null
-    if (revisionComplete()) state.unlocked=4
-    else await loadRevisionChoices()
+    if (!revisionComplete()) await loadRevisionChoices()
   }
 }
 el('revision-skip').onclick=()=>perform(()=>submitRevision({action:'skip'}))
@@ -1233,10 +1238,12 @@ el('revision-form').onsubmit=event=>{
   return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement}))
 }
 el('report').onclick=()=>perform(async()=>{
-  const report=await api('/api/report',currentInput())
-  state.report=report.report
-  state.finished=true
-  learner.activities[organism].finished=true
+  const result=await api('/api/report',{...currentInput(),preview:!readyToFinish()})
+  state.report=result.report
+  if (result.finished) {
+    state.finished=true
+    learner.activities[organism].finished=true
+  }
 })
 el('download').onclick=()=>{
   const content=el('report-body').cloneNode(true)
