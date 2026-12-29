@@ -7,6 +7,7 @@ const origin = {openai:'관찰 AI Agent',independent:'학생 기록',practice:'�
 
 const logView=location.pathname==='/agent-logs'
 if (logView) {
+  el('pilot-export').hidden=false
   document.title='Agent 실행 로그 | 관찰 학습'
   el('teacher-title').textContent='Agent 실행 로그'
   el('teacher-intro').textContent='선생님 key로 최근 5,000건의 실행 단계, AI 입력 및 판정 근거를 조회합니다.'
@@ -22,7 +23,7 @@ function append(parent,tag,text) {
 }
 const decisionLabels={pending:'판정 대기',deferred:'판정 보류',met:'이번에 달성',retained:'이전 달성 유지',unmet:'이번에는 미달성'}
 const stageLabels={ready:'첫 발문',partial:'진행 중',met:'목표 달성',deferred:'판정 보류'}
-const modeLabels={guide:'유형별 첫 발문',coach:'재관찰',help:'질문·도움 요청',report:'보고서',initial:'첫 관찰',error:'처리 실패'}
+const modeLabels={'revision-guidance':'수정 안내','revision-help':'수정 중 질문','revision-review':'객관도·수준 검토','revision-error':'검토 실패',guide:'유형별 첫 발문',coach:'재관찰',help:'질문·도움 요청',report:'보고서',initial:'첫 관찰',error:'처리 실패'}
 const axisLabels={objectivity:'객관도',depth:'관찰 수준'}
 const unrecorded='저장된 정보 없음'
 
@@ -314,8 +315,8 @@ function renderRows(records,rows,authorization) {
     append(tr,'th',[organisms[row.input.organism ?? 'snail']?.name ?? '이전 관찰 자료',type ?? modeLabels[row.mode] ?? '피드백'].join('\n')).scope='row'
     if (logView && row.turn) append(tr.lastElementChild,'small',` · ${row.turn}번째 제출`)
     const studentInput=row.mode==='initial' ? row.input.first
-      : ['help','error'].includes(row.mode) && row.input.help ? row.input.help
-        : ['coach','error'].includes(row.mode) ? submittedObservation(row.input) : ''
+      : ['help','error','revision-help','revision-error'].includes(row.mode) && row.input.help ? row.input.help
+        : ['coach','error','revision-review','revision-guidance','revision-error'].includes(row.mode) ? submittedObservation(row.input) : ''
     append(tr,'td',studentInput || '—')
     append(tr,'td',stageLabels[row.output.status] ?? modeLabels[row.mode] ?? '—')
     const detailRow=append(list,'tr','')
@@ -395,4 +396,29 @@ el('teacher-form').onsubmit=async event=>{
   } finally {
     submit.disabled=false
   }
+}
+
+
+el('pilot-export-form').onsubmit=async event=>{
+  event.preventDefault()
+  const button=event.currentTarget.querySelector('button')
+  const status=el('pilot-export-status')
+  const from=el('pilot-from').value, to=el('pilot-to').value
+  button.disabled=true
+  status.textContent=''
+  try {
+    const params=new URLSearchParams({from,to,students:el('pilot-students').value})
+    const response=await fetch('/api/pilot-export?'+params,{headers:{Authorization:'Bearer '+el('teacher-key').value}})
+    const data=await response.json()
+    if (!response.ok) throw new Error(data.error)
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+    const link=append(document.body,'a','')
+    link.href=url
+    link.download=`관찰-파일럿-${from}-${to}.json`
+    link.click()
+    link.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+    status.textContent=`실행 기록 ${data.records.length}건과 시간 기록 ${data.timing.length}건을 저장했어요.`
+  } catch (error) {status.textContent=error.message}
+  finally {button.disabled=false}
 }

@@ -1,3 +1,4 @@
+import { createPilotData } from './pilot-data.js'
 import { availableTypeSteps, observationTypes } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
 import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, observationStepGuidance, multipleTargetsQuestion, studentVideoText, traceStep } from './observation-agent.js'
@@ -305,6 +306,7 @@ async function initialRatings(session,entry,initial=readTurn.get(session.id,sess
   if (initial) updateRecordOutput.run(JSON.stringify({...output,ratings}),session.id,session.student)
   return ratings
 }
+const pilotData=createPilotData(db)
 const addRecord = db.prepare('INSERT INTO records (id,student,date,mode,input,output) VALUES (?,?,?,?,?,?)')
 const recentWork = db.prepare(`SELECT output FROM records WHERE student = ? AND mode = 'coach'
   AND json_extract(input,'$.activity') IS NOT NULL AND json_extract(input,'$.activity') != ?
@@ -505,6 +507,22 @@ createServer(async (req,res) => {
     res.writeHead(200,{'Content-Type':'image/jpeg'})
     return res.end(image.jpeg)
   }
+  if (req.method==='GET' && path==='/api/pilot-export') {
+    if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
+    const parseDate=(key,days)=>{
+      const value=url.searchParams.get(key) ?? ''
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN
+      const midnight=Date.parse(value+'T00:00:00Z')
+      if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0,10)!==value) return NaN
+      return midnight-9*3600000+days*86400000
+    }
+    const from=parseDate('from',0), to=parseDate('to',1)
+    const logins=[...new Set((url.searchParams.get('students') ?? '').split(/[\s,]+/).filter(Boolean))]
+    if (!(from<to) || logins.length>100 || logins.some(login=>!/^[-\w]{3,32}$/.test(login))) {
+      return send(res,400,{error:'조회 기간과 학생 ID를 확인해 주세요.'})
+    }
+    return send(res,200,pilotData.exportData({logins,from:new Date(from).toISOString(),to:new Date(to).toISOString()}))
+  }
   if (req.method==='GET' && path==='/api/agent-logs') {
     if (!authorized(req)) return send(res,401,{error:'교수자 키를 확인해 주세요.'})
     res.setHeader('Cache-Control','private, no-store')
@@ -615,6 +633,18 @@ createServer(async (req,res) => {
       ...(savedReport ? {report:publicReport(savedReport,row.first,Object.entries(practiceHistory).flatMap(([type,history])=>
         history.filter(turn=>turn.notes).map(turn=>({label:observationTypes[type].label,notes:rowsFor(turn.records,turn.notes)}))))} : {})})
   }
+  if (req.method==='POST' && path==='/api/pilot-timing') {
+    const learner=currentLearner(req)
+    if (!learner) return send(res,401,{error:'학생 로그인이 필요해요.'})
+    let raw
+    try {raw=await body(req,12000)} catch {return send(res,400,{error:'활동 시간 기록을 확인해 주세요.'})}
+    const session=raw?.activity ? readSession.get(raw.activity,learner.student) : null
+    if (!raw || !Object.hasOwn(organisms,raw.organism) || (raw.activity && session?.organism!==raw.organism) ||
+        !pilotData.save(learner.student,raw,session?.id)) {
+      return send(res,400,{error:'활동 시간 기록을 확인해 주세요.'})
+    }
+    return send(res,200,{ok:true})
+  }
   if (req.method === 'POST' && ['/api/start','/api/coach','/api/work','/api/report','/api/practice','/api/revision'].includes(path)) {
     const student = studentId(req,res)
     let raw
@@ -638,8 +668,10 @@ createServer(async (req,res) => {
       logStudentImages(id,measured,suppliedRecords)
       const sceneChecks = await checkAttachedScenes(raw.organism,records,measured)
       newSession.run(id,student,raw.organism,first,first)
+      pilotData.link(id,student,raw.timingRun,raw.organism)
       addRecord.run(id,student,new Date().toISOString(),'initial',
-        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records,measurement:raw.measurement}),
+        JSON.stringify({organism:raw.organism,first,notes:'',activity:id,scene,records,measurement:raw.measurement,
+          timingRun:typeof raw.timingRun==='string' ? raw.timingRun.slice(0,36) : undefined}),
         JSON.stringify({origin:'independent',text:'첫 관찰 기록을 저장했어요.',sources:[],sceneChecks}))
       return send(res,201,{id,first,latest:first,firstRecords:records})
     }
@@ -871,6 +903,14 @@ createServer(async (req,res) => {
       if (typeof revision.before==='string' || complete(revision.depth)) return send(res,200,{revision,candidates:[]})
       if (!agent) return send(res,503,{error:'AI 코치를 준비 중이에요.'})
       const guidance=raw.action==='guidance'
+      const revisionId=randomUUID()
+      const started=performance.now()
+      const logRevision=(mode,input,output)=>addRecord.run(revisionId,student,new Date().toISOString(),mode,
+        JSON.stringify({activity:session.id,organism:session.organism,axis,...input}),
+        JSON.stringify({...output,debugTrace:{requestType:mode,build:process.env.RAILWAY_GIT_COMMIT_SHA ?? null,
+          steps:[{stage:'revision',operation:mode,status:mode==='revision-error' ? 'failed' : 'completed',
+            durationMs:Math.round(performance.now()-started)}]}}))
+
       if (!guidance) active.add(session.id)
       try {
         const initial=readTurn.get(session.id,student)
@@ -894,7 +934,10 @@ createServer(async (req,res) => {
           const choice=choices.find(item=>item.source===raw.source && item.index===raw.index)
           if (guidance) {
             if (!choice) return send(res,400,{error:'현재 목표에 맞는 문장을 골라 주세요.'})
-            const {diagnosis,limitation}=await agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline})
+            const {diagnosis,limitation}=await imageLogContext.run({id:revisionId,call:0},()=>
+              agent.explainRevisionBaseline({text:choice.text,axis,baseline:choice.baseline}))
+            logRevision('revision-guidance',{source:choice.source,index:choice.index,notes:choice.text},
+              {text:[diagnosis,limitation].filter(Boolean).join('\n'),baseline:choice.baseline})
             return send(res,200,{diagnosis:diagnosis.trim(),limitation:limitation?.trim()})
           }
           const shownGuidance=choice && ['diagnosis','question'].every(key=>
@@ -918,8 +961,9 @@ createServer(async (req,res) => {
               ...(revision.help ?? []).filter(turn=>turn.axis===axis).slice().reverse()]
               .map(turn=>turn?.shownGuidance).find(item=>item &&
                 (!choice || (item.source===choice.source && item.index===choice.index)))
-            const {intent,reply}=await agent.helpRevision({axis,text:choice?.text ?? last?.before,baseline:choice?.baseline ?? last?.baseline,
-              question,previousReview,recentHelp,guidance,canMeasure:!entry.youtubeId})
+            const {intent,reply}=await imageLogContext.run({id:revisionId,call:0},()=>
+              agent.helpRevision({axis,text:choice?.text ?? last?.before,baseline:choice?.baseline ?? last?.baseline,
+                question,previousReview,recentHelp,guidance,canMeasure:!entry.youtubeId}))
             if (intent==='observation' && choice && question!==choice.text) {
               revisionNotes=question
             } else {
@@ -930,6 +974,8 @@ createServer(async (req,res) => {
               if (!answer) return send(res,502,{error:'도움말을 받지 못했어요. 다시 시도해 주세요.'})
               revision.help=[...(revision.help ?? []),{axis,question,reply:answer,order:nextOrder,shownGuidance}]
               writeCheck.run(session.id,'revision',JSON.stringify(revision))
+              logRevision('revision-help',{help:question,source:choice?.source,index:choice?.index},
+                {text:answer,intent,order:nextOrder})
               return send(res,200,{revision})
             }
           }
@@ -946,8 +992,9 @@ createServer(async (req,res) => {
             .filter(image=>media==='photo' || seconds.includes(image.second))
           const reviewedImages=[...visuals,...originalImages,...newImages]
           const target=choice.baseline+1
-          const {score,feedback,highlights=[],regions=[]}=await agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
-            before:choice.text,after:revisionNotes,visuals:reviewedImages})
+          const {score,feedback,highlights=[],regions=[]}=await imageLogContext.run(
+            {id:revisionId,call:raw.action==='help' ? 1 : 0},()=>agent.reviewRevision({subject:entry.title,axis,baseline:choice.baseline,target,
+              before:choice.text,after:revisionNotes,visuals:reviewedImages}))
           const spans=highlights.flatMap(({quote,kind,explanation})=>{
             const start=quote.trim() ? revisionNotes.indexOf(quote) : -1
             return start<0 ? [] : [{start,end:start+quote.length,quote,kind,explanation}]
@@ -969,9 +1016,14 @@ createServer(async (req,res) => {
             baseline:choice.baseline,target,score,feedback,highlights:spans,images,shownGuidance,met:score>=target}
         }
         writeCheck.run(session.id,'revision',JSON.stringify(revision))
+        const {previousAttempts,...review}=revision[axis]
+        logRevision('revision-review',{notes:review.after,source:review.source,index:review.index,
+          ...(raw.action==='help' ? {help:raw.question} : {})},{...review,text:review.feedback})
         return send(res,200,{revision,reviewed:raw.action!=='skip'})
       } catch (error) {
         console.error('Observation revision failed:',error.message)
+        if (raw.action!=='options') logRevision('revision-error',{notes:notes || undefined,help:raw.question},
+          {text:'기록 검토 요청을 처리하지 못했습니다.'})
         return send(res,502,{error:'기록을 확인하지 못했어요. 다시 시도해 주세요.'})
       } finally {
         if (!guidance) active.delete(session.id)

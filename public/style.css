@@ -36,13 +36,16 @@ pre{white-space:pre-wrap;font:inherit;margin:8px 0}
 #teacher-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #teacher-status{margin:10px 0 0}
 footer{text-align:center;padding:18px;color:#52615a;border-top:1px solid var(--border);font-size:.85rem}
-.student-page{
+:is(.student-page,.teacher-page){
   background:#f7f3fb;
   --green:#50358b;
   --border:#e4daf0;
 }
-.student-page header,.student-page footer{background:#fcfaff}
-.student-page .brand-icon,.student-page .login-link:hover{background:#eee6f8}
+:is(.student-page,.teacher-page) :is(header,footer){background:#fcfaff}
+:is(.student-page,.teacher-page) :is(.brand-icon,.login-link:hover){background:#eee6f8}
+.teacher-page header{gap:12px;flex-wrap:wrap}
+.teacher-page #teacher-title{color:var(--green)}
+.teacher-page #teacher-key{background:#fcfaff;border-color:#b6a3cf}
 @media(max-width:760px){.layout{grid-template-columns:1fr}nav button{font-size:.8rem;padding:7px 4px}main{padding-top:24px}}
 nav button{min-height:44px;text-align:left}
 nav button:disabled{cursor:default}

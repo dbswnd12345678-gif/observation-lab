@@ -3,7 +3,7 @@ RUN apk add --no-cache ffmpeg font-dejavu
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.js observation-agent.js observation-media.js ./
+COPY server.js observation-agent.js observation-media.js pilot-data.js ./
 COPY research ./research
 COPY public ./public
 ENV PORT=3000 DATA_DIR=/data

@@ -56,6 +56,43 @@ let busy = false
 let connected = false
 let learner
 
+let lastInteraction=performance.now()
+let lastSample=lastInteraction
+let timingBatch
+function flushTiming() {
+  if (!timingBatch?.samples.length) return
+  const batch=timingBatch
+  timingBatch=undefined
+  fetch('/api/pilot-timing',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(batch),keepalive:true}).catch(()=>{})
+}
+for (const event of ['pointerdown','keydown','input','wheel']) {
+  document.addEventListener(event,()=>{lastInteraction=performance.now()},{passive:true})
+}
+document.addEventListener('visibilitychange',()=>{
+  lastSample=performance.now()
+  if (document.hidden) flushTiming()
+  else lastInteraction=lastSample
+})
+window.addEventListener('pagehide',flushTiming)
+setInterval(()=>{
+  const now=performance.now()
+  const ms=Math.round(now-lastSample)
+  lastSample=now
+  if (!learner || !state || document.hidden || document.querySelector('.lesson-shell').hidden ||
+      !document.hasFocus() || ms<1 || ms>2000) return
+  state.timingRun ??= crypto.randomUUID()
+  if (timingBatch && (timingBatch.run!==state.timingRun || timingBatch.activity!==state.id)) flushTiming()
+  timingBatch ??= {run:state.timingRun,activity:state.id,organism,samples:[]}
+  const video=el('video')
+  const recent=now-lastInteraction
+  const kind=busy ? 'waiting' : !video.hidden && !video.paused && !video.ended && !video.seeking ? 'video'
+    : recent>=60000 ? 'idle' : document.activeElement?.matches('textarea') && recent<15000 ? 'writing' : 'reading'
+  timingBatch.samples.push({id:crypto.randomUUID(),step:state.step,kind,ms})
+  if (timingBatch.samples.length>=15) flushTiming()
+},1000)
+
+
 function append(parent,tag,text) {
   const node = document.createElement(tag)
   node.textContent = text
@@ -1086,7 +1123,7 @@ el('next').onclick=()=> {
     const first=validatedRecords('first')
     if (!first) return
     return perform(async()=>{
-      Object.assign(state,await api('/api/start',{first,organism,...observationSubmission('first'),sceneSecond:activeVideoSecond()}))
+      Object.assign(state,await api('/api/start',{first,organism,timingRun:state.timingRun,...observationSubmission('first'),sceneSecond:activeVideoSecond()}))
       learner.activities[organism]={id:state.id,finished:false}
       state.unlocked = 4
       el('first-record-details').open=true
@@ -1397,6 +1434,7 @@ el('student-login').onsubmit=async event=>{
 }
 el('student-logout').onclick=async ()=>{
   el('student-logout').disabled=true
+  flushTiming()
   try {
     await api('/api/learner',{action:'logout'})
     storage('removeItem','activity-intro-seen')
