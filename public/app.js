@@ -972,8 +972,7 @@ function render() {
   el('student-logout').disabled=busy
   el('retry-guide').hidden=Boolean(turn) || busy || state.finished || !connected
   el('report').disabled=busy || !connected
-  el('report').hidden=state.finished
-  el('report').textContent=readyToFinish() ? '관찰 보고서 받기' : '지금까지의 관찰 보고서 받기'
+  el('report').hidden=state.finished || Boolean(state.report)
   const topicAvailable=state.finished && remainingTopics().length>0
   el('next-topic').hidden=!topicAvailable
   el('next-topic').disabled=busy
@@ -1170,6 +1169,7 @@ async function requestPractice(notes='',submission,help,goalChoice) {
       for (const field of el('notes-entries').querySelectorAll('textarea')) field.value=''
       saveRecordDraft('notes')
     } else if (notes) {
+      state.report=null
       measurementTool.clear()
       state.revisionCandidates=null
       delete state.typeDrafts[state.type]
@@ -1294,6 +1294,7 @@ async function submitRevision(input) {
 }
 async function applyRevisionReview(result,axis) {
   state.revision=result.revision
+  state.report=null
   requestAnimationFrame(showLatestRevisionReply)
   state.revisionDraft=''
   state.revisionSource=''
