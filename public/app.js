@@ -794,7 +794,7 @@ function renderReport() {
     append(tile,'small',status)
   }
   append(panel,'h4','문장별로 확인하기')
-  append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted'
+  append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted report-filter-hint'
   const records=append(panel,'div','')
   const empty=append(panel,'p','해당하는 관찰 문장이 없습니다.')
   empty.hidden=first.length+later.length>0
@@ -870,7 +870,6 @@ function renderReport() {
     if (key==='depth') append(section,'small','정성·정량 사실 중 관찰 수준을 진단한 문장으로 비교합니다.').className='muted'
   }
   if (state.revision) renderRevision(append(panel,'section',''))
-  if (report.limits) append(panel,'p',report.limits).className='muted'
 }
 
 function remainingTopics(from=organism) {
@@ -1289,9 +1288,27 @@ el('download').onclick=()=>{
     item.hidden=false
     if (item.tagName==='DETAILS') item.open=true
   }
-  const report=`<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>AI 관찰 보고서</title>
-<style>body{font:16px/1.6 system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:.5rem;text-align:left}thead{background:#edf4ee}</style>
-<h1>AI 관찰 보고서</h1>${content.innerHTML}</html>`
+  content.querySelector('.report-filter-hint')?.remove()
+  for (const button of content.querySelectorAll('button[aria-pressed]')) {
+    button.removeAttribute('aria-pressed')
+    button.disabled=true
+  }
+  const styles=Array.from(el('student-styles').sheet.cssRules,rule=>rule.cssText).join('\n')
+  const report=`<!DOCTYPE html>
+<html lang="ko" class="student-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 관찰 보고서</title>
+<style>${styles}</style>
+</head>
+<body>
+<main><article class="worksheet report-export">
+<h1>AI 관찰 보고서</h1>
+${content.outerHTML}
+</article></main>
+</body>
+</html>`
   const url=URL.createObjectURL(new Blob([report],{type:'text/html;charset=utf-8'}))
   const a=document.createElement('a')
   a.href=url

@@ -412,3 +412,6 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 
 #activity-guide{max-width:min(760px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;overflow:auto;color:inherit}
 #activity-guide::backdrop{background:rgba(24,16,43,.48)}
+
+.report-export{max-width:1100px;margin-inline:auto}
+.report-export button:disabled{opacity:1;cursor:default}
