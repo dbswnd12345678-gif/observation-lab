@@ -951,8 +951,8 @@ function render() {
     : ['관찰 시작','관찰 기록 최종 제출','객관도와 수준 높이기','관찰 보고서 보기'][state.step] || ''
   if (state.step===2) renderConversation()
   el('coach-pending').hidden=!state.coachPending
-  el('coach-pending').textContent=state.coachPending ? '관찰 AI Agent가 응답을 준비하고 있어요…' : ''
-  el('activity-status').textContent=state.status || ''
+  el('revision-pending').hidden=!state.revisionPending
+  el('activity-status').textContent=state.coachPending ? '' : state.status || ''
 
 }
 function changeStep(step) {
@@ -1038,13 +1038,14 @@ function showMaterial(id,entry) {
   updateActiveChapter()
   render()
 }
-async function perform(action) {
+async function perform(action,{reply=false}={}) {
   if (busy) return
   busy=true
-  state.status='처리 중이에요…'
+  state.revisionPending=reply && state.step===3
+  state.status=reply ? '' : '처리 중이에요…'
   render()
   try {await action();state.status=''} catch (error) {state.status=error.message}
-  finally {busy=false;render()}
+  finally {state.revisionPending=false;busy=false;render()}
 }
 async function selectOrganism(id) {
   if (id!==organism) {
@@ -1171,7 +1172,7 @@ el('practice-composer').onsubmit=event=>{
   if (el('question-fields').hidden) {
     const notes=validatedRecords('notes')
     if (!notes) return
-    return perform(()=>requestPractice(notes,observationSubmission('notes')))
+    return perform(()=>requestPractice(notes,observationSubmission('notes')),{reply:true})
   }
   const field=el('help-question')
   const help=field.value.trim()
@@ -1182,7 +1183,7 @@ el('practice-composer').onsubmit=event=>{
   return perform(async()=>{
     await requestPractice('',undefined,help)
     field.value=''
-  })
+  },{reply:true})
 }
 el('revision-write-tab').onclick=()=>{
   state.revisionHelpOpen=false
@@ -1212,7 +1213,7 @@ el('revision-help-form').onsubmit=event=>{
       state.revision=result.revision
       requestAnimationFrame(showLatestRevisionReply)
     }
-  })
+  },{reply:true})
 }
 el('revision-source').onchange=event=>{
   state.revisionSource=event.target.value
@@ -1272,7 +1273,7 @@ el('revision-form').onsubmit=event=>{
   const notes=el('revision-after').value.trim()
   if (!choice || !notes) return
   const measurement=measurementTool.attachments
-  return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement,shownGuidance:shownRevisionGuidance(choice)}))
+  return perform(()=>submitRevision({source:choice.source,index:choice.index,notes,measurement,shownGuidance:shownRevisionGuidance(choice)}),{reply:true})
 }
 el('report').onclick=()=>perform(async()=>{
   const result=await api('/api/report',{...currentInput(),preview:!readyToFinish()})

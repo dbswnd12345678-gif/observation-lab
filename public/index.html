@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Agent 관찰 학습</title><link id="student-styles" rel="stylesheet" href="/style.css?v=report-export">
-<script type="module" src="/app.js?v=report-export"></script>
+<script type="module" src="/app.js?v=single-reply-status"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -142,7 +142,7 @@
 <div data-panel="2" hidden><h2 class="conversation-heading">관찰 대화</h2>
 <details id="first-record-details" open><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <section id="practice-history" aria-label="이 유형의 대화 기록"></section>
-<p id="coach-pending" class="muted" role="status" hidden></p>
+<p id="coach-pending" class="muted" role="status" hidden>관찰 AI Agent가 답변을 생성 중입니다.</p>
 <button id="retry-guide" class="quiet" hidden>AI 발문 다시 받기</button>
 <form id="practice-composer" hidden>
 <div class="practice-actions" role="group" aria-label="입력 종류">
@@ -174,6 +174,7 @@
 <section class="coach-card"><h3 id="revision-guidance-title">관찰 AI Agent · 다듬기 안내</h3><p id="revision-guidance-status" role="status"></p><p id="revision-diagnosis"></p><p id="revision-question"></p></section>
 </div>
 </div>
+<p id="revision-pending" class="muted" role="status" hidden>관찰 AI Agent가 답변을 생성 중입니다.</p>
 <div id="revision-composer">
 <div class="practice-actions" role="group" aria-label="입력 종류">
 <button id="revision-write-tab" class="quiet" type="button" aria-pressed="true">관찰 제출</button>
