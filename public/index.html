@@ -2,8 +2,8 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link id="student-styles" rel="stylesheet" href="/style.css?v=media-zoom">
-<script type="module" src="/app.js?v=media-zoom"></script>
+<title>AI Agent 관찰 학습</title><link id="student-styles" rel="stylesheet" href="/style.css?v=sticky-revision-criteria">
+<script type="module" src="/app.js?v=purple-report"></script>
 </head>
 <body>
 <header><div class="brand"><span class="brand-icon" aria-hidden="true">🌱</span>관찰 학습</div>
@@ -89,7 +89,7 @@
 <p id="video-audio" class="muted audio-note" hidden></p>
 <section class="measurement-card" id="measurement-card" aria-labelledby="measurement-title" hidden>
 <h3 id="measurement-title">측정 도구</h3>
-<p class="muted">도구를 선택하면 아래에 측정할 이미지가 열립니다. 측정한 장면을 AI에게 보내려면 관찰 기록에 첨부한 뒤 제출하세요.</p>
+<p class="muted">도구를 선택하면 아래에 측정할 이미지가 열립니다.<br>측정한 장면을 AI에게 보내려면 관찰 기록에 첨부한 뒤 제출하세요.</p>
 <div id="measurement-scene-picker" class="credit" hidden>
 <p id="measurement-scene-guide" role="status">영상 재생 막대를 움직여 비교할 장면을 고르세요.</p>
 <button id="measurement-confirm-scene" type="button" class="quiet">이 장면에서 측정 시작</button>
@@ -160,7 +160,7 @@
 <div id="observation-fields">
 <p class="muted">이번 관찰 유형에 맞는 내용이라면 자유 관찰에서 적은 내용을 다시 기록해도 괜찮아요. 꼭 새로운 특징을 찾지 않아도 돼요.</p>
 <p id="practice-scene-guide" class="muted" hidden>AI는 문장을 제출한 순간의 영상 이미지를 인식합니다. 관찰을 기록할 장면에서 영상을 일시정지하거나, ‘현재 장면 첨부하기’ 버튼으로 관찰 장면을 꼭 첨부하세요.</p>
-<p id="practice-measurement-guide" class="muted" hidden>측정 도구를 사용해 관찰할 수 있어요. 도구를 누르면 자료 아래에 측정할 이미지가 열립니다. 측정한 뒤 ‘측정 장면 첨부하기’를 눌러 관찰 기록에 붙이면, 기록을 제출할 때 AI에게 함께 전송돼요.</p>
+<p id="practice-measurement-guide" class="muted" hidden>좌측 측정 도구를 사용해 관찰할 수 있어요. 측정한 뒤 꼭 ‘측정 장면 첨부하기’를 눌러 관찰 기록에 첨부해주세요.</p>
 <div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
 <div id="notes-measurement" aria-label="첨부한 측정 장면" hidden></div>
 </div>
@@ -173,12 +173,7 @@
 </div>
 <div data-panel="3" hidden><h2>객관도와 수준 높이기</h2>
 <p>관찰 기록을 골라 검토하고, 문장의 객관도와 수준을 높여 보세요. 객관도와 수준 높이기에서는 각각 하나씩의 문장만 선택해서 개선합니다.</p>
-<section id="revision-original" class="practice-progress" aria-labelledby="revision-original-title" hidden>
-<h3 id="revision-original-title">선택한 관찰 문장</h3>
-<p id="revision-original-text"></p>
-</section>
-<div id="revision-result" aria-live="polite"></div>
-<div id="revision-choice">
+<div id="revision-criteria">
 <section id="objectivity-criteria" class="revision-criteria" aria-labelledby="objectivity-criteria-title" hidden>
 <h3 id="objectivity-criteria-title">객관도 기준</h3>
 <ul>
@@ -195,6 +190,13 @@
 <li><strong>2단계</strong> · 이미 본 특징을 더 자세히 살펴 새로 확인한 세부 모습이나 관계(2차 정보)를 원래 관찰과 연결해 한 문장으로 적었어요.</li>
 </ul>
 </section>
+</div>
+<section id="revision-original" class="practice-progress" aria-labelledby="revision-original-title" hidden>
+<h3 id="revision-original-title">선택한 관찰 문장</h3>
+<p id="revision-original-text"></p>
+</section>
+<div id="revision-result" aria-live="polite"></div>
+<div id="revision-choice">
 <label id="revision-source-label" for="revision-source">객관도를 높일 관찰 기록</label>
 <select id="revision-source" required></select>
 <div id="revision-guidance" hidden aria-live="polite">

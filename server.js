@@ -1,5 +1,5 @@
 import { createPilotData } from './pilot-data.js'
-import { availableTypeSteps, observationTypes } from './public/observation-types.js'
+import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './public/observation-types.js'
 import { observationFrame, observationMedia, observationTimeline } from './observation-media.js'
 import { choosePracticeGoal, createAgent, isRephraseRequest, practiceGuideVersion, practiceProgressReply, rephraseObservation, restoreObjectiveBaseline, observationStepGuidance, multipleTargetsQuestion, studentVideoText, traceStep } from './observation-agent.js'
 import { organisms, videoMoment } from './public/organisms.js'
@@ -121,6 +121,43 @@ function learningContext(session) {
   return {
     recent:recentLearning.all(session.student,session.id).reverse().map(parsedPractice).map(summarize),
     earlierTopics:previousLearning.all(session.student,session.id).reverse().map(parsedPractice).map(summarize)
+  }
+}
+const recentSubmitted = db.prepare(`SELECT input FROM records WHERE student=? AND mode='coach'
+  AND json_extract(input,'$.activity')=? AND json_extract(input,'$.practiceType') IS NOT NULL
+  AND length(json_extract(input,'$.notes'))>0 ORDER BY date DESC,rowid DESC LIMIT 6`)
+function observationHelpContext(session,entry,{type,axis,revision}={}) {
+  revision ??= JSON.parse(readChecks.all(session.id).find(row=>row.kind==='revision')?.notes ?? '{}')
+  const practice=practiceTypeIds.map(id=>{
+    const output=parsedPractice(readType.get(session.student,session.id,id))?.output
+    const steps=availableTypeSteps(id,entry.media,!entry.youtubeId)
+    return {
+      type:observationTypes[id].label,
+      status:output?.status==='met' ? '완료' : output?.canContinue ? '보류하고 이동 가능'
+        : output ? '진행 중' : '시작 전',
+      completed:steps.filter(step=>output?.typeProgress?.[step]).map(typeStepLabel),
+      remaining:output?.status==='met' ? [] : steps.filter(step=>!output?.typeProgress?.[step]).map(typeStepLabel),
+      unavailable:observationTypes[id].steps.filter(step=>!steps.includes(step)).map(typeStepLabel)
+    }
+  })
+  const revisionStages=Object.fromEntries(['objectivity','depth'].map(key=>[
+    key,revision.before || revision[key]?.met ? '완료' : revision[key]?.skipped ? '선택할 기록 없음'
+      : key===axis || revision[key] ? '진행 중' : '시작 전'
+  ]))
+  return {
+    subject:entry.title,media:entry.media,canMeasure:!entry.youtubeId,
+    currentStage:type ? observationTypes[type]?.label : axis==='depth' ? '관찰 수준 높이기' : '객관도 높이기',
+    progress:{freeObservation:'제출 완료',practice,revision:revisionStages,
+      report:session.finished ? '완료' : readReport.get(session.student,session.id) ? '중간 보고서 생성' : '받기 전'},
+    observations:{
+      free:session.first,
+      recent:recentSubmitted.all(session.student,session.id).reverse().map(({input})=>{
+        const record=JSON.parse(input)
+        return {type:observationTypes[record.practiceType]?.label,text:record.notes.slice(0,500)}
+      }),
+      revisions:['objectivity','depth'].flatMap(key=>revision[key]?.after
+        ? [{axis:key,before:revision[key].before,after:revision[key].after}] : [])
+    }
   }
 }
 function rowsFor(records,text) {
@@ -820,7 +857,8 @@ createServer(async (req,res) => {
             images=>({imageCount:images.length,includeCurrentMedia,previousMeasurementImages:attemptImages.length}))
           input.visualEvidence=visuals.map(item=>item.label)
           const output=await agent.help({subject:entry.title,type,media,canAttachScenes:!entry.youtubeId,help,first:session.first,scene:includeCurrentMedia ? scene : undefined,visuals,learning,
-            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,latestAttempt,trace})
+            goals:last.output.goals,typeAchievement:last.output.typeAchievement,previousQuestion:last.output.question,latestAttempt,
+            activityContext:observationHelpContext(session,entry,{type}),trace})
           addRecord.run(id,student,new Date().toISOString(),mode,JSON.stringify(input),JSON.stringify({...output,debugTrace}))
           return send(res,200,publicPractice(id,output,input))
         }
@@ -966,7 +1004,8 @@ createServer(async (req,res) => {
                 (!choice || (item.source===choice.source && item.index===choice.index)))
             const {intent,reply}=await imageLogContext.run({id:revisionId,call:0},()=>
               agent.helpRevision({axis,text:choice?.text ?? last?.before,baseline:choice?.baseline ?? last?.baseline,
-                question,previousReview,recentHelp,guidance,canMeasure:!entry.youtubeId}))
+                question,previousReview,recentHelp,guidance,canMeasure:!entry.youtubeId,
+                activityContext:observationHelpContext(session,entry,{axis,revision})}))
             if (intent==='observation' && choice && question!==choice.text) {
               revisionNotes=question
             } else {

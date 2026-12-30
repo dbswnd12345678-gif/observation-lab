@@ -657,11 +657,24 @@ function renderRevision(panel,conversation=false) {
       }
       continue
     }
-    append(panel,'h3',`${goalNames[axis]} · ${result.skipped ? '선택할 기록 없음' : result.met ? '목표 달성' : '다시 살펴보기'}`)
+    const card=append(panel,'section','')
+    card.className='report-goal-card'
+    append(card,'h5',goalNames[axis])
+    const status=result.skipped ? '선택할 기록 없음' : result.met ? '목표 달성' : '진행 중'
+    const score=Number.isInteger(result.baseline) && Number.isInteger(result.score)
+      ? ` · ${result.baseline} → ${result.score}단계` : ''
+    append(card,'p',status+score).className='report-score'
     if (result.skipped) continue
-    append(panel,'p',`처음 문장 · ${result.before}`)
-    append(panel,'p',`수정한 문장 · ${result.after}`)
-    append(panel,'p',result.feedback)
+    const comparison=append(card,'dl','')
+    append(comparison,'dt','처음 문장')
+    append(comparison,'dd',result.before)
+    append(comparison,'dt','수정한 문장')
+    append(comparison,'dd',result.after)
+    if (result.feedback) {
+      const details=append(card,'details','')
+      append(details,'summary','AI 검토 내용')
+      append(details,'p',result.feedback)
+    }
   }
 }
 function revisionRetryChoice() {
@@ -817,46 +830,6 @@ function renderReport() {
     filters.push(button)
     return button
   }
-  append(panel,'h4','첫 관찰과 이후 기록 비교')
-  const chart=append(panel,'div','')
-  chart.className='report-comparison'
-  for (const [label,start,end,max,match] of [
-    ['관찰 문장 수',first.length,later.length,Math.max(1,first.length,later.length),()=>true],
-    ['확인한 유형 수',firstTypes.size,laterTypes.size,Math.max(available.size,firstTypes.size,laterTypes.size),row=>row.types?.some(type=>typeIds.includes(type))]
-  ]) {
-    const button=filterButton(chart,label,match)
-    button.className='report-comparison-row'
-    const track=append(button,'span','')
-    track.className='report-track'
-    track.setAttribute('aria-hidden','true')
-    if (start!==null && end!==null) {
-      track.style.setProperty('--from',`${100*Math.min(start,end)/max}%`)
-      track.style.setProperty('--span',`${100*Math.abs(start-end)/max}%`)
-      append(track,'span','').className='report-range'
-    }
-    for (const [value,kind] of [[start,'first'],[end,'later']]) {
-      if (value===null) continue
-      const dot=append(track,'span','')
-      dot.className=`report-dot ${kind}`
-      dot.style.left=`${100*value/max}%`
-    }
-    append(button,'strong',`${start} → ${end}`)
-  }
-  append(panel,'p','○ 첫 관찰   ● 이후 기록').className='report-legend'
-  append(panel,'h4','관찰 유형')
-  const matrix=append(panel,'div','')
-  matrix.className='report-types'
-  for (const type of typeIds) {
-    const label=typeStepLabel(type)
-    const [kind,status]=firstTypes.has(type) ? ['first','첫 관찰에서 확인']
-      : laterTypes.has(type) ? ['later','이후 새로 확인']
-      : available.has(type) ? ['missing','확인된 기록 없음'] : ['unavailable','이 자료에서 수행하기 어려움']
-    const tile=['first','later'].includes(kind)
-      ? filterButton(matrix,label,row=>row.types?.includes(type))
-      : append(matrix,'div',label)
-    tile.className=`report-type ${kind}`
-    append(tile,'small',status)
-  }
   append(panel,'h4','문장별로 확인하기')
   append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted report-filter-hint'
   const records=append(panel,'div','')
@@ -890,25 +863,74 @@ function renderReport() {
   }
   renderRecordColumn('Agent 안내 전 · 자유 관찰',groups.slice(0,1))
   renderRecordColumn('Agent 안내 후 · 유형별 관찰',groups.slice(1))
-  for (const {title,key,categories,eligible,highlight} of [
+  const summary=append(panel,'div','')
+  summary.className='report-summary-grid'
+  const comparison=append(summary,'section','')
+  append(comparison,'h4','첫 관찰과 이후 기록 비교')
+  const chart=append(comparison,'div','')
+  chart.className='report-comparison'
+  for (const [label,start,end,max,match] of [
+    ['관찰 문장 수',first.length,later.length,Math.max(1,first.length,later.length),()=>true],
+    ['확인한 유형 수',firstTypes.size,laterTypes.size,Math.max(available.size,firstTypes.size,laterTypes.size),row=>row.types?.some(type=>typeIds.includes(type))]
+  ]) {
+    const button=filterButton(chart,label,match)
+    button.className='report-comparison-row'
+    const track=append(button,'span','')
+    track.className='report-track'
+    track.setAttribute('aria-hidden','true')
+    if (start!==null && end!==null) {
+      track.style.setProperty('--from',`${100*Math.min(start,end)/max}%`)
+      track.style.setProperty('--span',`${100*Math.abs(start-end)/max}%`)
+      append(track,'span','').className='report-range'
+    }
+    for (const [value,kind] of [[start,'first'],[end,'later']]) {
+      if (value===null) continue
+      const dot=append(track,'span','')
+      dot.className=`report-dot ${kind}`
+      dot.style.left=`${100*value/max}%`
+    }
+    append(button,'strong',`${start} → ${end}`)
+  }
+  append(comparison,'p','○ 첫 관찰   ● 이후 기록').className='report-legend'
+  const types=append(summary,'section','')
+  append(types,'h4','관찰 유형')
+  const matrix=append(types,'div','')
+  matrix.className='report-types'
+  for (const type of typeIds) {
+    const label=typeStepLabel(type)
+    const [kind,status]=firstTypes.has(type) ? ['first','첫 관찰에서 확인']
+      : laterTypes.has(type) ? ['later','이후 새로 확인']
+      : available.has(type) ? ['missing','확인된 기록 없음'] : ['unavailable','이 자료에서 수행하기 어려움']
+    const tile=['first','later'].includes(kind)
+      ? filterButton(matrix,label,row=>row.types?.includes(type))
+      : append(matrix,'div',label)
+    tile.className=`report-type ${kind}`
+    append(tile,'small',status)
+  }
+  const distributions=append(panel,'div','')
+  distributions.className='report-summary-grid report-distributions'
+  for (const {title,description,key,categories,eligible,highlight} of [
     {
-      title:'관찰의 객관도 · 직접 확인할 수 있게 쓴 문장',
+      title:'객관도',
+      description:'직접 확인할 수 있게 쓴 문장',
       key:'objectivity',
       categories:objectiveLabels,
       eligible:()=>true,
       highlight:score=>score>=2
     },
     {
-      title:'관찰의 수준 · 2차 정보까지 쓴 문장',
+      title:'관찰 수준',
+      description:'2차 정보까지 쓴 문장',
       key:'depth',
       categories:[null,'1차 정보','2차 정보'],
       eligible:row=>row.objectivity===2 || row.objectivity===3,
       highlight:score=>score===2
     }
   ]) {
-    const section=append(panel,'section','')
+    const section=append(distributions,'section','')
     section.className=`report-distribution report-distribution-${key}`
     append(section,'h4',title)
+    append(section,'p',description).className='muted report-distribution-description'
     for (const [stage,rows] of [['첫 관찰',first],['이후 기록',later]]) {
       const candidates=rows.filter(eligible)
       const rated=candidates.filter(row=>categories[row[key]])
@@ -942,7 +964,12 @@ function renderReport() {
     })
     if (key==='depth') append(section,'small','정성·정량 사실 중 관찰 수준을 진단한 문장으로 비교합니다.').className='muted'
   }
-  if (state.revision) renderRevision(append(panel,'section',''))
+  if (state.revision) {
+    append(panel,'h4','목표 달성 결과')
+    const goals=append(panel,'div','')
+    goals.className='report-summary-grid report-goals'
+    renderRevision(goals)
+  }
 }
 
 function remainingTopics(from=organism) {
