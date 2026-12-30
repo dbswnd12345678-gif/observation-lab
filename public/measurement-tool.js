@@ -125,7 +125,10 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     mode=tool
     for (const scene of scenes) scene.points.length=0
     const scene=active ?? capture()
-    if (scene) activate(scene)
+    if (scene) {
+      activate(scene)
+      scene.canvas.parentElement.scrollIntoView?.({block:'start',inline:'nearest'})
+    }
   }
 
   function pointAt(canvas,event) {
@@ -280,7 +283,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     if (!scene) return
     picker.hidden=true
     activate(scene)
-    updateControls()
+    scene.canvas.parentElement.scrollIntoView?.({block:'start',inline:'nearest'})
   }
   for (const [tool,button] of Object.entries(toolButtons)) button.onclick=()=>start(tool)
 

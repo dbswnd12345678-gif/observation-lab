@@ -1,5 +1,5 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool, formatMeasurementTime } from './measurement-tool.js?v=polygon-area'
+import { createMeasurementTool, formatMeasurementTime } from './measurement-tool.js?v=measurement-view'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)
@@ -9,6 +9,7 @@ const measurementTool = createMeasurementTool(el,renderMeasurementAttachment,att
   }
 })
 const measurementPreviewUrls=[]
+let firstMeasurementField
 
 function renderMeasurementAttachment(attachments) {
   measurementPreviewUrls.splice(0).forEach(url=>URL.revokeObjectURL(url))
@@ -17,8 +18,15 @@ function renderMeasurementAttachment(attachments) {
     preview.hidden=true
     preview.replaceChildren()
   }
-  if (!attachments.length) return
+  if (!attachments.length) {
+    firstMeasurementField=undefined
+    return
+  }
   const preview=el(state.step===3 ? 'revision-measurement' : state.step===1 ? 'first-measurement' : 'notes-measurement')
+  if (state.step===1) {
+    if (!firstMeasurementField?.isConnected) firstMeasurementField=el('first-entries').querySelector('textarea')
+    firstMeasurementField?.parentElement.append(preview)
+  }
   for (const [index,attachment] of attachments.entries()) {
     const figure=append(preview,'figure','')
     figure.className='measurement-attachment'
@@ -112,12 +120,20 @@ function storage(action,key,value) {
 }
 const recordLimit = {first:1500,notes:2500}
 
-function recordRows(kind) {
+function recordRows(kind,includeMeasurements=false) {
   const fields = [...el(kind+'-entries').querySelectorAll('textarea')]
-  return fields.map(field=>({text:field.value.trim().replace(/\s*\r?\n\s*/g,' '),seconds:[...(attachments.get(field) ?? [])]}))
+  return fields.map(field=>{
+    const seconds=attachments.get(field) ?? []
+    const measured=includeMeasurements && kind==='first' && field===firstMeasurementField
+      ? measurementTool.attachments.filter(scene=>scene.second!==null)
+        .map(scene=>Math.min(Math.floor(scene.second),organisms[organism].maxSecond))
+      : []
+    return {text:field.value.trim().replace(/\s*\r?\n\s*/g,' '),
+      seconds:[...new Set([...measured,...seconds])].slice(0,2)}
+  })
 }
 function observationSubmission(kind) {
-  const records=recordRows(kind).filter(row=>row.text)
+  const records=recordRows(kind,true).filter(row=>row.text)
   const measurement=measurementTool.attachments
   if (records.length===1 && !records[0].seconds.length) {
     records[0].seconds=[...new Set(measurement.filter(scene=>scene.second!==null)
@@ -152,7 +168,14 @@ function showSceneTools(field,kind,seconds=[]) {
     const attach=append(tools,'button','측정 장면 첨부하기')
     attach.type='button'
     attach.className='quiet measurement-attach'
-    attach.onclick=()=>measurementTool.attachCompleted()
+    attach.onclick=()=>{
+      if (kind!=='first') return measurementTool.attachCompleted()
+      const previousField=firstMeasurementField
+      const previousAttachments=measurementTool.attachments
+      firstMeasurementField=field
+      measurementTool.attachCompleted()
+      if (measurementTool.attachments[0]===previousAttachments[0]) firstMeasurementField=previousField
+    }
     const status=append(tools,'span','')
     status.setAttribute('role','status')
     status.className='muted'
@@ -258,6 +281,10 @@ function addEntry(kind,value='',seconds=[]) {
   }
   remove.onclick=()=>{
     const focusTo=row.nextElementSibling?.querySelector('textarea') || row.previousElementSibling?.querySelector('textarea')
+    if (field===firstMeasurementField) {
+      for (const scene of measurementTool.attachments) measurementTool.removeAttachment(scene.second)
+      el('first-entries').after(el('first-measurement'))
+    }
     row.remove()
     container.querySelectorAll('textarea').forEach(input=>input.setCustomValidity(''))
     updateEntryLabels(kind)
@@ -268,7 +295,9 @@ function addEntry(kind,value='',seconds=[]) {
   return field
 }
 function loadEntries(kind,value) {
-  el(kind+'-entries').replaceChildren()
+  const container=el(kind+'-entries')
+  if (kind==='first') container.after(el('first-measurement'))
+  container.replaceChildren()
   const rows=Array.isArray(value) && value.length ? value : String(value ?? '').split(/\r?\n/).map(text=>({text,seconds:[]}))
   for (const row of rows) addEntry(kind,row.text,row.seconds)
 }
@@ -299,6 +328,7 @@ function nextPracticeType() {
 }
 function fillPracticeFields(type) {
   loadEntries('notes',state.typeDrafts[type] ?? '')
+  el('help-question').value=state.typeHelpDrafts?.[type] ?? ''
 }
 const goalNames={type:'관찰 유형',objectivity:'객관도',depth:'관찰 수준'}
 
@@ -517,20 +547,17 @@ function renderConversation() {
         append(agent,'p',reason)
       }
       if (nextType) {
-        append(agent,'p',`다음으로 ${observationTypes[nextType].label}을 같이 해볼게요.`)
+        append(agent,'p',`아래 ‘${observationTypes[nextType].label}하기’ 버튼을 눌러 다음 유형으로 이동해 주세요.`)
       } else {
-        const message='이어서 관찰의 객관도와 수준을 높여볼게요.'
+        const message='아래 ‘객관도와 수준 높이기’ 버튼을 눌러 다음 단계로 이동해 주세요.'
         append(agent,'p',allTypesMet ? `이 주제의 유형별 관찰을 모두 마쳤어요. ${message}` : message)
-        const reportButton=append(agent,'button','객관도와 수준 높이기')
-        reportButton.type='button'
-        reportButton.disabled=busy
-        reportButton.onclick=()=>el('next').click()
       }
     }
   }
   if (state.pendingObservation) renderStudentObservation(panel,state.pendingObservation,attempt+1)
 }
 
+const depthRevisionPrompt='이미 본 특징 하나를 골라 다시 자세히 보세요. 그 특징에서 새로 발견한 점(2차 정보)을 처음 본 내용과 이어서 한 문장으로 써 볼까요?'
 const revisionAxes=['objectivity','depth']
 const revisionDone=result=>Boolean(result?.met || result?.skipped)
 const revisionComplete=()=>Boolean(state.revision?.before || revisionDone(state.revision?.depth))
@@ -626,7 +653,7 @@ function renderRevision(panel,conversation=false) {
       const feedback=retryDepth ? attempt.feedback.replace(/(?:^|(?<=[.!。])\s+)[^.!?。！？]*[?？]\s*$/u,'').trim() : attempt.feedback
       if (feedback) append(agent,'p',feedback)
       if (retryDepth) {
-        append(agent,'p','관찰한 한 가지 부위나 위치, 특징을 한 번 더 살펴보고, 그 안에서 새로 확인한 세부 모습을 원래 관찰과 함께 한 문장으로 작성해 볼까요?')
+        append(agent,'p',depthRevisionPrompt)
       }
       continue
     }
@@ -678,11 +705,11 @@ function renderRevisionQuestion() {
   el('revision-question').textContent=depth
     ? choice.limitation
       ? `${choice.limitation} 관찰한 한 가지 부위나 위치, 특징 안에서 더 자세히 확인할 점이 있는지 살펴볼까요? 찾기 어렵다면 다른 관찰 기록을 골라도 좋아요.`
-      : '관찰한 한 가지 부위나 위치, 특징을 한 번 더 살펴보세요. 그 안에서 새로 확인한 세부 모습이나 관계를 원래 관찰과 연결하여 한 문장으로 작성하면 관찰 수준을 높일 수 있어요.'
+      : depthRevisionPrompt
     : choice.baseline===2
-      ? `확인할 수 있는 점을 숫자나 비율 등으로 나타내면 객관도를 높일 수 있어요.${toolHint} 같은 장면에서 숫자로 표현할 수 있는 점을 직접 골라 적어 볼까요?`
+      ? `같은 장면에서 세거나 잴 수 있는 점을 직접 골라 보세요.${toolHint} 무엇을 세거나 쟀는지, 그 값이 얼마였는지 써 볼까요?`
       : choice.baseline===1
-        ? '어디에서 무엇을 봤는지 구체적으로 쓰면 다른 사람도 같은 장면에서 확인할 수 있어요. 어떤 점을 더 분명하게 적을 수 있을까요?'
+        ? '다른 사람도 같은 장면에서 찾을 수 있도록, 어디에서 무엇을 봤는지 써 볼까요?'
         : '생각이나 느낌을 직접 확인한 사실로 바꾸면 객관도를 높일 수 있어요. 같은 대상을 다시 보고, 눈으로 확인한 모습 하나를 골라 적어 볼까요?'
 }
 function renderRevisionStep() {
@@ -696,8 +723,12 @@ function renderRevisionStep() {
   })
   select.value=state.revisionSource ?? ''
   select.disabled=busy
+  el('objectivity-criteria').hidden=axis!=='objectivity'
+  el('depth-criteria').hidden=axis!=='depth'
+  select.setAttribute('aria-describedby',axis==='depth' ? 'depth-criteria' : 'objectivity-criteria')
   el('revision-source-label').textContent=axis==='depth' ? '관찰 수준을 높일 관찰 기록' : '객관도를 높일 관찰 기록'
-  el('revision-after').value=state.revisionDraft ?? ''
+  const observationDraft=state.revisionDraft ?? ''
+  if (el('revision-after').value!==observationDraft) el('revision-after').value=observationDraft
   const complete=revisionComplete()
   const questionMode=Boolean(state.revisionHelpOpen)
   el('revision-choice').hidden=complete || !candidates?.length || Boolean(revisionRetryChoice())
@@ -719,7 +750,8 @@ function renderRevisionStep() {
   el('revision-skip').disabled=busy
   renderRevisionQuestion()
   renderRevision(el('revision-result'),true)
-  el('revision-help-question').value=state.revisionHelpDraft ?? ''
+  const questionDraft=state.revisionHelpDraft ?? ''
+  if (el('revision-help-question').value!==questionDraft) el('revision-help-question').value=questionDraft
   el('revision-help-question').disabled=busy
   el('revision-help-form').querySelector('button').disabled=busy || !connected
 
@@ -768,19 +800,14 @@ function renderReport() {
   function showRecords(button,match) {
     const clear=button.getAttribute('aria-pressed')==='true'
     for (const filter of filters) filter.setAttribute('aria-pressed',String(!clear && filter===button))
-    let firstMatch
-    for (const {item,row} of entries) {
-      item.hidden=!clear && !match(row)
-      item.open=false
-      if (!item.hidden) firstMatch ??= item
+    for (const {item,row} of entries) item.hidden=!clear && !match(row)
+    for (const group of records.querySelectorAll('.report-submission')) {
+      group.hidden=!group.querySelector('.report-record:not([hidden])')
     }
-    for (const group of records.children) group.hidden=!group.querySelector('details:not([hidden])')
-    if (firstMatch) {
-      firstMatch.open=true
-      firstMatch.scrollIntoView({block:'nearest'})
+    for (const column of records.children) {
+      column.querySelector('.report-column-empty').hidden=Boolean(column.querySelector('.report-submission:not([hidden])'))
     }
-    empty.hidden=Boolean(firstMatch)
-    if (!firstMatch) empty.scrollIntoView({block:'nearest'})
+    records.scrollIntoView({block:'nearest'})
   }
   function filterButton(parent,label,match) {
     const button=append(parent,'button',label)
@@ -833,27 +860,36 @@ function renderReport() {
   append(panel,'h4','문장별로 확인하기')
   append(panel,'p','비교 항목이나 관찰 유형을 선택하면 관련 문장을 볼 수 있어요. 다시 선택하면 전체 문장이 표시됩니다.').className='muted report-filter-hint'
   const records=append(panel,'div','')
-  const empty=append(panel,'p','해당하는 관찰 문장이 없습니다.')
-  empty.hidden=first.length+later.length>0
-  for (const [title,rows] of groups) {
-    if (!rows.length) continue
-    const group=append(records,'section','')
-    group.className='report-submission'
-    rows.forEach((row,index)=>{
-      const item=append(group,'details','')
-      entries.push({item,row})
-      const summary=append(item,'summary','')
-      append(summary,'span',rows.length===1 ? title : `${title} · 문장 ${index+1}`)
-      for (const label of [objectiveLabels[row.objectivity],row.depth ? `${row.depth}차 정보` : null].filter(Boolean)) {
-        append(summary,'span',label).className='report-score'
+  records.className='report-record-columns'
+  function renderRecordColumn(heading,submissions) {
+    const column=append(records,'section','')
+    column.className='report-record-column'
+    append(column,'h5',heading)
+    const empty=append(column,'p','표시할 관찰 문장이 없어요.')
+    empty.className='muted report-column-empty'
+    empty.hidden=submissions.some(([,rows])=>rows.length)
+    for (const [title,rows] of submissions) {
+      if (!rows.length) continue
+      const group=append(column,'section','')
+      group.className='report-submission'
+      if (title!=='자유 관찰') append(group,'h6',title)
+      for (const row of rows) {
+        const item=append(group,'div','')
+        item.className='report-record'
+        entries.push({item,row})
+        append(item,'blockquote',row.text)
+        for (const label of [objectiveLabels[row.objectivity],row.depth ? `${row.depth}차 정보` : null].filter(Boolean)) {
+          append(item,'span',label).className='report-score'
+        }
+        if (row.types?.length) append(item,'p',row.types.join(' · ')).className='muted'
+        for (const change of report.changes.filter(change=>change.after===row.text && change.explanation)) {
+          append(item,'p',change.explanation)
+        }
       }
-      append(item,'blockquote',row.text)
-      if (row.types?.length) append(item,'p',row.types.join(' · ')).className='muted'
-      for (const change of report.changes.filter(change=>change.after===row.text && change.explanation)) {
-        append(item,'p',change.explanation)
-      }
-    })
+    }
   }
+  renderRecordColumn('Agent 안내 전 · 자유 관찰',groups.slice(0,1))
+  renderRecordColumn('Agent 안내 후 · 유형별 관찰',groups.slice(1))
   for (const {title,key,categories,eligible,highlight} of [
     {
       title:'관찰의 객관도 · 직접 확인할 수 있게 쓴 문장',
@@ -945,6 +981,8 @@ function render() {
   const embedded = Boolean(organisms[organism].youtubeId)
   const canAttach = state.media==='video' && !embedded
   el('first-scene-guide').hidden=!canAttach
+  el('practice-scene-guide').hidden=!canAttach
+  el('practice-measurement-guide').hidden=embedded
   const measurementGuide=el('first-measurement-guide')
   measurementGuide.hidden=embedded
   const guideAnchor=el(state.media==='photo' ? 'first-submit-guide' : 'first-scene-guide')
@@ -958,8 +996,9 @@ function render() {
   el('activity-layout').classList.toggle('report-with-media',state.step===4)
   if (state.step===4) renderReport()
   if (state.step===3) renderRevisionStep()
-  const questionMode=Boolean(state.helpOpen || turn?.status==='met')
-  el('practice-composer').hidden=state.finished || !turn || turn.nextGoal==='choice'
+  const practiceMet=state.step===2 && turn?.status==='met'
+  const questionMode=Boolean(state.helpOpen)
+  el('practice-composer').hidden=state.finished || !turn || practiceMet || turn.nextGoal==='choice'
   el('observation-fields').hidden=questionMode
   el('question-fields').hidden=!questionMode
   el('choose-observation').disabled=notesLocked
@@ -979,9 +1018,10 @@ function render() {
   el('topics-complete').hidden=!state.finished || topicAvailable
   el('download').hidden=!state.report
   const nextType = state.step===2 ? nextPracticeType() : null
-  const mayDefer=state.step===2 && !state.finished && turn?.canContinue
+  const mayDefer=state.step===2 && !state.finished && !practiceMet && turn?.canContinue
   el('next').hidden=state.step===4 || (state.step===3 && !revisionComplete()) || (state.step===2 && !state.finished && turn?.status!=='met' && !mayDefer)
   el('next').disabled=busy
+  el('next').classList.toggle('next-goal-highlight',practiceMet && !state.finished && !busy)
   el('next').textContent=mayDefer ? (nextType ? '목표 보류하고 다음 유형' : '목표 보류하고 객관도와 수준 높이기')
     : nextType && !state.finished ? `${observationTypes[nextType].label}하기`
     : ['관찰 시작','관찰 기록 최종 제출','객관도와 수준 높이기','관찰 보고서 보기'][state.step] || ''
@@ -1032,8 +1072,26 @@ function updateActiveChapter() {
 }
 el('video').addEventListener('timeupdate',updateActiveChapter)
 
+let mediaZoom=100
+function setMediaZoom(percent) {
+  mediaZoom=Math.min(200,Math.max(100,percent))
+  const viewport=el('media-viewport')
+  viewport.style.setProperty('--media-scale',String(mediaZoom/100))
+  viewport.tabIndex=mediaZoom>100 ? 0 : -1
+  el('media-zoom-out').disabled=mediaZoom===100
+  el('media-zoom-in').disabled=mediaZoom===200
+  const reset=el('media-zoom-reset')
+  reset.textContent=`${mediaZoom}%`
+  reset.setAttribute('aria-label',`현재 크기 ${mediaZoom}%, 확대 초기화`)
+  if (mediaZoom===100) viewport.scrollTo(0,0)
+}
+el('media-zoom-in').onclick=()=>setMediaZoom(mediaZoom+25)
+el('media-zoom-out').onclick=()=>setMediaZoom(mediaZoom-25)
+el('media-zoom-reset').onclick=()=>setMediaZoom(100)
+
 function showMaterial(id,entry) {
   measurementTool.clear()
+  setMediaZoom(100)
   const video = el('video')
   const photo = el('photo')
   const player = el('youtube-video')
@@ -1086,7 +1144,6 @@ async function perform(action,{reply=false}={}) {
 async function selectOrganism(id) {
   if (id!==organism) {
     if (state) state.helpOpen=false
-    el('help-question').value=''
   }
   organism=id
   el('organism').value=id
@@ -1184,7 +1241,6 @@ async function enterPractice(type) {
   if (state.type!==type) {
     measurementTool.clear()
     state.helpOpen=false
-    el('help-question').value=''
   }
   state.type=type
   fillPracticeFields(type)
@@ -1203,6 +1259,10 @@ el('ask-help').onclick=()=>{
   render()
   el('help-question').focus()
 }
+el('help-question').oninput=event=>{
+  state.typeHelpDrafts ??= {}
+  state.typeHelpDrafts[state.type]=event.target.value
+}
 el('practice-composer').onsubmit=event=>{
   event.preventDefault()
   if (el('coach').disabled) return
@@ -1219,6 +1279,7 @@ el('practice-composer').onsubmit=event=>{
   }
   return perform(async()=>{
     await requestPractice('',undefined,help)
+    if (state.typeHelpDrafts) delete state.typeHelpDrafts[state.type]
     field.value=''
   },{reply:true})
 }
@@ -1323,9 +1384,9 @@ el('report').onclick=()=>perform(async()=>{
 })
 el('download').onclick=()=>{
   const content=el('report-body').cloneNode(true)
-  for (const item of content.querySelectorAll('.report-submission, .report-submission details')) {
-    item.hidden=false
-    if (item.tagName==='DETAILS') item.open=true
+  for (const item of content.querySelectorAll('.report-submission, .report-record')) item.hidden=false
+  for (const column of content.querySelectorAll('.report-record-column')) {
+    column.querySelector('.report-column-empty').hidden=Boolean(column.querySelector('.report-record'))
   }
   content.querySelector('.report-filter-hint')?.remove()
   for (const button of content.querySelectorAll('button[aria-pressed]')) {

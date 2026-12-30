@@ -67,7 +67,7 @@ test('separates video count classification, verification and the next coaching g
     assert.match(firstGuide.question,/^이번에도/)
     assert.match(firstGuide.text,new RegExp(`이번 관찰에서는 ${step==='시간독립적' ? '시간 독립' : step} 관찰`))
     assert.equal(requests.at(-1).name,'observation_evaluation')
-    if (step==='단일') assert.match(firstGuide.text,/하나를 골라, 그 대상에서/)
+    if (step==='단일') assert.match(firstGuide.text,/개체가 하나만 보이면 그 개체를 그대로/)
     if (step==='전체') assert.match(firstGuide.question,/대상 전체가 잘 보이는 장면/)
     if (step==='단순') {
       assert.match(firstGuide.text,/대상을 조작하여서 변형하거나 상태를 바꾸지 않고/)
@@ -204,7 +204,7 @@ test('separates video count classification, verification and the next coaching g
   assert.match(countingHelp.text,/자로 잴 수 있는 부분을 직접 골라/)
   assert.doesNotMatch(countingHelp.text,/번데기|몇 배|2분/)
   const approximate = await submit('잎의 노란 부분은 대략 삼분의 이 정도다.',quantitative,'unclear')
-  assert.match(approximate.question,/대략적인 비율을 관찰 문장으로/)
+  assert.match(approximate.question,/전체에서 어느 정도를 차지하는지 한 문장으로/)
   assert.doesNotMatch(approximate.text,/확인하기 어려운 이유를.*적어/)
   assert.equal(approximate.goals.objectivity.achieved,null)
   const baseline = await submit(text,quantitative,'supported')
