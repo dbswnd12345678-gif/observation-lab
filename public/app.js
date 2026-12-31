@@ -1,5 +1,5 @@
 import { availableTypeSteps, observationTypes, practiceTypeIds, typeStepLabel } from './observation-types.js?v=observation-pairs'
-import { createMeasurementTool, formatMeasurementTime } from './measurement-tool.js?v=measurement-view'
+import { createMeasurementTool, formatMeasurementTime } from './measurement-tool.js?v=measurement-scroll'
 import { chapterAt, defaultOrganism, organisms } from './organisms.js'
 
 const el = id => document.getElementById(id)

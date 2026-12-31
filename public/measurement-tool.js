@@ -74,7 +74,37 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     newScene.hidden=!picker.hidden || scenes.length!==1 || scenes[0].second===null || !completed.length
   }
 
+  let scrollFrame
+  function revealMeasurement(card) {
+    const view=card.ownerDocument?.defaultView
+    if (!view) return
+    view.cancelAnimationFrame(scrollFrame)
+    if (view.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      card.scrollIntoView({block:'start',inline:'nearest'})
+      return
+    }
+    const column=card.closest('.media-column')
+    const nested=column && /^(auto|scroll)$/.test(view.getComputedStyle(column).overflowY)
+    const scroller=nested ? column : card.ownerDocument.scrollingElement
+    if (!scroller) return
+    const start=scroller.scrollTop
+    const top=nested ? scroller.getBoundingClientRect().top+scroller.clientTop : 0
+    const target=Math.max(0,Math.min(scroller.scrollHeight-scroller.clientHeight,
+      start+card.getBoundingClientRect().top-top))
+    if (Math.abs(target-start)<1) return
+    const started=view.performance.now()
+    function scroll(now) {
+      if (!card.getClientRects().length) return
+      const progress=Math.min(1,(now-started)/1500)
+      const eased=progress*progress*(3-2*progress)
+      scroller.scrollTop=start+(target-start)*eased
+      if (progress<1) scrollFrame=view.requestAnimationFrame(scroll)
+    }
+    scrollFrame=view.requestAnimationFrame(scroll)
+  }
+
   function clear() {
+    surfaces[0].ownerDocument?.defaultView?.cancelAnimationFrame(scrollFrame)
     for (const scene of scenes) scene.canvas.parentElement.hidden=true
     scenes.length=0
     active=undefined
@@ -127,7 +157,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     const scene=active ?? capture()
     if (scene) {
       activate(scene)
-      scene.canvas.parentElement.scrollIntoView?.({block:'start',inline:'nearest'})
+      revealMeasurement(scene.canvas.parentElement)
     }
   }
 
@@ -283,7 +313,7 @@ export function createMeasurementTool(el,onAttachmentChange=()=>{},onAttachAvail
     if (!scene) return
     picker.hidden=true
     activate(scene)
-    scene.canvas.parentElement.scrollIntoView?.({block:'start',inline:'nearest'})
+    revealMeasurement(scene.canvas.parentElement)
   }
   for (const [tool,button] of Object.entries(toolButtons)) button.onclick=()=>start(tool)
 
