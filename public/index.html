@@ -2,7 +2,7 @@
 <html lang="ko" class="student-page">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Agent 관찰 학습</title><link id="student-styles" rel="stylesheet" href="/style.css?v=compact-measurement">
+<title>AI Agent 관찰 학습</title><link id="student-styles" rel="stylesheet" href="/style.css?v=practice-guide-position">
 <script type="module" src="/app.js?v=purple-report"></script>
 </head>
 <body>
@@ -150,6 +150,11 @@
 <div id="first-measurement" aria-label="첨부한 측정 장면" hidden></div>
 <button id="first-add" type="button" class="quiet add-record">＋ 관찰 기록 추가</button></div>
 <div data-panel="2" hidden><h2 class="conversation-heading">관찰 대화</h2>
+<ol class="practice-guide muted">
+<li>이번 관찰 유형에 맞는 내용이라면 자유 관찰에서 적은 내용을 다시 기록해도 괜찮아요. 꼭 새로운 특징을 찾지 않아도 돼요.</li>
+<li id="practice-scene-guide" hidden>AI는 문장을 제출한 순간의 영상 이미지를 인식합니다. 관찰을 기록할 장면에서 영상을 일시정지하거나, ‘현재 장면 첨부하기’ 버튼으로 관찰 장면을 꼭 첨부하세요.</li>
+<li id="practice-measurement-guide" hidden>좌측 측정 도구를 사용해 관찰할 수 있어요. 측정한 뒤 꼭 ‘측정 장면 첨부하기’를 눌러 관찰 기록에 첨부해주세요.</li>
+</ol>
 <details id="first-record-details" open><summary>첫 관찰 기록</summary><pre id="first-review"></pre></details>
 <section id="practice-history" aria-label="이 유형의 대화 기록"></section>
 <p id="coach-pending" class="muted" role="status" hidden>관찰 AI Agent가 답변을 생성 중입니다.</p>
@@ -160,9 +165,6 @@
 <button id="ask-help" type="button" class="quiet" aria-pressed="false">질문·도움 요청</button>
 </div>
 <div id="observation-fields">
-<p class="muted">이번 관찰 유형에 맞는 내용이라면 자유 관찰에서 적은 내용을 다시 기록해도 괜찮아요. 꼭 새로운 특징을 찾지 않아도 돼요.</p>
-<p id="practice-scene-guide" class="muted" hidden>AI는 문장을 제출한 순간의 영상 이미지를 인식합니다. 관찰을 기록할 장면에서 영상을 일시정지하거나, ‘현재 장면 첨부하기’ 버튼으로 관찰 장면을 꼭 첨부하세요.</p>
-<p id="practice-measurement-guide" class="muted" hidden>좌측 측정 도구를 사용해 관찰할 수 있어요. 측정한 뒤 꼭 ‘측정 장면 첨부하기’를 눌러 관찰 기록에 첨부해주세요.</p>
 <div id="notes-entries" class="record-entries" role="group" aria-label="이 유형의 관찰 기록"></div>
 <div id="notes-measurement" aria-label="첨부한 측정 장면" hidden></div>
 </div>

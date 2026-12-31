@@ -487,3 +487,6 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .report-goal-card summary{cursor:pointer;color:var(--report-dark);font-size:.85rem}
 .report-goal-card details p{margin:6px 0 0}
 @media(max-width:680px){.report-summary-grid{grid-template-columns:1fr}}
+
+.practice-guide{margin:0 0 12px;padding-inline-start:1.5em}
+.practice-guide li+li{margin-top:5px}
