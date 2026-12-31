@@ -193,7 +193,8 @@ blockquote{margin:0 0 18px;padding:12px 15px;background:#eff5ee;border-left:4px 
 :is(#practice-composer,#revision-composer) [aria-pressed=true]{background:var(--green);color:white}
 :is(#practice-composer,#revision-composer form) > button[type=submit]{margin-top:12px}
 
-#angle-tools{justify-content:flex-start;flex-wrap:wrap}
+#angle-tools{justify-content:flex-start;flex-wrap:wrap;gap:6px;padding-block:4px 10px}
+#angle-tools button{padding:6px 10px;min-height:36px}
 .measurement-scene + .measurement-scene{margin-top:8px}
 .measurement-scene .media-tools{justify-content:flex-start;flex-wrap:wrap}
 .measurement-canvas{display:block;width:100%;max-height:530px;object-fit:contain;cursor:crosshair;background:#15211c}
@@ -320,7 +321,9 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
 .measurement-card{border-top:1px solid var(--border)}
 .lesson-shell .practice-progress{padding:8px 12px;background:#faf6fd}
 .practice-progress h3{margin:0 0 8px;font-size:1rem;color:var(--green)}
-.measurement-card h3{margin:12px 15px 0;font-size:1rem;color:var(--green)}
+.measurement-heading{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:10px;padding:9px 15px 4px}
+.measurement-heading h3{margin:0;font-size:1rem;color:var(--green)}
+.measurement-heading p{margin:0;line-height:1.4;word-break:keep-all}
 .conversation-heading{color:#352052;margin-bottom:5px}
 #first-record-details{border-radius:12px;padding:9px 12px;background:#f0e8fa}
 #first-record-details summary{cursor:pointer;font-weight:700;color:#412d68}
@@ -383,6 +386,9 @@ button.observation-highlight:focus-visible,button.observation-highlight[aria-exp
   }
   .observation-workspace #media-viewport{
     --media-height:clamp(11rem,calc(100cqh - 17rem),530px);
+  }
+  .observation-workspace .media-card:has(#measurement-card:not([hidden])) #media-viewport{
+    --media-height:clamp(8rem,calc(100cqh - 21rem),530px);
   }
   .observation-workspace .lesson-shell{grid-template-columns:245px minmax(0,1fr)}
   .observation-workspace #activity-layout{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}

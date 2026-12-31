@@ -752,7 +752,9 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const firstPrompt=!notes && !previous
     const repeatsMethod=firstPrompt && anchor?.types?.includes(activeType)
     const introduction=!notes && anchor?.text
-      ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.${repeatsMethod ? ' 자유 관찰에서 이미 이번 유형과 같은 방법으로 관찰했어요. 이번에도 직접 확인한 내용을 비슷한 문장으로 적어도 좋아요.' : ''}`
+      ? repeatsMethod
+        ? `자유 관찰에서 “${anchor.text}”라고 기록하셨어요. 이 문장은 이번에 연습할 ${typeStepLabel(activeType)}에 해당해요.`
+        : `자유 관찰에서 “${anchor.text}”라고 기록하셨어요.`
       : ''
     const counted=/((?:\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:개|장|쌍|마디))/u.test(anchor?.text ?? '')
     let feedback=firstPrompt && activeType!=='단순' && anchor?.types?.includes('정량') && counted
@@ -991,6 +993,7 @@ export function createAgent({key,model='gpt-6.2-sol',fetcher=fetch,onCall}) {
     const measurementHint=!met && nextTypeStep==='정량' && (media==='photo' || canAttachScenes)
       ? '재어 보고 싶다면 측정 도구를 사용해도 좋아요. 측정한 장면은 관찰 기록에 첨부해 주세요.' : ''
     nextGoalSupport=[nextGoalSupport,measurementHint].filter(Boolean).join('\n')
+    if (repeatsMethod && question) question=`이번에도 직접 확인한 내용을 비슷한 문장으로 적어도 좋아요. ${question}`
     const text=[introduction,feedback,transition,nextGoalSupport,met ? goals.depth.decision?.status==='met' ? '관찰 수준 목표를 달성했어요.' : '이 유형의 관찰 목표를 모두 달성했어요.' : question].filter(Boolean).join('\n\n')
     trace.push({stage:'response_selection',operation:'practice',status:'completed',
       source:met ? 'server_template' : questionSource,reason:met ? 'all_goals_completed' : questionReason,
